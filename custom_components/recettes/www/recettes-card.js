@@ -73,13 +73,13 @@ h1{margin:0;font-size:46px;line-height:1.05;font-weight:800;letter-spacing:-.02e
 .liste h1{font-size:40px}
 .compte{margin:6px 0 0;font-size:17px;color:var(--t2)}
 .outils{display:flex;align-items:center;gap:12px}
-.cherche{width:300px;padding:0 6px 0 16px;cursor:text}.cherche:focus-within{box-shadow:0 0 0 2px var(--acc)}
+.cherche{width:300px;padding:0 0 0 16px}.cherche label{flex:1;min-width:0;height:100%;display:flex;align-items:center;gap:8px;cursor:text}.cherche:focus-within{box-shadow:0 0 0 2px var(--acc)}
 .cherche input{flex:1;min-width:0;height:100%;border:0;background:transparent;font:inherit;font-size:16px;font-weight:500;color:var(--t);outline:none}
 .cherche input::placeholder{color:var(--t3)}.cherche input::-webkit-search-cancel-button{display:none}
-.cherche button{width:36px;height:36px;flex:none;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;background:rgba(0,0,0,.07)}.cherche button[hidden]{display:none}
+.cherche button{width:44px;height:44px;flex:none;display:inline-flex;align-items:center;justify-content:center;background:transparent}.cherche button span{width:30px;height:30px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;background:rgba(0,0,0,.07)}.cherche button[hidden]{display:none}
 .filtres{display:flex;gap:4px;width:max-content;max-width:100%;padding:4px;margin:0 0 24px;border-radius:24px;background:rgba(0,0,0,.06)}
 .filtres button{height:44px;padding:0 20px;border-radius:22px;display:inline-flex;align-items:center;gap:8px;background:transparent;font-size:15px;font-weight:600;color:#4a5059}
-.filtres button[aria-selected="true"]{background:#fff;box-shadow:0 1px 4px rgba(0,0,0,.08);color:var(--t);font-weight:700}
+.filtres button[aria-pressed="true"]{background:#fff;box-shadow:0 1px 4px rgba(0,0,0,.08);color:var(--t);font-weight:700}
 .filtres .ici{font-size:12px;font-weight:700;color:#8a4f00}
 .vide{grid-column:1/-1;padding:64px 0;display:flex;flex-direction:column;align-items:center;gap:16px;font-size:18px;color:var(--t2)}
 .grille{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:20px}
@@ -171,7 +171,7 @@ class RecettesCard extends HTMLElement {
   }
   disconnectedCallback() {
     this._eveil(false);
-    if (this._recherche && this._vue === 'liste') { this._recherche = ''; this._majGrille(); const c = this._root.querySelector('.cherche input'); if (c) c.value = ''; }
+    if (this._recherche) { this._recherche = ''; const c = this._root && this._root.querySelector('.cherche input'); if (c) { c.value = ''; this._majGrille(); } }
     clearInterval(this._tic); this._tic = null;
     window.removeEventListener('pagehide', this._surPagehide);
     this.shadowRoot && this.shadowRoot.querySelectorAll('video').forEach((v) => v.pause());
@@ -187,8 +187,9 @@ class RecettesCard extends HTMLElement {
     this._reserves = new Set();
     this._libelles = {};
     this._recherche = '';
-    let f = null; try { f = sessionStorage.getItem(CLE_FILTRE); } catch (e) { /* stockage indisponible */ }
-    this._filtre = ORDRE_SAISONS.includes(f) || f === 'tout' ? f : saisonDuMois(new Date().getMonth());
+    let f = null; try { f = JSON.parse(sessionStorage.getItem(CLE_FILTRE)); } catch (e) { /* stockage indisponible ou ancien format */ }
+    const ici = saisonDuMois(new Date().getMonth()); // la saison a changé depuis le choix : retour sur la saison en cours
+    this._filtre = f && f.saison === ici && (ORDRE_SAISONS.includes(f.f) || f.f === 'tout') ? f.f : ici;
     this._page.addEventListener('click', (e) => this._clic(e));
     // Taper ne reconstruit que la grille : le champ garde le focus et le clavier reste ouvert.
     this._page.addEventListener('input', (e) => { if (e.target.matches && e.target.matches('.cherche input')) { this._recherche = e.target.value; this._majGrille(); } });
@@ -219,7 +220,8 @@ class RecettesCard extends HTMLElement {
     this._afficher(`<div class="centre">Chargement des recettes…</div>`);
     try {
       const rep = await this._hass.callService('recettes', 'lister', {}, undefined, false, true);
-      this._recettes = (rep && rep.response && rep.response.recettes) || [];
+      const sur = (u) => (/^\/local\/recettes\/[0-9a-f]{16}\.(webp|jpg|mp4)$/.test(u || '') ? u : undefined); // adresses du module seulement
+      this._recettes = ((rep && rep.response && rep.response.recettes) || []).map((r) => ({ ...r, photo: sur(r.photo), video: sur(r.video) }));
     } catch (err) {
       this._recettes = null;
       this._afficher(`<div class="centre"><b style="color:var(--t);font-size:22px">Recettes indisponibles</b><span>Le module Recettes ne répond pas.</span><button class="pastille verre" data-act="recharger">${svg(I.rafraichir)}Réessayer</button></div>`);
@@ -245,12 +247,12 @@ class RecettesCard extends HTMLElement {
     const rs = this._recettes;
     if (!rs.length) return this._afficher(`<div class="centre"><b style="color:var(--t);font-size:22px">Aucune recette</b><span>Les recettes ajoutées apparaîtront ici.</span></div>`);
     const ici = saisonDuMois(new Date().getMonth());
-    const filtres = rs.length < SEUIL_FILTRES ? '' : `<div class="filtres" role="tablist" aria-label="Saison">${ORDRE_SAISONS.concat('tout').map((f) => `
-      <button role="tab" data-act="filtre" data-f="${f}">${f === 'tout' ? 'Tout' : SAISONS[f]}${f === ici ? '<span class="ici">de saison</span>' : ''}</button>`).join('')}</div>`;
+    const filtres = rs.length < SEUIL_FILTRES ? '' : `<div class="filtres" role="group" aria-label="Saison">${ORDRE_SAISONS.concat('tout').map((f) => `
+      <button data-act="filtre" data-f="${f}">${f === 'tout' ? 'Tout' : SAISONS[f]}${f === ici ? '<span class="ici">de saison</span>' : ''}</button>`).join('')}</div>`;
     this._afficher(`<div class="liste">
       <div class="tete"><div><h1>Recettes</h1><p class="compte"></p></div>
         <div class="outils"><div class="chips"></div>
-          <label class="pastille cherche">${svg(I.loupe)}<input type="search" placeholder="Rechercher" aria-label="Rechercher une recette, un ingrédient" autocomplete="off" enterkeyhint="search" value="${esc(this._recherche)}"><button data-act="effacer" aria-label="Effacer la recherche" ${this._recherche ? '' : 'hidden'}>${svg(I.fermer, 16, 2.4)}</button></label></div></div>
+          <div class="pastille cherche"><label>${svg(I.loupe)}<input type="search" placeholder="Rechercher" aria-label="Rechercher une recette, un ingrédient" autocomplete="off" enterkeyhint="search" value="${esc(this._recherche)}"></label><button data-act="effacer" aria-label="Effacer la recherche" ${this._recherche ? '' : 'hidden'}><span>${svg(I.fermer, 16, 2.4)}</span></button></div></div></div>
       ${filtres}<div class="grille"></div></div>`);
     this._majGrille();
   }
@@ -265,9 +267,9 @@ class RecettesCard extends HTMLElement {
 
   _majGrille() {
     const g = this._root.querySelector('.grille'); if (!g) return;
-    const rs = this._visibles(), n = rs.length, f = this._recettes.length < SEUIL_FILTRES ? 'tout' : this._filtre, ici = saisonDuMois(new Date().getMonth());
-    this._root.querySelectorAll('.filtres button').forEach((b) => b.setAttribute('aria-selected', String(!this._recherche && b.dataset.f === f)));
-    this._root.querySelector('.compte').textContent = this._recherche ? pluriel(n, 'résultat')
+    const cherche = this._recherche.trim(), rs = this._visibles(), n = rs.length, f = this._recettes.length < SEUIL_FILTRES ? 'tout' : this._filtre, ici = saisonDuMois(new Date().getMonth());
+    this._root.querySelectorAll('.filtres button').forEach((b) => b.setAttribute('aria-pressed', String(!cherche && b.dataset.f === f)));
+    this._root.querySelector('.compte').textContent = cherche ? pluriel(n, 'résultat')
       : f === 'tout' ? pluriel(n, 'recette') : `${pluriel(n, 'recette')} ${f === ici ? 'de saison' : 'pour ' + POUR_SAISON[f]}`;
     this._root.querySelector('[data-act="effacer"]').hidden = !this._recherche;
     g.innerHTML = n ? rs.map((r) => `
@@ -276,7 +278,7 @@ class RecettesCard extends HTMLElement {
         <div class="txt"><span class="nom">${esc(r.nom)}</span><span>${this._saisons(r)}</span>
         <span class="meta">${[r.cuisson_min ? 'Cuisson ' + minutes(r.cuisson_min) : '', r.parts ? r.parts + ' parts' : ''].filter(Boolean).join(' · ')}</span></div>
       </button>`).join('')
-      : this._recherche ? `<div class="vide">Aucune recette pour « ${esc(this._recherche.trim())} »<button class="pastille" data-act="effacer">Effacer la recherche</button></div>`
+      : cherche ? `<div class="vide">Aucune recette pour « ${esc(cherche)} »<button class="pastille" data-act="effacer">Effacer la recherche</button></div>`
         : `<div class="vide">Aucune recette pour ${POUR_SAISON[f]}<button class="pastille" data-act="filtre" data-f="tout">Voir tout</button></div>`;
   }
 
@@ -406,7 +408,7 @@ class RecettesCard extends HTMLElement {
 
   // Pastilles des minuteurs en cours : seule partie mise à jour à chaque changement d'état et chaque seconde.
   _majChips() {
-    const zone = this._root && this._root.querySelector('.chips'); if (!zone || !this._hass) return;
+    const zone = this._root && this._root.querySelector('.chips'); if (!zone || !this._hass) { this._arreterTic(); return; }
     if (Date.now() < (this._messageJusqua || 0)) return;
     const actifs = this._c.minuteurs.map((id) => [id, this._hass.states[id]]).filter(([id, st]) => st && st.state === 'active');
     actifs.forEach(([id]) => this._reserves.delete(id));
@@ -454,7 +456,7 @@ class RecettesCard extends HTMLElement {
     if (act === 'recharger') this._charger();
     else if (act === 'fiche') { const x = this._recettes.find((y) => y.id === b.dataset.id); if (x) this._fiche(x); }
     else if (act === 'liste') this._charger(); // recettes à jour (vidéo remplacée, nouvelle recette)
-    else if (act === 'filtre') { this._filtre = b.dataset.f; this._recherche = ''; const c = this._root.querySelector('.cherche input'); if (c) c.value = ''; try { sessionStorage.setItem(CLE_FILTRE, this._filtre); } catch (x) { /* mémoire seule */ } this._majGrille(); }
+    else if (act === 'filtre') { this._filtre = b.dataset.f; this._recherche = ''; const c = this._root.querySelector('.cherche input'); if (c) c.value = ''; try { sessionStorage.setItem(CLE_FILTRE, JSON.stringify({ f: this._filtre, saison: saisonDuMois(new Date().getMonth()) })); } catch (x) { /* mémoire seule */ } this._majGrille(); }
     else if (act === 'effacer') { this._recherche = ''; const c = this._root.querySelector('.cherche input'); if (c) c.value = ''; this._majGrille(); }
     else if (act === 'son') { this._lecteur.muted = !this._lecteur.muted; this._majCommandes(); }
     else if (act === 'lecture') { const v = this._lecteur; if (v.paused) { const p = v.play(); if (p && p.catch) p.catch(() => {}); } else v.pause(); this._majCommandes(); }

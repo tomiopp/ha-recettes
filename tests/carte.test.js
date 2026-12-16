@@ -184,13 +184,13 @@ test('bibliothèque : filtres de saison, toute l\'année incluse, recherche, ét
   const sh = m.carte.shadowRoot, n = () => sh.querySelectorAll('.grille .tuile').length;
   const filtre = (f) => sh.querySelector(`.filtres [data-f="${f}"]`).click();
   assert.strictEqual(sh.querySelectorAll('.filtres button').length, 5);
-  assert.strictEqual(sh.querySelectorAll('.filtres [aria-selected="true"]').length, 1);
+  assert.strictEqual(sh.querySelectorAll('.filtres [aria-pressed="true"]').length, 1);
   assert.match(sh.querySelector('.filtres .ici').parentElement.dataset.f, /hiver|printemps|ete|automne/);
   filtre('tout'); assert.strictEqual(n(), 13); assert.strictEqual(sh.querySelector('.compte').textContent, '13 recettes');
   filtre('ete'); assert.strictEqual(n(), 9); // été + printemps-été + toute l'année
   assert.strictEqual(n(), BIBLIO.filter((r) => !r.saisons.length || r.saisons.includes('ete')).length);
   filtre('automne'); assert.strictEqual(n(), 3); // seulement « toute l'année »
-  assert.strictEqual(m.w.sessionStorage.getItem('recettes-filtre'), 'automne');
+  assert.strictEqual(m.w.JSON.parse(m.w.sessionStorage.getItem('recettes-filtre')).f, 'automne');
   // recherche : ignore le filtre, accents et majuscules, garde le champ
   const champ = sh.querySelector('.cherche input');
   champ.focus(); champ.value = 'creme FRAICHE'; champ.dispatchEvent(new m.w.Event('input', { bubbles: true, composed: true }));
@@ -203,7 +203,7 @@ test('bibliothèque : filtres de saison, toute l\'année incluse, recherche, ét
   assert.strictEqual(n(), 3); assert.strictEqual(champ.value, '');
   // retour depuis une fiche : filtre gardé
   sh.querySelector('[data-act="fiche"]').click(); sh.querySelector('[data-act="liste"]').click(); await attendre();
-  assert.strictEqual(sh.querySelector('.filtres [aria-selected="true"]').dataset.f, 'automne');
+  assert.strictEqual(sh.querySelector('.filtres [aria-pressed="true"]').dataset.f, 'automne');
 });
 
 test('moins de 12 recettes : pas de filtre, tout est affiché', async () => {
@@ -213,4 +213,19 @@ test('moins de 12 recettes : pas de filtre, tout est affiché', async () => {
   assert.ok(!sh.querySelector('.filtres'));
   assert.strictEqual(sh.querySelectorAll('.grille .tuile').length, 5);
   assert.strictEqual(sh.querySelector('.compte').textContent, '5 recettes');
+});
+
+test('recherche : espaces seuls ignorés, vidée quand la carte quitte la page même depuis une fiche', async () => {
+  const m = monter(async () => ({ response: { recettes: BIBLIO } }));
+  await attendre();
+  const sh = m.carte.shadowRoot, champ = () => sh.querySelector('.cherche input');
+  sh.querySelector('.filtres [data-f="tout"]').click();
+  champ().value = '   '; champ().dispatchEvent(new m.w.Event('input', { bubbles: true, composed: true }));
+  assert.strictEqual(sh.querySelector('.compte').textContent, '13 recettes');
+  champ().value = 'plat 5'; champ().dispatchEvent(new m.w.Event('input', { bubbles: true, composed: true }));
+  sh.querySelector('[data-act="fiche"]').click();
+  m.carte.remove(); m.w.document.body.appendChild(m.carte);
+  sh.querySelector('[data-act="liste"]').click(); await attendre();
+  assert.strictEqual(champ().value, ''); assert.strictEqual(sh.querySelectorAll('.grille .tuile').length, 13);
+  assert.ok(!sh.querySelector('.cherche label button')); // bouton hors du label
 });
