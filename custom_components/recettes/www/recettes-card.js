@@ -146,7 +146,7 @@ h1{margin:0;font-size:46px;line-height:1.05;font-weight:800;letter-spacing:-.02e
 .quitter{flex:none;width:52px;height:52px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;background:#FF3B30;color:#fff;box-shadow:0 2px 8px rgba(255,59,48,.35)}
 .chip{font-variant-numeric:tabular-nums;font-weight:700}.chip.annuler{background:rgba(255,105,97,.2);color:#8a1f18}
 .pages{display:flex;gap:4px;padding:4px;border-radius:24px;background:rgba(0,0,0,.06)}
-.pages button{height:44px;padding:0 18px;border-radius:22px;font-size:15px;font-weight:600;color:#4a5059}.pages button[aria-pressed="true"]{background:#fff;box-shadow:0 1px 4px rgba(0,0,0,.08);color:var(--t);font-weight:700}
+.pages button{background:transparent;height:44px;padding:0 18px;border-radius:22px;font-size:15px;font-weight:600;color:#4a5059}.pages button[aria-pressed="true"]{background:#fff;box-shadow:0 1px 4px rgba(0,0,0,.08);color:var(--t);font-weight:700}
 .semaine{position:absolute;inset:0;padding:40px 48px 32px;display:flex;flex-direction:column}
 .semaine h1{font-size:40px}
 .jours{flex:1;min-height:0;display:grid;grid-template-columns:400px 1fr;gap:20px}
@@ -156,15 +156,16 @@ h1{margin:0;font-size:46px;line-height:1.05;font-weight:800;letter-spacing:-.02e
 .jour{display:grid;grid-template-columns:104px 1fr 1fr;align-items:stretch;gap:10px;padding:8px 8px 8px 18px;min-height:0}
 .nomjour{display:flex;flex-direction:column;justify-content:center}.nomjour b{font-size:17px}.nomjour span{font-size:14px;color:var(--t3)}
 .creneau{position:relative;min-height:56px;border-radius:16px;display:flex;align-items:stretch;background:rgba(255,255,255,.7);overflow:hidden}
-.creneau.ajout{border:1.5px dashed rgba(0,0,0,.18);background:transparent;align-items:center;gap:10px;padding:0 16px;text-align:left}
+.creneau.ajout{border:1.5px dashed rgba(0,0,0,.18);background:transparent;align-items:center;gap:10px;padding:0 16px;text-align:left;flex-direction:row}
+.grand.creneau.ajout{flex-direction:column;justify-content:center;gap:6px}.grand.creneau.ajout .plus{font-size:17px}
 .creneau.ajout .plus{color:var(--t3);font-size:15px;font-weight:600}
-.creneau .corps{flex:1;min-width:0;display:flex;align-items:center;gap:12px;padding:6px;text-align:left}
+.creneau .plat{flex:1;min-width:0;display:flex;flex-direction:row;align-items:center;gap:12px;padding:6px;text-align:left;background:transparent}
 .vign{width:46px;height:46px;flex:none;border-radius:12px;background:#dfe3e8 center/cover no-repeat}
 .creneau .txt{display:flex;flex-direction:column;gap:2px;min-width:0}
 .lib{font-size:13px;font-weight:600;color:var(--t3)}
 .creneau .nom{font-size:15px;font-weight:700;line-height:1.2;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
-.grand.creneau .corps{padding:10px;gap:16px}.grand .vign{width:132px;height:132px;border-radius:16px}.grand.creneau .nom{font-size:21px}
-.retirer{width:44px;flex:none;display:flex;align-items:center;justify-content:center;color:var(--t3)}
+.grand.creneau .plat{padding:10px;gap:16px}.grand .vign{width:132px;height:132px;border-radius:16px}.grand.creneau .nom{font-size:21px}
+.retirer{width:44px;flex:none;display:flex;align-items:center;justify-content:center;color:var(--t3);background:transparent}
 .retirer.confirme{width:auto;padding:0 14px;background:#FF3B30;color:#fff;font-weight:700;font-size:14px}
 .calque{position:absolute;inset:0;z-index:5;display:flex;align-items:center;justify-content:center;background:rgba(30,34,40,.28)}.calque:empty{display:none}
 .modal{width:min(900px,92%);max-height:88%;display:flex;flex-direction:column;gap:16px;padding:26px 30px;border-radius:28px;background:rgba(250,251,252,.97);box-shadow:0 20px 60px rgba(0,0,0,.18)}
@@ -179,7 +180,7 @@ h1{margin:0;font-size:46px;line-height:1.05;font-weight:800;letter-spacing:-.02e
 .mini-grille{display:grid;grid-template-columns:repeat(auto-fill,minmax(148px,1fr));gap:12px}
 .mini{display:flex;flex-direction:column;text-align:left;padding:0;border-radius:16px;overflow:hidden;background:#fff}
 .mini .img{aspect-ratio:1;background:#dfe3e8 center/cover no-repeat}
-.mini span{padding:8px 10px 10px;font-size:14px;font-weight:600;line-height:1.25;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.mini span{margin:8px 10px 10px;font-size:14px;font-weight:600;line-height:1.25;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
 .grille-creneaux{display:grid;grid-template-columns:150px 1fr 1fr;gap:8px 10px;align-items:center}
 .grille-creneaux b{font-size:16px}
 .grille-creneaux button{min-height:52px;border-radius:14px;padding:6px 14px;text-align:left;background:#fff;font-weight:600;font-size:15px;display:flex;align-items:center;gap:8px}
@@ -387,7 +388,7 @@ class RecettesCard extends HTMLElement {
     if (!e) return `<button class="creneau ajout${grand ? ' grand' : ''}" data-act="choisir" data-jour="${jour}" data-cr="${cr}" aria-label="Ajouter un repas : ${lib}"><span class="lib">${lib}</span><span class="plus">+ Ajouter</span></button>`;
     const r = e.recette && this._recettes.find((x) => x.id === e.recette);
     const confirme = this._aRetirer === e.uid;
-    return `<div class="creneau${grand ? ' grand' : ''}"><button class="corps" ${r ? `data-act="fiche" data-id="${esc(r.id)}"` : 'disabled'}>${r && r.photo ? `<span class="vign" style="background-image:url('${r.photo}')"></span>` : ''}<span class="txt"><span class="lib">${lib}</span><span class="nom">${esc(e.titre)}</span></span></button>`
+    return `<div class="creneau${grand ? ' grand' : ''}"><button class="plat" ${r ? `data-act="fiche" data-id="${esc(r.id)}"` : 'disabled'}>${r && r.photo ? `<span class="vign" style="background-image:url('${r.photo}')"></span>` : ''}<span class="txt"><span class="lib">${lib}</span><span class="nom">${esc(e.titre)}</span></span></button>`
       + `<button class="retirer${confirme ? ' confirme' : ''}" data-act="retirer" data-uid="${esc(e.uid)}" aria-label="Retirer ${lib} : ${esc(e.titre)}">${confirme ? 'Retirer ?' : svg(I.fermer, 18, 2.4)}</button></div>`;
   }
 
