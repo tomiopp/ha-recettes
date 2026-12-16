@@ -146,6 +146,10 @@ test('commandes vidéo : saut sur la barre, vitesse, pause, aussi en mode cuisin
   assert.strictEqual(vitesse.textContent, '×1');
   vitesse.click(); assert.strictEqual(v.playbackRate, 1.5); assert.strictEqual(sh.querySelector('[data-act="vitesse"]').textContent, '×1,5');
   vitesse.click(); vitesse.click(); assert.strictEqual(v.playbackRate, 1);
+  // Après un saut, les timeupdate ne remplacent plus l'icône sous le doigt.
+  const icone = sh.querySelector('[data-act="lecture"] svg');
+  v.dispatchEvent(new m.w.Event('timeupdate')); v.dispatchEvent(new m.w.Event('timeupdate'));
+  assert.strictEqual(sh.querySelector('[data-act="lecture"] svg'), icone);
   sh.querySelector('[data-act="cuisiner"]').click();
   assert.ok(sh.querySelector('.vid .barre') && sh.querySelector('.vid [data-act="lecture"]'));
 });

@@ -1,7 +1,7 @@
 // recettes-card : page Repas de la tablette (liste minimale, fiche recette, mode cuisine), thème clair.
 // Données : action recettes.lister (module « recettes »). Servie par le module sous /recettes_static/.
 (() => {
-const RC_VERSION = '0.5.0';
+const RC_VERSION = '0.5.1';
 const SAISONS = { hiver: 'Hiver', printemps: 'Printemps', ete: 'Été', automne: 'Automne' };
 const ORDRE_SAISONS = ['hiver', 'printemps', 'ete', 'automne'];
 const POUR_SAISON = { hiver: "l'hiver", printemps: 'le printemps', ete: "l'été", automne: "l'automne" };
@@ -68,7 +68,7 @@ const CSS = `
 @keyframes entree{from{opacity:0}to{opacity:1}}
 .verre{position:relative;background:rgba(255,255,255,.55);-webkit-backdrop-filter:blur(24px) saturate(1.4);backdrop-filter:blur(24px) saturate(1.4);border-radius:20px}
 .verre::before{content:'';position:absolute;inset:0;border-radius:inherit;pointer-events:none;padding:1px;background:linear-gradient(135deg,rgba(255,255,255,.95),rgba(255,255,255,0) 38%);-webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask-composite:exclude}
-button{font:inherit;color:inherit;border:0;cursor:pointer;-webkit-tap-highlight-color:transparent}
+button{font:inherit;color:inherit;border:0;cursor:pointer;-webkit-tap-highlight-color:transparent}button svg{pointer-events:none}
 button:active{transform:scale(.97)}
 button:focus-visible{outline:3px solid #0A84FF;outline-offset:2px}
 .pastille{height:44px;padding:0 16px;border-radius:22px;display:inline-flex;align-items:center;gap:8px;background:rgba(255,255,255,.72);-webkit-backdrop-filter:blur(20px);backdrop-filter:blur(20px);font-weight:600;font-size:15px}
@@ -553,8 +553,9 @@ class RecettesCard extends HTMLElement {
   _majCommandes() {
     const v = this._lecteur, z = this._root.querySelector('.bas'); if (!v || !z) return;
     const lec = z.querySelector('[data-act="lecture"]'), son = z.querySelector('[data-act="son"]');
-    lec.innerHTML = svg(v.paused ? I.lecture : I.pause); lec.setAttribute('aria-label', v.paused ? 'Lecture' : 'Pause');
-    son.innerHTML = svg(v.muted ? I.muet : I.son); son.setAttribute('aria-label', v.muted ? 'Activer le son' : 'Couper le son');
+    // Icône réécrite seulement quand l'état change : la remplacer sous le doigt fait perdre le toucher.
+    if (lec.dataset.e !== String(v.paused)) { lec.dataset.e = String(v.paused); lec.innerHTML = svg(v.paused ? I.lecture : I.pause); lec.setAttribute('aria-label', v.paused ? 'Lecture' : 'Pause'); }
+    if (son.dataset.e !== String(v.muted)) { son.dataset.e = String(v.muted); son.innerHTML = svg(v.muted ? I.muet : I.son); son.setAttribute('aria-label', v.muted ? 'Activer le son' : 'Couper le son'); }
     z.querySelector('.vitesse').textContent = '×' + String(v.playbackRate).replace('.', ',');
     if (v.duration) {
       const pc = 100 * v.currentTime / v.duration;
