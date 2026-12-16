@@ -1,0 +1,92 @@
+// Tests de la carte : node --test tests/ (nécessite jsdom : npm install jsdom)
+const { test, after } = require('node:test');
+const assert = require('node:assert');
+const fs = require('node:fs');
+const path = require('node:path');
+const { JSDOM } = require('jsdom');
+
+const CODE = fs.readFileSync(path.join(__dirname, '..', 'custom_components', 'recettes', 'www', 'recettes-card.js'), 'utf8');
+
+function monter(callService) {
+  const dom = new JSDOM('<!doctype html><body></body>', { url: 'https://exemple.test/', runScripts: 'outside-only', pretendToBeVisual: true });
+  const w = dom.window;
+  FENETRES.push(w);
+  w.HTMLMediaElement.prototype.play = function () { return Promise.resolve(); };
+  w.HTMLMediaElement.prototype.pause = function () {};
+  w.eval(CODE);
+  const carte = w.document.createElement('recettes-card');
+  carte.setConfig({});
+  w.document.body.appendChild(carte);
+  const hass = { states: {}, callService };
+  carte.hass = hass;
+  return { w, carte, hass };
+}
+const FENETRES = [];
+after(() => FENETRES.forEach((w) => w.close()));
+const attendre = () => new Promise((r) => setTimeout(r, 0));
+const RECETTE = { id: 'abc', nom: 'Bœuf carottes', ingredients: [{ texte: '2 joues', court: 'joues' }], etapes: ['Préparer.', 'Cuire 4 heures à 140 °C.'], saisons: ['hiver'], tags: [], video: '/local/recettes/0123456789abcdef.mp4', photo: '/local/recettes/0123456789abcdef.webp' };
+
+test('dureeEtape', () => {
+  const { w } = monter(async () => ({ response: { recettes: [] } }));
+  const d = w.__recettes.dureeEtape;
+  assert.strictEqual(d('Enfourner à 140 °C pendant 4 heures.'), 14400);
+  assert.strictEqual(d('Cuire pendant 4 h 30.'), 16200);
+  assert.strictEqual(d('Laisser reposer 20 min puis 1 h au frais.'), 3600);
+  assert.strictEqual(d('Mixer 30 secondes.'), 30);
+  assert.strictEqual(d('1h30 de cuisson'), 5400);
+  assert.strictEqual(d('Couper les carottes.'), null);
+  assert.strictEqual(d('Ajouter 2 c. à soupe de sucre.'), null);
+});
+
+test('liste vide puis une recette', async () => {
+  let m = monter(async () => ({ response: { recettes: [] } }));
+  await attendre();
+  assert.match(m.carte.shadowRoot.textContent, /Aucune recette/);
+  m = monter(async () => ({ response: { recettes: [RECETTE] } }));
+  await attendre();
+  assert.match(m.carte.shadowRoot.textContent, /Bœuf carottes/);
+});
+
+test('erreur de lister : message et Réessayer', async () => {
+  const m = monter(async () => { throw new Error('non_charge'); });
+  await attendre();
+  assert.match(m.carte.shadowRoot.textContent, /Recettes indisponibles/);
+  assert.ok(m.carte.shadowRoot.querySelector('[data-act="recharger"]'));
+});
+
+test('la vidéo de la fiche survit aux mises à jour de hass', async () => {
+  const m = monter(async () => ({ response: { recettes: [RECETTE] } }));
+  await attendre();
+  m.carte.shadowRoot.querySelector('[data-act="fiche"]').click();
+  const v1 = m.carte.shadowRoot.querySelector('.media video');
+  assert.ok(v1 && v1.muted);
+  m.carte.hass = { ...m.hass };
+  m.carte.hass = { ...m.hass, states: { 'timer.recette_1': { state: 'idle', attributes: {} } } };
+  assert.strictEqual(m.carte.shadowRoot.querySelector('.media video'), v1);
+});
+
+test('mode cuisine : étapes, bouton minuteur, état gardé', async () => {
+  const appels = [];
+  const m = monter(async (d, s, data) => { appels.push([d, s, data]); return { response: { recettes: [RECETTE] } }; });
+  m.hass.states = { 'timer.recette_1': { state: 'idle', attributes: {} }, 'timer.recette_2': { state: 'idle', attributes: {} }, 'timer.recette_3': { state: 'idle', attributes: {} } };
+  await attendre();
+  const sh = m.carte.shadowRoot;
+  sh.querySelector('[data-act="fiche"]').click();
+  sh.querySelector('[data-act="cuisiner"]').click();
+  assert.match(sh.querySelector('.num').textContent, /Étape 1 sur 2/);
+  assert.ok(!sh.querySelector('[data-act="minuteur"]'));
+  sh.querySelector('[data-act="suiv"]').click();
+  const bouton = sh.querySelector('[data-act="minuteur"]');
+  assert.match(bouton.textContent, /4 h/);
+  bouton.click(); bouton.click(); // deux touchers rapides
+  await attendre();
+  const lances = appels.filter((a) => a[0] === 'timer').map((a) => a[2].entity_id);
+  assert.deepStrictEqual(lances, ['timer.recette_1', 'timer.recette_2']);
+  assert.strictEqual(appels.find((a) => a[0] === 'timer')[2].duration, '04:00:00');
+  // état du mode cuisine conservé si la carte est recréée (glissement)
+  const m2 = monter(async () => ({ response: { recettes: [RECETTE] } }));
+  m2.w.sessionStorage.setItem('recettes-cuisine', m.w.sessionStorage.getItem('recettes-cuisine'));
+  const m3 = (() => { const c = m2.w.document.createElement('recettes-card'); c.setConfig({}); m2.w.document.body.appendChild(c); c.hass = { states: {}, callService: async () => ({ response: { recettes: [RECETTE] } }) }; return c; })();
+  await attendre();
+  assert.match(m3.shadowRoot.querySelector('.num').textContent, /Étape 2 sur 2/);
+});

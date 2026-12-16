@@ -25,6 +25,9 @@
     },
     "ecriture": {
       "message": "Écriture des recettes impossible (disque plein ?) : rien n'a été modifié."
+    },
+    "video_contradictoire": {
+      "message": "Choisir entre une nouvelle vidéo et la suppression de la vidéo, pas les deux."
     }
   },
   "selector": {
@@ -85,6 +88,14 @@
         "notes": {
           "name": "Notes",
           "description": "Remarques libres."
+        },
+        "video_url": {
+          "name": "Adresse de la vidéo",
+          "description": "Vidéo MP4 publique (30 Mo au plus). Sans photo_url, l'image de couverture est tirée de la vidéo."
+        },
+        "couverture_s": {
+          "name": "Seconde de la couverture",
+          "description": "Moment de la vidéo utilisé pour l'image de couverture (défaut : 1 s)."
         }
       }
     },
@@ -143,12 +154,24 @@
         "supprimer_photo": {
           "name": "Supprimer la photo",
           "description": "Retire la photo actuelle."
+        },
+        "video_url": {
+          "name": "Adresse de la vidéo",
+          "description": "Vidéo MP4 publique (30 Mo au plus). Sans photo_url, l'image de couverture est tirée de la vidéo."
+        },
+        "couverture_s": {
+          "name": "Seconde de la couverture",
+          "description": "Moment de la vidéo utilisé pour l'image de couverture (défaut : 1 s)."
+        },
+        "supprimer_video": {
+          "name": "Supprimer la vidéo",
+          "description": "Retire la vidéo actuelle."
         }
       }
     },
     "supprimer": {
       "name": "Supprimer une recette",
-      "description": "Supprime la recette et sa photo.",
+      "description": "Supprime la recette, sa photo et sa vidéo.",
       "fields": {
         "id": {
           "name": "Identifiant",

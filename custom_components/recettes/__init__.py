@@ -11,6 +11,7 @@ from dataclasses import dataclass, field
 import aiohttp
 import voluptuous as vol
 
+from homeassistant.components.http import StaticPathConfig
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant, ServiceCall, ServiceResponse, SupportsResponse
 from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
@@ -25,6 +26,8 @@ from homeassistant.util.file import write_utf8_file_atomic
 from . import modele, photo
 
 DOMAIN = "recettes"
+URL_CARTE = "/recettes_static"
+MEDIAS = ("photo_url", "video_url", "couverture_s", "supprimer_photo", "supprimer_video")
 
 CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
 _LOGGER = logging.getLogger(__name__)
@@ -37,17 +40,21 @@ class Donnees:
     recettes: dict[str, dict]
     verrou: asyncio.Lock = field(default_factory=asyncio.Lock)
 
-    async def appliquer(self, hass: HomeAssistant, recettes: dict[str, dict], chemin: str | None = None) -> None:
+    async def effacer(self, hass: HomeAssistant, chemins) -> None:
+        for chemin in chemins:
+            await hass.async_add_executor_job(photo.effacer, self.dossier, chemin)
+
+    async def appliquer(self, hass: HomeAssistant, recettes: dict[str, dict], nouveaux=()) -> None:
         """Écrit le nouvel état sur le disque (atomique), puis le garde en mémoire.
 
         Store.async_save avale les erreurs d'écriture (disque plein) : on écrit nous-mêmes pour
-        qu'un échec remonte. En cas d'échec, l'état en mémoire ne change pas et la nouvelle photo est effacée.
+        qu'un échec remonte. En cas d'échec, l'état en mémoire ne change pas et les nouveaux fichiers sont effacés.
         """
         contenu = {"version": 1, "minor_version": 1, "key": DOMAIN, "data": {"recettes": recettes}}
         try:
             await hass.async_add_executor_job(_ecrire_stockage, self.store.path, json_dumps(contenu))
         except Exception as err:
-            await hass.async_add_executor_job(photo.effacer, self.dossier, chemin)
+            await self.effacer(hass, nouveaux)
             raise HomeAssistantError(translation_domain=DOMAIN, translation_key="ecriture") from err
         self.recettes = recettes
 
@@ -69,23 +76,59 @@ def _donnees(hass: HomeAssistant) -> Donnees:
     return donnees
 
 
-async def _preparer_photo(hass: HomeAssistant, donnees: Donnees, url: str) -> tuple[str | None, str | None]:
-    """Télécharge, réduit et écrit la photo -> (chemin, avertissement). Ne lève pas."""
+@dataclass
+class Medias:
+    """Fichiers préparés pour une action ; aucun n'est encore référencé par une recette."""
+    photo: str | None = None
+    video: str | None = None
+    avertissements: list[str] = field(default_factory=list)
+
+    @property
+    def nouveaux(self) -> list[str]:
+        return [c for c in (self.photo, self.video) if c]
+
+    def avertissement(self) -> str | None:
+        return " ".join(self.avertissements) or None
+
+
+async def _ecrire_image(hass: HomeAssistant, donnees: Donnees, octets: bytes) -> str:
+    image, extension = await hass.async_add_executor_job(photo.normaliser, octets)
+    return await hass.async_add_executor_job(photo.ecrire, donnees.dossier, image, extension)
+
+
+async def _preparer_medias(hass: HomeAssistant, donnees: Donnees, data) -> Medias:
+    """Vidéo, puis photo (ou couverture tirée de la vidéo). Ne lève pas : un échec devient un avertissement."""
+    medias = Medias()
+    session = async_get_clientsession(hass)
+    if url := data.get("video_url"):
+        try:
+            octets = await photo.telecharger(session, url, photo.VIDEO_OCTETS_MAX, photo.VIDEO_DELAI_S)
+            photo.verifier_video(octets)
+            medias.video = await hass.async_add_executor_job(photo.ecrire, donnees.dossier, octets, "mp4")
+        except photo.ErreurPhoto as err:
+            medias.avertissements.append(f"Vidéo non enregistrée : {err}.")
+        except (aiohttp.ClientError, asyncio.TimeoutError, OSError, ValueError) as err:
+            _LOGGER.warning("Vidéo %s : %r", url, err)
+            medias.avertissements.append("Vidéo non enregistrée : téléchargement impossible.")
     try:
-        octets = await photo.telecharger(async_get_clientsession(hass), url)
-        image, extension = await hass.async_add_executor_job(photo.normaliser, octets)
-        return await hass.async_add_executor_job(photo.ecrire, donnees.dossier, image, extension), None
+        if url := data.get("photo_url"):
+            medias.photo = await _ecrire_image(hass, donnees, await photo.telecharger(session, url))
+        elif medias.video:
+            chemin = os.path.join(donnees.dossier, os.path.basename(medias.video))
+            image = await hass.async_add_executor_job(photo.image_de_video, chemin, data.get("couverture_s", 1))
+            medias.photo = await _ecrire_image(hass, donnees, image)
     except photo.ErreurPhoto as err:
-        return None, f"Photo non enregistrée : {err}."
+        medias.avertissements.append(f"Image non enregistrée : {err}.")
     except (aiohttp.ClientError, asyncio.TimeoutError, OSError, ValueError) as err:
-        _LOGGER.warning("Photo %s : %r", url, err)
-        return None, "Photo non enregistrée : téléchargement impossible."
+        _LOGGER.warning("Image : %r", err)
+        medias.avertissements.append("Image non enregistrée : téléchargement impossible.")
+    return medias
 
 
-async def _verifier_toujours_charge(hass: HomeAssistant, donnees: Donnees, chemin: str | None) -> None:
+async def _verifier_toujours_charge(hass: HomeAssistant, donnees: Donnees, nouveaux) -> None:
     """Sous le verrou : l'entrée a pu être rechargée pendant le téléchargement."""
     if hass.data.get(DOMAIN) is not donnees:
-        await hass.async_add_executor_job(photo.effacer, donnees.dossier, chemin)
+        await donnees.effacer(hass, nouveaux)
         raise _erreur("non_charge")
 
 
@@ -94,31 +137,35 @@ def _reponse(identifiant: str, avertissement: str | None) -> dict:
 
 
 async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
-    """Enregistre les actions (disponibles même avant le chargement de l'entrée)."""
+    """Enregistre les actions (disponibles même avant le chargement de l'entrée) et sert la carte."""
+    await hass.http.async_register_static_paths(
+        # Sans cache longue durée : chaque livraison de la carte doit arriver sur la tablette.
+        [StaticPathConfig(URL_CARTE, os.path.join(os.path.dirname(__file__), "www"), False)]
+    )
 
     async def ajouter(call: ServiceCall) -> ServiceResponse:
         donnees = _donnees(hass)
-        recette = {k: v for k, v in call.data.items() if k != "photo_url"}
-        chemin, avertissement = None, None
-        if url := call.data.get("photo_url"):
-            chemin, avertissement = await _preparer_photo(hass, donnees, url)
+        recette = {k: v for k, v in call.data.items() if k not in MEDIAS}
+        medias = await _preparer_medias(hass, donnees, call.data)
         async with donnees.verrou:
-            await _verifier_toujours_charge(hass, donnees, chemin)
+            await _verifier_toujours_charge(hass, donnees, medias.nouveaux)
             identifiant = secrets.token_hex(6)
             maintenant = dt_util.utcnow().isoformat()
             recette.update(id=identifiant, cree_le=maintenant, modifie_le=maintenant)
-            if chemin:
-                recette["photo"] = chemin
-            await donnees.appliquer(hass, {**donnees.recettes, identifiant: recette}, chemin)
-        return _reponse(identifiant, avertissement)
+            for cle in ("photo", "video"):
+                if chemin := getattr(medias, cle):
+                    recette[cle] = chemin
+            await donnees.appliquer(hass, {**donnees.recettes, identifiant: recette}, medias.nouveaux)
+        return _reponse(identifiant, medias.avertissement())
 
     async def modifier(call: ServiceCall) -> ServiceResponse:
         donnees = _donnees(hass)
         identifiant = call.data["id"]
-        url, retirer = call.data.get("photo_url"), call.data["supprimer_photo"]
-        if url and retirer:
+        if call.data.get("photo_url") and call.data["supprimer_photo"]:
             raise _erreur("photo_contradictoire")
-        changements = {k: v for k, v in call.data.items() if k not in ("id", "photo_url", "supprimer_photo")}
+        if call.data.get("video_url") and call.data["supprimer_video"]:
+            raise _erreur("video_contradictoire")
+        changements = {k: v for k, v in call.data.items() if k != "id" and k not in MEDIAS}
 
         def fusion() -> dict:
             if (actuelle := donnees.recettes.get(identifiant)) is None:
@@ -129,44 +176,48 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
                 raise _erreur("invalide", detail=str(err)) from err
 
         fusion()  # refus avant de télécharger quoi que ce soit
-        chemin, avertissement = None, None
-        if url:
-            chemin, avertissement = await _preparer_photo(hass, donnees, url)
+        medias = await _preparer_medias(hass, donnees, call.data)
         async with donnees.verrou:
-            await _verifier_toujours_charge(hass, donnees, chemin)
+            await _verifier_toujours_charge(hass, donnees, medias.nouveaux)
             try:  # la recette a pu changer ou disparaître pendant le téléchargement
                 recette = fusion()
             except ServiceValidationError:
-                await hass.async_add_executor_job(photo.effacer, donnees.dossier, chemin)
+                await donnees.effacer(hass, medias.nouveaux)
                 raise
             actuelle = donnees.recettes[identifiant]
-            ancienne = actuelle.get("photo")
-            nouvelle = chemin or (None if retirer else ancienne)
+            anciens, gardes = {}, {}
+            for cle in ("photo", "video"):
+                anciens[cle] = actuelle.get(cle)
+                gardes[cle] = getattr(medias, cle) or (None if call.data[f"supprimer_{cle}"] else anciens[cle])
+                if gardes[cle]:
+                    recette[cle] = gardes[cle]
             recette.update(id=identifiant, cree_le=actuelle["cree_le"], modifie_le=dt_util.utcnow().isoformat())
-            if nouvelle:
-                recette["photo"] = nouvelle
-            await donnees.appliquer(hass, {**donnees.recettes, identifiant: recette}, chemin)
-        if ancienne and ancienne != nouvelle:
-            await hass.async_add_executor_job(photo.effacer, donnees.dossier, ancienne)
-        return _reponse(identifiant, avertissement)
+            await donnees.appliquer(hass, {**donnees.recettes, identifiant: recette}, medias.nouveaux)
+        await donnees.effacer(hass, [anciens[c] for c in anciens if anciens[c] and anciens[c] != gardes[c]])
+        return _reponse(identifiant, medias.avertissement())
 
     async def supprimer(call: ServiceCall) -> None:
         donnees = _donnees(hass)
         async with donnees.verrou:
-            await _verifier_toujours_charge(hass, donnees, None)
+            await _verifier_toujours_charge(hass, donnees, ())
             restantes = dict(donnees.recettes)
             if (recette := restantes.pop(call.data["id"], None)) is None:
                 raise _erreur("inconnue", id=call.data["id"])
             await donnees.appliquer(hass, restantes)
-        await hass.async_add_executor_job(photo.effacer, donnees.dossier, recette.get("photo"))
+        await donnees.effacer(hass, [recette.get("photo"), recette.get("video")])
 
     async def lister(call: ServiceCall) -> ServiceResponse:
         recettes = _donnees(hass).recettes.values()
         return {"recettes": sorted(recettes, key=lambda r: r["nom"].casefold())}
 
+    medias_ajout = {
+        vol.Optional("photo_url"): modele.url,
+        vol.Optional("video_url"): modele.url,
+        vol.Optional("couverture_s", default=1): vol.All(vol.Coerce(float), vol.Range(min=0, max=600)),
+    }
     hass.services.async_register(
         DOMAIN, "ajouter", ajouter,
-        schema=modele.RECETTE.extend({vol.Optional("photo_url"): modele.url}),
+        schema=modele.RECETTE.extend(medias_ajout),
         supports_response=SupportsResponse.OPTIONAL,
     )
     hass.services.async_register(
@@ -174,8 +225,9 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
         schema=vol.Schema(
             {
                 vol.Required("id"): cv.string,
-                vol.Optional("photo_url"): modele.url,
+                **medias_ajout,
                 vol.Optional("supprimer_photo", default=False): cv.boolean,
+                vol.Optional("supprimer_video", default=False): cv.boolean,
             },
             extra=vol.ALLOW_EXTRA,  # champs de la recette, validés après fusion
         ),
@@ -194,9 +246,9 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     donnees = Donnees(store, hass.config.path("www", "recettes"), (contenu or {"recettes": {}})["recettes"])
     # Stockage absent ou corrompu (HA le met de côté) : surtout ne pas effacer les photos.
     if contenu is not None:
-        utilisees = {os.path.basename(r["photo"]) for r in donnees.recettes.values() if r.get("photo")}
-        if retirees := await hass.async_add_executor_job(photo.menage, donnees.dossier, utilisees):
-            _LOGGER.info("%s photo(s) orpheline(s) supprimée(s)", retirees)
+        utilises = photo.fichiers_utilises(donnees.recettes.values())
+        if retires := await hass.async_add_executor_job(photo.menage, donnees.dossier, utilises):
+            _LOGGER.info("%s fichier(s) orphelin(s) supprimé(s)", retires)
     hass.data[DOMAIN] = donnees
     return True
 

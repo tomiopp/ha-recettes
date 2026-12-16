@@ -8,6 +8,8 @@ import ipaddress
 import os
 import re
 import secrets
+import shutil
+import subprocess
 from urllib.parse import urljoin, urlsplit
 
 import aiohttp
@@ -17,6 +19,8 @@ LARGEUR_MAX = 1200
 PIXELS_MAX = 40_000_000
 OCTETS_MAX = 10 * 1024 * 1024
 DELAI_S = 15
+VIDEO_OCTETS_MAX = 30 * 1024 * 1024
+VIDEO_DELAI_S = 60
 REDIRECTIONS_MAX = 3
 
 
@@ -65,30 +69,30 @@ async def _verifier_hote(url: str) -> None:
     try:
         infos = await asyncio.get_running_loop().getaddrinfo(hote, None)
     except (OSError, ValueError) as err:  # ValueError : étiquette invalide (UnicodeError)
-        raise ErreurPhoto("serveur de l'image introuvable") from err
+        raise ErreurPhoto("serveur introuvable") from err
     for info in infos:
         if not ipaddress.ip_address(info[4][0].split("%")[0]).is_global:
             raise ErreurPhoto("adresse interne refusée")
 
 
-async def telecharger(session, url: str) -> bytes:
-    """Télécharge une image publique : 10 Mo et 15 s au plus, redirections revérifiées."""
+async def telecharger(session, url: str, octets_max: int = OCTETS_MAX, delai_s: int = DELAI_S) -> bytes:
+    """Télécharge un fichier public (image : 10 Mo, 15 s ; vidéo : 30 Mo, 60 s), redirections revérifiées."""
     # shortcut: la résolution DNS est refaite par aiohttp (rebinding possible) ; acceptable pour 3 comptes de confiance.
     for _ in range(REDIRECTIONS_MAX + 1):
         await _verifier_hote(url)
         async with session.get(
-            url, allow_redirects=False, timeout=aiohttp.ClientTimeout(total=DELAI_S)
+            url, allow_redirects=False, timeout=aiohttp.ClientTimeout(total=delai_s)
         ) as reponse:
             if reponse.status in (301, 302, 303, 307, 308) and "Location" in reponse.headers:
                 url = urljoin(url, reponse.headers["Location"])
                 continue
             if reponse.status != 200:
-                raise ErreurPhoto(f"le serveur de l'image a répondu {reponse.status}")
+                raise ErreurPhoto(f"le serveur a répondu {reponse.status}")
             morceaux, total = [], 0
             async for morceau in reponse.content.iter_chunked(64 * 1024):
                 total += len(morceau)
-                if total > OCTETS_MAX:
-                    raise ErreurPhoto("image trop lourde (plus de 10 Mo)")
+                if total > octets_max:
+                    raise ErreurPhoto(f"fichier trop lourd (plus de {octets_max // 1024 // 1024} Mo)")
                 morceaux.append(morceau)
             return b"".join(morceaux)
     raise ErreurPhoto("trop de redirections")
@@ -96,7 +100,7 @@ async def telecharger(session, url: str) -> bytes:
 
 # Fichiers photo dans /config/www/recettes (servi publiquement sous /local/recettes/).
 URL_PHOTOS = "/local/recettes/"
-FICHIER_PHOTO = re.compile(r"[0-9a-f]{16}\.(webp|jpg)")
+FICHIER_PHOTO = re.compile(r"[0-9a-f]{16}\.(webp|jpg|mp4)")
 
 
 def ecrire(dossier: str, octets: bytes, extension: str) -> str:
@@ -126,3 +130,31 @@ def menage(dossier: str, utilisees: set[str]) -> int:
     for nom in orphelines:
         os.remove(os.path.join(dossier, nom))
     return len(orphelines)
+
+
+def verifier_video(octets: bytes) -> None:
+    """Refuse tout ce qui n'est pas un MP4 (boîte « ftyp » en tête)."""
+    if octets[4:8] != b"ftyp":
+        raise ErreurPhoto("ce fichier n'est pas une vidéo MP4")
+
+
+def image_de_video(chemin_mp4: str, seconde: float) -> bytes:
+    """Image JPEG de la vidéo à la seconde donnée, via ffmpeg (à lancer hors de la boucle d'événements)."""
+    if (ffmpeg := shutil.which("ffmpeg")) is None:
+        raise ErreurPhoto("ffmpeg introuvable")
+    try:
+        sortie = subprocess.run(
+            [ffmpeg, "-v", "error", "-ss", str(max(0.0, seconde)), "-i", chemin_mp4,
+             "-frames:v", "1", "-f", "image2pipe", "-vcodec", "mjpeg", "-"],
+            capture_output=True, timeout=30, check=True,
+        ).stdout
+    except (subprocess.SubprocessError, OSError) as err:
+        raise ErreurPhoto("image de la vidéo impossible à extraire") from err
+    if not sortie:  # seconde au-delà de la fin de la vidéo
+        raise ErreurPhoto("seconde au-delà de la fin de la vidéo")
+    return sortie
+
+
+def fichiers_utilises(recettes) -> set[str]:
+    """Noms des fichiers (photo et vidéo) référencés par les recettes : le ménage les garde."""
+    return {os.path.basename(r[cle]) for r in recettes for cle in ("photo", "video") if r.get(cle)}

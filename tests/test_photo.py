@@ -1,5 +1,7 @@
 import asyncio
 import io
+import shutil
+import subprocess
 
 import pytest
 from PIL import Image
@@ -135,3 +137,43 @@ def test_decodage_reduit():
     img = ouvrir(image(8000, 5000))
     img.draft("RGB", (photo.LARGEUR_MAX, photo.LARGEUR_MAX))
     assert img.size[0] <= 2 * 2400 and img.size[1] >= photo.LARGEUR_MAX  # réduit, sans descendre sous 1 200
+
+
+def test_limite_video():
+    assert telecharger_avec(29)
+    with pytest.raises(photo.ErreurPhoto, match="30 Mo"):
+        asyncio.run(photo.telecharger(Session(Reponse(corps=b"x" * (31 * 1024 * 1024))), "https://1.1.1.1/v.mp4", photo.VIDEO_OCTETS_MAX))
+
+
+def telecharger_avec(mo):
+    corps = b"x" * (mo * 1024 * 1024)
+    return asyncio.run(photo.telecharger(Session(Reponse(corps=corps)), "https://1.1.1.1/v.mp4", photo.VIDEO_OCTETS_MAX)) == corps
+
+
+def test_verifier_video():
+    photo.verifier_video(b"\x00\x00\x00\x18ftypmp42")
+    with pytest.raises(photo.ErreurPhoto):
+        photo.verifier_video(image(10, 10))
+
+
+def test_fichiers_utilises_et_menage_video(tmp_path):
+    dossier = str(tmp_path / "recettes")
+    p = photo.ecrire(dossier, b"x", "webp")
+    v = photo.ecrire(dossier, b"y", "mp4")
+    orpheline = photo.ecrire(dossier, b"z", "mp4")
+    utilises = photo.fichiers_utilises([{"photo": p, "video": v}, {"nom": "sans médias"}])
+    assert utilises == {p.rsplit("/", 1)[1], v.rsplit("/", 1)[1]}
+    assert photo.menage(dossier, utilises) == 1
+    assert not (tmp_path / "recettes" / orpheline.rsplit("/", 1)[1]).exists()
+
+
+@pytest.mark.skipif(shutil.which("ffmpeg") is None, reason="ffmpeg absent")
+def test_image_de_video(tmp_path):
+    mp4 = tmp_path / "v.mp4"
+    subprocess.run(["ffmpeg", "-v", "error", "-f", "lavfi", "-i", "color=c=orange:s=720x1280:d=3", "-pix_fmt", "yuv420p", str(mp4)], check=True)
+    photo.verifier_video(mp4.read_bytes())
+    jpeg = photo.image_de_video(str(mp4), 2)
+    octets, _ = photo.normaliser(jpeg)
+    assert ouvrir(octets).size == (720, 1280)
+    with pytest.raises(photo.ErreurPhoto):
+        photo.image_de_video(str(mp4), 60)  # après la fin

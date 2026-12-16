@@ -20,6 +20,18 @@ ajouter:
       selector:
         text:
           type: url
+    video_url:
+      selector:
+        text:
+          type: url
+    couverture_s:
+      default: 1
+      selector:
+        number:
+          min: 0
+          max: 600
+          step: 0.5
+          unit_of_measurement: s
     source:
       selector:
         text:
@@ -80,6 +92,22 @@ modifier:
         text:
           type: url
     supprimer_photo:
+      default: false
+      selector:
+        boolean:
+    video_url:
+      selector:
+        text:
+          type: url
+    couverture_s:
+      default: 1
+      selector:
+        number:
+          min: 0
+          max: 600
+          step: 0.5
+          unit_of_measurement: s
+    supprimer_video:
       default: false
       selector:
         boolean:
