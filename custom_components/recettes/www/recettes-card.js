@@ -1,7 +1,7 @@
 // recettes-card : page Repas de la tablette (liste minimale, fiche recette, mode cuisine), thème clair.
 // Données : action recettes.lister (module « recettes »). Servie par le module sous /recettes_static/.
 (() => {
-const RC_VERSION = '0.7.0';
+const RC_VERSION = '0.7.1';
 const SAISONS = { hiver: 'Hiver', printemps: 'Printemps', ete: 'Été', automne: 'Automne' };
 const ORDRE_SAISONS = ['hiver', 'printemps', 'ete', 'automne'];
 const POUR_SAISON = { hiver: "l'hiver", printemps: 'le printemps', ete: "l'été", automne: "l'automne" };
@@ -159,21 +159,21 @@ h1{margin:0;font-size:46px;line-height:1.05;font-weight:800;letter-spacing:-.02e
 .semaine{position:absolute;inset:0;padding:40px 48px 32px;display:flex;flex-direction:column}
 .semaine h1{font-size:40px}
 .jours{flex:1;min-height:0;display:flex;flex-direction:column}
-.autres{flex:1;display:grid;grid-template-rows:repeat(7,1fr);gap:10px;min-height:0}
-.jour{display:grid;grid-template-columns:150px 1fr 1fr;align-items:stretch;gap:10px;padding:8px 8px 8px 18px;min-height:0}
+.autres{flex:1;display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:10px;min-height:0}
+.jour{display:grid;grid-template-rows:auto 1fr 1fr;gap:8px;padding:10px;min-height:0}
 .fleches{display:flex;gap:8px}.fleches .pastille{width:44px;padding:0;justify-content:center}.pastille:disabled{opacity:.35}
 .jour.passe{opacity:.55}.jour.auj{outline:2px solid rgba(214,120,0,.55);outline-offset:-2px}.auj .nomjour b{color:#8a4f00}.auj .nomjour span::before{content:"Aujourd'hui";display:block;font-weight:700;color:#8a4f00}
-.nomjour{display:flex;flex-direction:column;justify-content:center}.nomjour b{font-size:17px}.nomjour span{font-size:14px;color:var(--t3)}
-.creneau{position:relative;min-height:56px;border-radius:16px;display:flex;align-items:stretch;background:rgba(255,255,255,.7);overflow:hidden}
-.creneau.ajout{border:1.5px dashed rgba(0,0,0,.12);background:transparent;align-items:center;gap:10px;padding:0 16px;text-align:left;flex-direction:row}
+.nomjour{display:flex;flex-direction:column;align-items:center;text-align:center;padding:6px 0 2px}.nomjour b{font-size:19px}.nomjour span{font-size:14px;color:var(--t3)}
+.creneau{position:relative;min-height:56px;border-radius:16px;display:flex;flex-direction:column;align-items:stretch;background:rgba(255,255,255,.7);overflow:hidden}
+.creneau.ajout{border:1.5px dashed rgba(0,0,0,.12);background:transparent;align-items:center;justify-content:center;gap:6px;padding:0 8px;text-align:center;flex-direction:column}
 .creneau.ajout .plus{color:var(--t3);font-size:15px;font-weight:600}
-.creneau .plat{flex:1;min-width:0;display:flex;flex-direction:row;align-items:center;gap:12px;padding:6px;text-align:left;background:transparent}
-.vign{width:46px;height:46px;flex:none;border-radius:12px;background:#dfe3e8 center/cover no-repeat}
+.creneau .plat{flex:1;min-width:0;display:flex;flex-direction:column;align-items:stretch;gap:8px;padding:8px;text-align:left;background:transparent}
+.vign{display:block;width:100%;aspect-ratio:4/3;flex:none;border-radius:12px;background:#dfe3e8 center/cover no-repeat}
 .creneau .txt{display:flex;flex-direction:column;gap:2px;min-width:0}
 .lib{font-size:14px;font-weight:600;color:var(--t3)}
-.creneau .nom{font-size:15px;font-weight:700;line-height:1.2;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
-.retirer{width:44px;flex:none;display:flex;align-items:center;justify-content:center;color:var(--t3);background:transparent}
-.retirer.confirme{width:auto;padding:0 14px;background:#FF3B30;color:#fff;font-weight:700;font-size:14px}
+.creneau .nom{font-size:15px;font-weight:700;line-height:1.2;overflow:hidden;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical}
+.retirer{width:100%;height:44px;flex:none;border-top:1px solid rgba(0,0,0,.06);display:flex;align-items:center;justify-content:center;color:var(--t3);background:transparent}
+.retirer.confirme{padding:0 14px;background:#FF3B30;color:#fff;font-weight:700;font-size:14px}
 .calque{position:absolute;inset:0;z-index:5;display:flex;align-items:center;justify-content:center;background:rgba(30,34,40,.28)}.calque:empty{display:none}
 .modal{width:min(900px,92%);max-height:88%;display:flex;flex-direction:column;gap:16px;padding:26px 30px;border-radius:28px;background:rgba(250,251,252,.97);box-shadow:0 20px 60px rgba(0,0,0,.18)}
 .modal .tete-m{display:flex;align-items:center;justify-content:space-between;gap:16px}.modal h2{font-size:26px;margin:0}
