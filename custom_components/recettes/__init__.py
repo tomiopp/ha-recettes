@@ -248,7 +248,7 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     }
     hass.services.async_register(
         DOMAIN, "ajouter", ajouter,
-        schema=modele.RECETTE.extend(medias_ajout),
+        schema=vol.All(modele.RECETTE.extend(medias_ajout), modele.croisee),
         supports_response=SupportsResponse.OPTIONAL,
     )
     hass.services.async_register(

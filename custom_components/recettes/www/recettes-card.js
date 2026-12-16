@@ -132,7 +132,7 @@ h1{margin:0;font-size:46px;line-height:1.05;font-weight:800;letter-spacing:-.02e
 .cases{flex:1;margin:0;padding:0 20px 20px;list-style:none;overflow-y:auto}
 .cases button{width:100%;min-height:46px;display:flex;align-items:center;gap:14px;background:none;text-align:left;font-size:17px;padding:0}
 .cases .em{width:28px;font-size:21px;line-height:1}.cases button span:last-child{flex:1}
-.cases .sert{background:rgba(255,159,10,.2);box-shadow:inset 0 0 0 1.5px rgba(255,159,10,.6);border-radius:14px;padding:0 10px;width:calc(100% + 20px);margin:0 -10px}
+.cases .sert{background:rgba(255,159,10,.2);box-shadow:inset 0 0 0 2px rgba(214,120,0,.8);border-radius:14px;padding:0 10px;width:calc(100% + 20px);margin:0 -10px}
 .cases .c{width:26px;height:26px;border-radius:13px;flex:none;border:2px solid rgba(0,0,0,.22);display:flex;align-items:center;justify-content:center;color:#fff}
 .cases .fait{color:#6b7079;text-decoration:line-through}.cases .fait .c{background:#34C759;border-color:#34C759}
 .vid{flex:1;position:relative;margin:0 16px 16px;border-radius:20px;overflow:hidden}
@@ -274,8 +274,9 @@ class RecettesCard extends HTMLElement {
       this._glisse = true; this._chercher(e);
     });
     this._page.addEventListener('pointermove', (e) => { if (this._glisse) this._chercher(e); });
-    this._page.addEventListener('pointerup', () => { this._glisse = false; });
-    this._page.addEventListener('pointercancel', () => { this._glisse = false; });
+    const fin = () => { if (this._glisse) this._finGlisse = Date.now(); this._glisse = false; };
+    this._page.addEventListener('pointerup', fin);
+    this._page.addEventListener('pointercancel', fin);
     this._page.addEventListener('keydown', (e) => {
       const v = this._lecteur; if (!v || !e.target.closest || !e.target.closest('.barre') || !v.duration) return;
       const d = e.key === 'ArrowRight' ? 5 : e.key === 'ArrowLeft' ? -5 : 0; if (!d) return;
@@ -326,7 +327,7 @@ class RecettesCard extends HTMLElement {
     for (const r of this._recettes) if (r.cuisine) m.set(r.cuisine, (m.get(r.cuisine) || 0) + 1);
     return [...m].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], 'fr')).map((x) => x[0]);
   }
-  _cuisineActive() { return this._recettes.length >= SEUIL_FILTRES && this._cuisines().includes(this._cuisineF) ? this._cuisineF : 'tout'; }
+  _cuisineActive() { const cs = this._cuisines(); return this._recettes.length >= SEUIL_FILTRES && cs.length >= 2 && cs.includes(this._cuisineF) ? this._cuisineF : 'tout'; } // même condition que la rangée de pastilles
   _memoFiltre() { try { sessionStorage.setItem(CLE_FILTRE, JSON.stringify({ f: this._filtre, c: this._cuisineF, saison: saisonDuMois(new Date().getMonth()) })); } catch (x) { /* mémoire seule */ } }
 
   _liste() {
@@ -349,7 +350,7 @@ class RecettesCard extends HTMLElement {
   // Recherche : nom, ingrédients et étiquettes, tous les mots, sans accents ; elle ignore le filtre de saison.
   _visibles() {
     const mots = sansAccent(this._recherche).split(/\s+/).filter(Boolean), rs = this._recettes;
-    if (mots.length) return rs.filter((r) => { const t = sansAccent([r.nom, ...(r.tags || []), ...r.ingredients.map((i) => i.texte)].join(' ')); return mots.every((m) => t.includes(m)); });
+    if (mots.length) return rs.filter((r) => { const t = sansAccent([r.nom, r.cuisine || '', ...(r.tags || []), ...r.ingredients.map((i) => i.texte)].join(' ')); return mots.every((m) => t.includes(m)); });
     const f = rs.length < SEUIL_FILTRES ? 'tout' : this._filtre, c = this._cuisineActive();
     return rs.filter((r) => (f === 'tout' || !(r.saisons || []).length || r.saisons.includes(f)) && (c === 'tout' || r.cuisine === c)); // « toute l'année » va avec chaque saison
   }
@@ -454,7 +455,7 @@ class RecettesCard extends HTMLElement {
   _majMini(q) {
     const g = this._calque.querySelector('.mini-grille'); if (!g) return;
     const mots = sansAccent(q).split(/\s+/).filter(Boolean), ici = saisonDuMois(new Date().getMonth());
-    const rs = this._recettes.filter((r) => { const t = sansAccent([r.nom, ...(r.tags || []), ...r.ingredients.map((i) => i.texte)].join(' ')); return mots.every((m) => t.includes(m)); })
+    const rs = this._recettes.filter((r) => { const t = sansAccent([r.nom, r.cuisine || '', ...(r.tags || []), ...r.ingredients.map((i) => i.texte)].join(' ')); return mots.every((m) => t.includes(m)); })
       .sort((a, b) => Number(b.saisons && b.saisons.includes(ici)) - Number(a.saisons && a.saisons.includes(ici))); // de saison d'abord
     g.innerHTML = rs.length ? rs.map((r) => `<button class="mini" data-act="poser-recette" data-id="${esc(r.id)}"><div class="img" style="${r.photo ? `background-image:url('${r.photo}')` : ''}"></div><span>${esc(r.nom)}</span></button>`).join('')
       : `<p class="note" style="margin:0">Aucune recette pour « ${esc(q.trim())} »</p>`;
@@ -664,7 +665,8 @@ class RecettesCard extends HTMLElement {
     this._root.querySelectorAll('.cases button').forEach((b) => {
       const i = +b.dataset.n, ok = this._s.coches.includes(i);
       b.classList.toggle('fait', ok); b.setAttribute('aria-pressed', String(ok));
-      b.classList.toggle('sert', (ing[i].etapes || []).includes(n));
+      const sert = (ing[i].etapes || []).includes(n); b.classList.toggle('sert', sert);
+      if (sert) b.setAttribute('aria-current', 'step'); else b.removeAttribute('aria-current');
     });
   }
 
@@ -737,7 +739,10 @@ class RecettesCard extends HTMLElement {
   }
 
   _clic(e) {
-    if (this._lecteur && e.target === this._lecteur) return this._basculerLecture(); // toucher n'importe où sur la vidéo
+    if (this._lecteur && e.target === this._lecteur) { // toucher n'importe où sur la vidéo, sauf le « clic » qui termine un glissement de la barre
+      if (Date.now() - (this._finGlisse || 0) > 500) this._basculerLecture();
+      return;
+    }
     const b = e.target.closest('[data-act]'); if (!b || b.disabled) return;
     const act = b.dataset.act, r = this._r;
     if (act === 'recharger') this._charger();

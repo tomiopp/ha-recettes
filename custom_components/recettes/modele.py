@@ -20,6 +20,12 @@ def url(valeur: str) -> str:
     return valeur
 
 
+def _entier_strict(valeur):
+    if type(valeur) is not int:  # ni 1.9, ni "1", ni True
+        raise vol.Invalid("numéro d'étape entier attendu")
+    return valeur
+
+
 def _ingredient(valeur):
     """Une ligne simple devient {texte, court} ; court = texte par défaut."""
     if isinstance(valeur, str):
@@ -31,8 +37,9 @@ def _ingredient(valeur):
             vol.Required("texte"): TEXTE,
             vol.Optional("court"): NOM,
             # Facultatifs : pastille devant l'ingrédient, et numéros (à partir de 1) des étapes où il sert.
-            vol.Optional("emoji"): vol.All(str, vol.Strip, vol.Length(min=1, max=16)),
-            vol.Optional("etapes"): vol.All([vol.All(vol.Coerce(int), vol.Range(min=1, max=40))], lambda n: sorted(set(n))),
+            # Un emoji, pas du texte (« carottes » déborderait sur le nom) ; les entiers stricts évitent « 1,9 » → 1.
+            vol.Optional("emoji"): vol.All(str, vol.Strip, vol.Length(min=1, max=16), vol.Match(r"^[^\w\s]+$")),
+            vol.Optional("etapes"): vol.All([vol.All(_entier_strict, vol.Range(min=1, max=40))], lambda n: sorted(set(n))),
         }
     )(valeur)
     ing.setdefault("court", ing["texte"])
@@ -67,13 +74,18 @@ RECETTE = vol.Schema(
 CLES = tuple(str(cle) for cle in RECETTE.schema)
 
 
+def croisee(recette: dict) -> dict:
+    """Les étapes citées par un ingrédient doivent exister (utilisé aussi par l'action ajouter)."""
+    nb = len(recette["etapes"])
+    for ing in recette["ingredients"]:
+        if any(n > nb for n in ing.get("etapes", [])):
+            raise vol.Invalid(f"ingrédient « {ing['court']} » : étape {max(ing['etapes'])} citée, mais la recette n'a que {nb} étape(s)")
+    return recette
+
+
 def valider(donnees: dict) -> dict:
     """Valide une recette complète ; lève vol.Invalid en cas d'erreur."""
-    recette = RECETTE(donnees)
-    for ing in recette["ingredients"]:
-        if any(n > len(recette["etapes"]) for n in ing.get("etapes", [])):
-            raise vol.Invalid(f"ingrédient « {ing['court']} » : numéro d'étape inexistant")
-    return recette
+    return croisee(RECETTE(donnees))
 
 
 def fusionner(actuelle: dict, changements: dict) -> dict:

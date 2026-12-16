@@ -167,3 +167,15 @@ def test_son_ajoute_puis_son_rate(tmp_path, monkeypatch, mp4, son):
             assert flux(chemin) == pistes and "photo" in recette
 
     lancer(tmp_path, monkeypatch, scenario, {"https://e.fr/v.mp4": mp4, "https://e.fr/a.mp4": son, "https://e.fr/rate.mp4": b"pas un mp4"})
+
+
+def test_ajouter_refuse_une_etape_inexistante(tmp_path, monkeypatch):
+    import voluptuous as vol
+
+    async def scenario(hass, appel):
+        with pytest.raises(vol.Invalid, match="étape 5"):
+            await appel("ajouter", {**BASE, "ingredients": [{"texte": "a", "etapes": [5]}]})
+        r = await appel("ajouter", {**BASE, "cuisine": "Italienne", "ingredients": [{"texte": "a", "emoji": "🥕", "etapes": [1]}]})
+        assert r["id"]
+
+    lancer(tmp_path, monkeypatch, scenario, {})

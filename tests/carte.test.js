@@ -402,8 +402,23 @@ test('mode cuisine : emojis facultatifs, nom toujours affiché, ingrédients de 
   const b0 = sh.querySelector('.cases [data-n="0"]');
   assert.ok(b0.classList.contains('fait') && b0.classList.contains('sert'));
   assert.match(b0.textContent, /600 g de carottes/);
-  // la surbrillance suit l'étape mémorisée quand la carte est recréée
-  assert.strictEqual(JSON.parse(m.w.sessionStorage.getItem('recettes-cuisine')).etape, 0);
+  // reprise de session : étape mémorisée, puis recette raccourcie (étape bornée, surbrillance recalculée)
+  sh.querySelector('[data-act="suiv"]').click(); // étape 2
+  const memo = m.w.sessionStorage.getItem('recettes-cuisine');
+  const reprise = (recette) => {
+    const m2 = monter(async () => ({ response: { recettes: [recette] } }));
+    m2.w.sessionStorage.setItem('recettes-cuisine', memo);
+    const c = m2.w.document.createElement('recettes-card'); c.setConfig({}); m2.w.document.body.appendChild(c);
+    c.hass = { states: {}, callService: async () => ({ response: { recettes: [recette] } }) };
+    return attendre().then(() => c.shadowRoot);
+  };
+  const s2 = await reprise(R);
+  assert.match(s2.querySelector('.num').textContent, /Étape 2 sur 3/);
+  assert.deepStrictEqual([...s2.querySelectorAll('.cases button')].map((x, i) => x.classList.contains('sert') ? i : -1).filter((i) => i >= 0), [1, 2]);
+  assert.strictEqual(s2.querySelector('.cases [data-n="2"]').getAttribute('aria-current'), 'step');
+  const s3 = await reprise({ ...R, etapes: ['Éplucher.'] }); // une seule étape : la 2e n'existe plus
+  assert.match(s3.querySelector('.num').textContent, /Étape 1 sur 1/);
+  assert.deepStrictEqual([...s3.querySelectorAll('.cases button')].map((x, i) => x.classList.contains('sert') ? i : -1).filter((i) => i >= 0), [0, 1]);
 });
 
 test('toucher n\'importe où sur la vidéo = lecture / pause, aussi en mode cuisine ; la barre et les boutons restent seuls', async () => {
@@ -427,4 +442,38 @@ test('toucher n\'importe où sur la vidéo = lecture / pause, aussi en mode cuis
   sh.querySelector('[data-act="cuisiner"]').click();
   const v2 = sh.querySelector('.vid video'); assert.strictEqual(v2, v); // même lecteur déplacé
   appels = []; v2.click(); assert.strictEqual(appels.length, 1);
+});
+
+
+test('cuisine : filtre sans rangée visible ignoré, recherche par cuisine ; fin de glissement de la barre = pas de lecture/pause', async () => {
+  const une = BIBLIO.map((r) => ({ ...r, cuisine: 'Italienne' })); // une seule cuisine
+  const m = monter(async () => ({ response: { recettes: une } }));
+  m.w.sessionStorage.setItem('recettes-filtre', JSON.stringify({ f: 'tout', c: 'Italienne', saison: 'hiver' }));
+  const c = m.w.document.createElement('recettes-card'); c.setConfig({}); m.w.document.body.appendChild(c);
+  c.hass = { states: {}, callService: async () => ({ response: { recettes: une.map((r, i) => ({ ...r, cuisine: i < 3 ? 'Italienne' : 'Française' })) } }) };
+  await attendre();
+  assert.strictEqual(c.shadowRoot.querySelector('[data-act="cuisine"][aria-pressed="true"]').dataset.c, 'Italienne'); // 2 cuisines : rangée visible, choix mémorisé appliqué
+  assert.strictEqual(c.shadowRoot.querySelectorAll('.grille .tuile').length, 3);
+  const seule = BIBLIO.map((r, i) => ({ ...r, cuisine: i === 0 ? 'Italienne' : undefined })); // une seule cuisine présente
+  const m1 = monter(async () => ({ response: { recettes: seule } }));
+  await attendre();
+  const sh = m1.carte.shadowRoot;
+  assert.ok(!sh.querySelector('[data-act="cuisine"]'));
+  sh.querySelector('.filtres [data-f="tout"]').click();
+  m1.carte._cuisineF = 'Italienne'; m1.carte._majGrille();
+  assert.strictEqual(sh.querySelectorAll('.grille .tuile').length, 13); // pas de rangée = pas de filtre caché
+  const champ = sh.querySelector('.cherche input'); champ.value = 'italienne'; champ.dispatchEvent(new m1.w.Event('input', { bubbles: true, composed: true }));
+  assert.strictEqual(sh.querySelectorAll('.grille .tuile').length, 1); // la recherche trouve par cuisine
+  // glissement de la barre relâché au-dessus de la vidéo : le clic de fin ne bascule rien
+  champ.value = ''; champ.dispatchEvent(new m1.w.Event('input', { bubbles: true, composed: true }));
+  sh.querySelector('[data-act="fiche"]').click();
+  const v = sh.querySelector('.media video'); let appels = 0;
+  Object.defineProperty(v, 'duration', { value: 40, configurable: true });
+  v.play = () => { appels++; return Promise.resolve(); };
+  sh.querySelector('.barre b').getBoundingClientRect = () => ({ left: 0, width: 100, top: 0, height: 5 });
+  const Ev = m1.w.MouseEvent;
+  sh.querySelector('.barre').dispatchEvent(new Ev('pointerdown', { bubbles: true, composed: true, clientX: 10 }));
+  sh.querySelector('.barre').dispatchEvent(new Ev('pointerup', { bubbles: true, composed: true }));
+  v.click(); assert.strictEqual(appels, 0); // clic de fin de glissement
+  m1.carte._finGlisse = Date.now() - 1000; v.click(); assert.strictEqual(appels, 1); // un vrai toucher ensuite
 });

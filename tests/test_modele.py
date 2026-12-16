@@ -76,3 +76,21 @@ def test_fusion_raccourcir_les_etapes_revalide_les_ingredients():
     actuelle = modele.valider({**MINIMALE, "etapes": ["A.", "B."], "ingredients": [{"texte": "x", "etapes": [2]}]})
     with pytest.raises(vol.Invalid):
         modele.fusionner(actuelle, {"etapes": ["A."]})
+
+
+@pytest.mark.parametrize("etapes", [[1.9], ["1"], [True]])
+def test_etapes_entiers_stricts(etapes):
+    with pytest.raises(vol.Invalid):
+        modele.valider({**MINIMALE, "ingredients": [{"texte": "x", "etapes": etapes}]})
+
+
+def test_emoji_pas_du_texte():
+    with pytest.raises(vol.Invalid):
+        modele.valider({**MINIMALE, "ingredients": [{"texte": "x", "emoji": "carottes"}]})
+    for ok in ("🥕", "🌶️", "👨‍🍳"):  # variante d'affichage et séquence avec liaison
+        assert modele.valider({**MINIMALE, "ingredients": [{"texte": "x", "emoji": ok}]})["ingredients"][0]["emoji"] == ok
+
+
+def test_message_etape_inexistante_dit_combien():
+    with pytest.raises(vol.Invalid, match=r"étape 3 citée.*1 étape"):
+        modele.valider({**MINIMALE, "ingredients": [{"texte": "x", "etapes": [3]}]})
