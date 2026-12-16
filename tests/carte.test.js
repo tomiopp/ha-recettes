@@ -168,3 +168,49 @@ test('minuteur en cours visible aussi sur la fiche et la liste, jamais annulé e
   sh.querySelector('[data-act="suiv"]').click();
   assert.match(sh.querySelector('.texte').textContent, /140 °C/);
 });
+
+const BIBLIO = Array.from({ length: 13 }, (_, i) => ({ ...RECETTE, id: 'r' + i, nom: 'Plat ' + i, saisons: [['hiver'], ['ete'], [], ['printemps', 'ete']][i % 4], ingredients: [{ texte: i === 5 ? '600 g de crème fraîche' : 'sel', court: 'x' }] }));
+
+test('saison du mois à la française, recherche sans accents', () => {
+  const { w } = monter(async () => ({ response: { recettes: [] } }));
+  const { saisonDuMois: s, sansAccent: a } = w.__recettes;
+  assert.deepStrictEqual([0, 1, 2, 4, 5, 7, 8, 10, 11].map(s), ['hiver', 'hiver', 'printemps', 'printemps', 'ete', 'ete', 'automne', 'automne', 'hiver']);
+  assert.strictEqual(a('Bœuf Crème ÉTÉ'), 'boeuf creme ete');
+});
+
+test('bibliothèque : filtres de saison, toute l\'année incluse, recherche, état vide', async () => {
+  const m = monter(async () => ({ response: { recettes: BIBLIO } }));
+  await attendre();
+  const sh = m.carte.shadowRoot, n = () => sh.querySelectorAll('.grille .tuile').length;
+  const filtre = (f) => sh.querySelector(`.filtres [data-f="${f}"]`).click();
+  assert.strictEqual(sh.querySelectorAll('.filtres button').length, 5);
+  assert.strictEqual(sh.querySelectorAll('.filtres [aria-selected="true"]').length, 1);
+  assert.match(sh.querySelector('.filtres .ici').parentElement.dataset.f, /hiver|printemps|ete|automne/);
+  filtre('tout'); assert.strictEqual(n(), 13); assert.strictEqual(sh.querySelector('.compte').textContent, '13 recettes');
+  filtre('ete'); assert.strictEqual(n(), 9); // été + printemps-été + toute l'année
+  assert.strictEqual(n(), BIBLIO.filter((r) => !r.saisons.length || r.saisons.includes('ete')).length);
+  filtre('automne'); assert.strictEqual(n(), 3); // seulement « toute l'année »
+  assert.strictEqual(m.w.sessionStorage.getItem('recettes-filtre'), 'automne');
+  // recherche : ignore le filtre, accents et majuscules, garde le champ
+  const champ = sh.querySelector('.cherche input');
+  champ.focus(); champ.value = 'creme FRAICHE'; champ.dispatchEvent(new m.w.Event('input', { bubbles: true, composed: true }));
+  assert.strictEqual(n(), 1); assert.strictEqual(sh.querySelector('.compte').textContent, '1 résultat');
+  assert.strictEqual(sh.querySelector('.cherche input'), champ); // pas reconstruit
+  assert.strictEqual(sh.activeElement, champ);
+  champ.value = 'zzz'; champ.dispatchEvent(new m.w.Event('input', { bubbles: true, composed: true }));
+  assert.match(sh.querySelector('.vide').textContent, /Aucune recette pour « zzz »/);
+  sh.querySelector('.vide [data-act="effacer"]').click();
+  assert.strictEqual(n(), 3); assert.strictEqual(champ.value, '');
+  // retour depuis une fiche : filtre gardé
+  sh.querySelector('[data-act="fiche"]').click(); sh.querySelector('[data-act="liste"]').click(); await attendre();
+  assert.strictEqual(sh.querySelector('.filtres [aria-selected="true"]').dataset.f, 'automne');
+});
+
+test('moins de 12 recettes : pas de filtre, tout est affiché', async () => {
+  const m = monter(async () => ({ response: { recettes: BIBLIO.slice(0, 5) } }));
+  await attendre();
+  const sh = m.carte.shadowRoot;
+  assert.ok(!sh.querySelector('.filtres'));
+  assert.strictEqual(sh.querySelectorAll('.grille .tuile').length, 5);
+  assert.strictEqual(sh.querySelector('.compte').textContent, '5 recettes');
+});

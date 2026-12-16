@@ -1,8 +1,16 @@
 // recettes-card : page Repas de la tablette (liste minimale, fiche recette, mode cuisine), thème clair.
 // Données : action recettes.lister (module « recettes »). Servie par le module sous /recettes_static/.
 (() => {
-const RC_VERSION = '0.3.0';
+const RC_VERSION = '0.4.0';
 const SAISONS = { hiver: 'Hiver', printemps: 'Printemps', ete: 'Été', automne: 'Automne' };
+const ORDRE_SAISONS = ['hiver', 'printemps', 'ete', 'automne'];
+const POUR_SAISON = { hiver: "l'hiver", printemps: 'le printemps', ete: "l'été", automne: "l'automne" };
+const SEUIL_FILTRES = 12; // en dessous, pas de filtre : la bibliothèque doit rester simple avec peu de recettes
+const CLE_FILTRE = 'recettes-filtre';
+// Saisons à la française : déc.-fév. hiver, mars-mai printemps, juin-août été, sept.-nov. automne.
+const saisonDuMois = (m) => ['hiver', 'hiver', 'printemps', 'printemps', 'printemps', 'ete', 'ete', 'ete', 'automne', 'automne', 'automne', 'hiver'][m];
+const sansAccent = (t) => String(t || '').toLowerCase().replace(/œ/g, 'oe').replace(/æ/g, 'ae').normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+const pluriel = (n, mot) => `${n} ${mot}${n > 1 ? 's' : ''}`;
 const TEINTE_SAISON = { hiver: ['rgba(48,140,199,.14)', '#1f5f86'], printemps: ['rgba(52,199,89,.16)', '#1d6b34'], ete: ['rgba(255,204,0,.22)', '#7a5c00'], automne: ['rgba(255,159,10,.16)', '#8a4f00'] };
 const ACCENT = '#FF9F0A';
 const VEILLE_MAX_MS = 30 * 60 * 1000;
@@ -37,6 +45,7 @@ const I = {
   marmite: '<path d="M4 10h16v6a4 4 0 0 1-4 4H8a4 4 0 0 1-4-4v-6zM2 10h2M20 10h2M9 6V4M12 6V3M15 6V4"/>',
   minuteur: '<circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2M9 2h6"/>', coche: '<path d="M5 12l5 5 9-10"/>',
   lecture: '<path d="M7 4.5v15l12.5-7.5z"/>', pause: '<path d="M8 5v14M16 5v14"/>',
+  loupe: '<circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/>',
   lien: '<path d="M7 17L17 7M9 7h8v8"/>', rafraichir: '<path d="M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7"/>',
 };
 
@@ -61,7 +70,18 @@ h1{margin:0;font-size:46px;line-height:1.05;font-weight:800;letter-spacing:-.02e
 .centre{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;font-size:18px;color:var(--t2);text-align:center;padding:40px}
 /* liste */
 .liste{position:absolute;inset:0;padding:40px 48px;overflow-y:auto}
-.liste h1{font-size:40px;margin-bottom:24px}
+.liste h1{font-size:40px}
+.compte{margin:6px 0 0;font-size:17px;color:var(--t2)}
+.outils{display:flex;align-items:center;gap:12px}
+.cherche{width:300px;padding:0 6px 0 16px;cursor:text}.cherche:focus-within{box-shadow:0 0 0 2px var(--acc)}
+.cherche input{flex:1;min-width:0;height:100%;border:0;background:transparent;font:inherit;font-size:16px;font-weight:500;color:var(--t);outline:none}
+.cherche input::placeholder{color:var(--t3)}.cherche input::-webkit-search-cancel-button{display:none}
+.cherche button{width:36px;height:36px;flex:none;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;background:rgba(0,0,0,.07)}.cherche button[hidden]{display:none}
+.filtres{display:flex;gap:4px;width:max-content;max-width:100%;padding:4px;margin:0 0 24px;border-radius:24px;background:rgba(0,0,0,.06)}
+.filtres button{height:44px;padding:0 20px;border-radius:22px;display:inline-flex;align-items:center;gap:8px;background:transparent;font-size:15px;font-weight:600;color:#4a5059}
+.filtres button[aria-selected="true"]{background:#fff;box-shadow:0 1px 4px rgba(0,0,0,.08);color:var(--t);font-weight:700}
+.filtres .ici{font-size:12px;font-weight:700;color:#8a4f00}
+.vide{grid-column:1/-1;padding:64px 0;display:flex;flex-direction:column;align-items:center;gap:16px;font-size:18px;color:var(--t2)}
 .grille{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:20px}
 .tuile{display:flex;flex-direction:column;text-align:left;padding:0;overflow:hidden}
 .tuile .img{aspect-ratio:4/5;background:#dfe3e8 center/cover no-repeat}
@@ -151,6 +171,7 @@ class RecettesCard extends HTMLElement {
   }
   disconnectedCallback() {
     this._eveil(false);
+    if (this._recherche && this._vue === 'liste') { this._recherche = ''; this._majGrille(); const c = this._root.querySelector('.cherche input'); if (c) c.value = ''; }
     clearInterval(this._tic); this._tic = null;
     window.removeEventListener('pagehide', this._surPagehide);
     this.shadowRoot && this.shadowRoot.querySelectorAll('video').forEach((v) => v.pause());
@@ -165,7 +186,12 @@ class RecettesCard extends HTMLElement {
     this._fond = sh.querySelector('.fond');
     this._reserves = new Set();
     this._libelles = {};
+    this._recherche = '';
+    let f = null; try { f = sessionStorage.getItem(CLE_FILTRE); } catch (e) { /* stockage indisponible */ }
+    this._filtre = ORDRE_SAISONS.includes(f) || f === 'tout' ? f : saisonDuMois(new Date().getMonth());
     this._page.addEventListener('click', (e) => this._clic(e));
+    // Taper ne reconstruit que la grille : le champ garde le focus et le clavier reste ouvert.
+    this._page.addEventListener('input', (e) => { if (e.target.matches && e.target.matches('.cherche input')) { this._recherche = e.target.value; this._majGrille(); } });
     this._page.addEventListener('pointerdown', (e) => {
       if (this._vue === 'cuisine') this._eveil(true);
       const b = e.target.closest('.barre'); if (!b) return;
@@ -218,12 +244,40 @@ class RecettesCard extends HTMLElement {
     this._vue = 'liste'; this._eveil(false);
     const rs = this._recettes;
     if (!rs.length) return this._afficher(`<div class="centre"><b style="color:var(--t);font-size:22px">Aucune recette</b><span>Les recettes ajoutées apparaîtront ici.</span></div>`);
-    this._afficher(`<div class="liste"><div class="tete"><h1>Recettes</h1><div class="chips"></div></div><div class="grille">${rs.map((r) => `
+    const ici = saisonDuMois(new Date().getMonth());
+    const filtres = rs.length < SEUIL_FILTRES ? '' : `<div class="filtres" role="tablist" aria-label="Saison">${ORDRE_SAISONS.concat('tout').map((f) => `
+      <button role="tab" data-act="filtre" data-f="${f}">${f === 'tout' ? 'Tout' : SAISONS[f]}${f === ici ? '<span class="ici">de saison</span>' : ''}</button>`).join('')}</div>`;
+    this._afficher(`<div class="liste">
+      <div class="tete"><div><h1>Recettes</h1><p class="compte"></p></div>
+        <div class="outils"><div class="chips"></div>
+          <label class="pastille cherche">${svg(I.loupe)}<input type="search" placeholder="Rechercher" aria-label="Rechercher une recette, un ingrédient" autocomplete="off" enterkeyhint="search" value="${esc(this._recherche)}"><button data-act="effacer" aria-label="Effacer la recherche" ${this._recherche ? '' : 'hidden'}>${svg(I.fermer, 16, 2.4)}</button></label></div></div>
+      ${filtres}<div class="grille"></div></div>`);
+    this._majGrille();
+  }
+
+  // Recherche : nom, ingrédients et étiquettes, tous les mots, sans accents ; elle ignore le filtre de saison.
+  _visibles() {
+    const mots = sansAccent(this._recherche).split(/\s+/).filter(Boolean), rs = this._recettes;
+    if (mots.length) return rs.filter((r) => { const t = sansAccent([r.nom, ...(r.tags || []), ...r.ingredients.map((i) => i.texte)].join(' ')); return mots.every((m) => t.includes(m)); });
+    const f = rs.length < SEUIL_FILTRES ? 'tout' : this._filtre;
+    return f === 'tout' ? rs : rs.filter((r) => !(r.saisons || []).length || r.saisons.includes(f)); // « toute l'année » va avec chaque saison
+  }
+
+  _majGrille() {
+    const g = this._root.querySelector('.grille'); if (!g) return;
+    const rs = this._visibles(), n = rs.length, f = this._recettes.length < SEUIL_FILTRES ? 'tout' : this._filtre, ici = saisonDuMois(new Date().getMonth());
+    this._root.querySelectorAll('.filtres button').forEach((b) => b.setAttribute('aria-selected', String(!this._recherche && b.dataset.f === f)));
+    this._root.querySelector('.compte').textContent = this._recherche ? pluriel(n, 'résultat')
+      : f === 'tout' ? pluriel(n, 'recette') : `${pluriel(n, 'recette')} ${f === ici ? 'de saison' : 'pour ' + POUR_SAISON[f]}`;
+    this._root.querySelector('[data-act="effacer"]').hidden = !this._recherche;
+    g.innerHTML = n ? rs.map((r) => `
       <button class="tuile verre" data-act="fiche" data-id="${esc(r.id)}">
         <div class="img" style="${r.photo ? `background-image:url('${esc(r.photo)}')` : ''}"></div>
         <div class="txt"><span class="nom">${esc(r.nom)}</span><span>${this._saisons(r)}</span>
         <span class="meta">${[r.cuisson_min ? 'Cuisson ' + minutes(r.cuisson_min) : '', r.parts ? r.parts + ' parts' : ''].filter(Boolean).join(' · ')}</span></div>
-      </button>`).join('')}</div></div>`);
+      </button>`).join('')
+      : this._recherche ? `<div class="vide">Aucune recette pour « ${esc(this._recherche.trim())} »<button class="pastille" data-act="effacer">Effacer la recherche</button></div>`
+        : `<div class="vide">Aucune recette pour ${POUR_SAISON[f]}<button class="pastille" data-act="filtre" data-f="tout">Voir tout</button></div>`;
   }
 
   _video(r) {
@@ -400,6 +454,8 @@ class RecettesCard extends HTMLElement {
     if (act === 'recharger') this._charger();
     else if (act === 'fiche') { const x = this._recettes.find((y) => y.id === b.dataset.id); if (x) this._fiche(x); }
     else if (act === 'liste') this._charger(); // recettes à jour (vidéo remplacée, nouvelle recette)
+    else if (act === 'filtre') { this._filtre = b.dataset.f; this._recherche = ''; const c = this._root.querySelector('.cherche input'); if (c) c.value = ''; try { sessionStorage.setItem(CLE_FILTRE, this._filtre); } catch (x) { /* mémoire seule */ } this._majGrille(); }
+    else if (act === 'effacer') { this._recherche = ''; const c = this._root.querySelector('.cherche input'); if (c) c.value = ''; this._majGrille(); }
     else if (act === 'son') { this._lecteur.muted = !this._lecteur.muted; this._majCommandes(); }
     else if (act === 'lecture') { const v = this._lecteur; if (v.paused) { const p = v.play(); if (p && p.catch) p.catch(() => {}); } else v.pause(); this._majCommandes(); }
     else if (act === 'vitesse') { const v = this._lecteur, i = VITESSES.indexOf(v.playbackRate); v.playbackRate = VITESSES[(i + 1) % VITESSES.length]; this._majCommandes(); }
@@ -422,5 +478,5 @@ class RecettesCard extends HTMLElement {
 if (!customElements.get('recettes-card')) customElements.define('recettes-card', RecettesCard);
 window.customCards = window.customCards || [];
 if (!window.customCards.some((c) => c.type === 'recettes-card')) window.customCards.push({ type: 'recettes-card', name: 'Recettes', description: 'Fiche recette et mode cuisine (module Recettes).' });
-window.__recettes = { dureeEtape, version: RC_VERSION }; // pour les tests
+window.__recettes = { dureeEtape, saisonDuMois, sansAccent, version: RC_VERSION }; // pour les tests
 })();
