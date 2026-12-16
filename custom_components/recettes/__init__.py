@@ -27,7 +27,7 @@ from . import modele, photo
 
 DOMAIN = "recettes"
 URL_CARTE = "/recettes_static"
-MEDIAS = ("photo_url", "video_url", "couverture_s", "supprimer_photo", "supprimer_video")
+MEDIAS = ("photo_url", "video_url", "audio_url", "couverture_s", "supprimer_photo", "supprimer_video")
 
 CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
 _LOGGER = logging.getLogger(__name__)
@@ -96,6 +96,22 @@ async def _ecrire_image(hass: HomeAssistant, donnees: Donnees, octets: bytes) ->
     return await hass.async_add_executor_job(photo.ecrire, donnees.dossier, image, extension)
 
 
+async def _telecharger_son(session, url: str | None, medias: Medias) -> bytes | None:
+    """Piste son séparée (reels Instagram). Un échec n'empêche pas d'enregistrer la vidéo muette."""
+    if not url:
+        return None
+    try:
+        son = await photo.telecharger(session, url, photo.SON_OCTETS_MAX, photo.VIDEO_DELAI_S)
+        photo.verifier_video(son)
+        return son
+    except photo.ErreurPhoto as err:
+        medias.avertissements.append(f"Son non ajouté : {err}.")
+    except (aiohttp.ClientError, asyncio.TimeoutError, OSError, ValueError) as err:
+        _LOGGER.warning("Son %s : %r", url, err)
+        medias.avertissements.append("Son non ajouté : téléchargement impossible.")
+    return None
+
+
 async def _preparer_medias(hass: HomeAssistant, donnees: Donnees, data) -> Medias:
     """Vidéo, puis photo (ou couverture tirée de la vidéo). Ne lève pas : un échec devient un avertissement."""
     medias = Medias()
@@ -104,6 +120,13 @@ async def _preparer_medias(hass: HomeAssistant, donnees: Donnees, data) -> Media
         try:
             octets = await photo.telecharger(session, url, photo.VIDEO_OCTETS_MAX, photo.VIDEO_DELAI_S)
             photo.verifier_video(octets)
+            son = await _telecharger_son(session, data.get("audio_url"), medias)
+            try:
+                octets = await hass.async_add_executor_job(photo.assembler, octets, son)
+            except photo.ErreurPhoto as err:  # la vidéo d'origine reste utilisable
+                _LOGGER.debug("Assemblage %s : %r", url, err)
+                if son is not None:
+                    medias.avertissements.append(f"Son non ajouté : {err}.")
             medias.video = await hass.async_add_executor_job(photo.ecrire, donnees.dossier, octets, "mp4")
         except photo.ErreurPhoto as err:
             medias.avertissements.append(f"Vidéo non enregistrée : {err}.")
@@ -132,6 +155,11 @@ async def _verifier_toujours_charge(hass: HomeAssistant, donnees: Donnees, nouve
         raise _erreur("non_charge")
 
 
+def _verifier_son(data) -> None:
+    if data.get("audio_url") and not data.get("video_url"):
+        raise _erreur("son_sans_video")
+
+
 def _reponse(identifiant: str, avertissement: str | None) -> dict:
     return {"id": identifiant, **({"avertissement": avertissement} if avertissement else {})}
 
@@ -144,6 +172,7 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     )
 
     async def ajouter(call: ServiceCall) -> ServiceResponse:
+        _verifier_son(call.data)
         donnees = _donnees(hass)
         recette = {k: v for k, v in call.data.items() if k not in MEDIAS}
         medias = await _preparer_medias(hass, donnees, call.data)
@@ -165,6 +194,7 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
             raise _erreur("photo_contradictoire")
         if call.data.get("video_url") and call.data["supprimer_video"]:
             raise _erreur("video_contradictoire")
+        _verifier_son(call.data)
         changements = {k: v for k, v in call.data.items() if k != "id" and k not in MEDIAS}
 
         def fusion() -> dict:
@@ -213,6 +243,7 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     medias_ajout = {
         vol.Optional("photo_url"): modele.url,
         vol.Optional("video_url"): modele.url,
+        vol.Optional("audio_url"): modele.url,
         vol.Optional("couverture_s", default=1): vol.All(vol.Coerce(float), vol.Range(min=0, max=600)),
     }
     hass.services.async_register(

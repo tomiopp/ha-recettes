@@ -177,3 +177,21 @@ def test_image_de_video(tmp_path):
     assert ouvrir(octets).size == (720, 1280)
     with pytest.raises(photo.ErreurPhoto):
         photo.image_de_video(str(mp4), 60)  # après la fin
+
+
+@pytest.mark.skipif(shutil.which("ffmpeg") is None, reason="ffmpeg absent")
+def test_assembler_dash_image_et_son(tmp_path):
+    """Image et son à part, en MP4 fragmenté comme les reels : un MP4 ordinaire, index (moov) avant les données."""
+    frag = ["-movflags", "frag_keyframe+empty_moov"]
+    image, son = tmp_path / "v.mp4", tmp_path / "a.mp4"
+    subprocess.run(["ffmpeg", "-v", "error", "-f", "lavfi", "-i", "color=c=orange:s=72x128:d=2", "-pix_fmt", "yuv420p", *frag, str(image)], check=True)
+    subprocess.run(["ffmpeg", "-v", "error", "-f", "lavfi", "-i", "sine=d=2", "-c:a", "aac", *frag, str(son)], check=True)
+    sortie = photo.assembler(image.read_bytes(), son.read_bytes())
+    assert sortie.index(b"moov") < sortie.index(b"mdat") and b"moof" not in sortie
+    chemin = tmp_path / "s.mp4"
+    chemin.write_bytes(sortie)
+    pistes = subprocess.run(["ffprobe", "-v", "error", "-show_entries", "stream=codec_type", "-of", "csv=p=0", str(chemin)],
+                            capture_output=True, text=True, check=True).stdout.split()
+    assert sorted(pistes) == ["audio", "video"]
+    with pytest.raises(photo.ErreurPhoto):
+        photo.assembler(b"pas une video", None)

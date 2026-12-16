@@ -38,6 +38,20 @@ def mp4(tmp_path):
     return chemin.read_bytes()
 
 
+@pytest.fixture
+def son(tmp_path):
+    chemin = tmp_path / "a.mp4"
+    subprocess.run(["ffmpeg", "-v", "error", "-f", "lavfi", "-i", "sine=d=2", "-c:a", "aac", str(chemin)], check=True)
+    return chemin.read_bytes()
+
+
+def flux(chemin):
+    """Types de pistes du fichier, triés : « audio,video »."""
+    sortie = subprocess.run(["ffprobe", "-v", "error", "-show_entries", "stream=codec_type", "-of", "csv=p=0", str(chemin)],
+                            capture_output=True, text=True, check=True).stdout
+    return ",".join(sorted(sortie.split()))
+
+
 def lancer(tmp_path, monkeypatch, scenario, fichiers):
     """Démarre HA dans tmp_path, remplace les téléchargements par `fichiers` (url -> octets), joue le scénario."""
     async def telecharger(session, url, *args):
@@ -130,9 +144,26 @@ def test_refus(tmp_path, monkeypatch):
             ({"id": rid, "photo_url": "https://e.fr/p.jpg", "supprimer_photo": True}, "photo_contradictoire"),
             ({"id": "inconnu"}, "inconnue"),
             ({"id": rid, "saisons": ["mousson"]}, "invalide"),
+            ({"id": rid, "audio_url": "https://e.fr/a.mp4"}, "son_sans_video"),
         ]:
             with pytest.raises(ServiceValidationError) as err:
                 await appel("modifier", data)
             assert err.value.translation_key == cle
+        with pytest.raises(ServiceValidationError) as err:
+            await appel("ajouter", {**BASE, "audio_url": "https://e.fr/a.mp4"})
+        assert err.value.translation_key == "son_sans_video"
 
     lancer(tmp_path, monkeypatch, scenario, {})
+
+
+def test_son_ajoute_puis_son_rate(tmp_path, monkeypatch, mp4, son):
+    async def scenario(hass, appel):
+        await appel("ajouter", {**BASE, "video_url": "https://e.fr/v.mp4", "audio_url": "https://e.fr/a.mp4"})
+        r = await appel("ajouter", {**BASE, "nom": "Y", "video_url": "https://e.fr/v.mp4", "audio_url": "https://e.fr/rate.mp4"})
+        assert "Son non ajouté" in r["avertissement"]
+        avec, sans = (await appel("lister", {}))["recettes"]
+        for recette, pistes in ((avec, "audio,video"), (sans, "video")):
+            chemin = tmp_path / "www" / "recettes" / os.path.basename(recette["video"])
+            assert flux(chemin) == pistes and "photo" in recette
+
+    lancer(tmp_path, monkeypatch, scenario, {"https://e.fr/v.mp4": mp4, "https://e.fr/a.mp4": son, "https://e.fr/rate.mp4": b"pas un mp4"})

@@ -24,6 +24,10 @@ ajouter:
       selector:
         text:
           type: url
+    audio_url:
+      selector:
+        text:
+          type: url
     couverture_s:
       default: 1
       selector:
@@ -96,6 +100,10 @@ modifier:
       selector:
         boolean:
     video_url:
+      selector:
+        text:
+          type: url
+    audio_url:
       selector:
         text:
           type: url

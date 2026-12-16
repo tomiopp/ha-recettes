@@ -28,6 +28,9 @@
     },
     "video_contradictoire": {
       "message": "Choisir entre une nouvelle vidéo et la suppression de la vidéo, pas les deux."
+    },
+    "son_sans_video": {
+      "message": "Le son (audio_url) s'ajoute à une vidéo : fournir aussi video_url."
     }
   },
   "selector": {
@@ -92,6 +95,10 @@
         "video_url": {
           "name": "Adresse de la vidéo",
           "description": "Vidéo MP4 publique (30 Mo au plus). Sans photo_url, l'image de couverture est tirée de la vidéo."
+        },
+        "audio_url": {
+          "name": "Adresse du son",
+          "description": "Piste son MP4 séparée (10 Mo au plus), ajoutée à la vidéo : cas des reels Instagram. Exige video_url."
         },
         "couverture_s": {
           "name": "Seconde de la couverture",
@@ -158,6 +165,10 @@
         "video_url": {
           "name": "Adresse de la vidéo",
           "description": "Vidéo MP4 publique (30 Mo au plus). Sans photo_url, l'image de couverture est tirée de la vidéo."
+        },
+        "audio_url": {
+          "name": "Adresse du son",
+          "description": "Piste son MP4 séparée (10 Mo au plus), ajoutée à la vidéo : cas des reels Instagram. Exige video_url."
         },
         "couverture_s": {
           "name": "Seconde de la couverture",

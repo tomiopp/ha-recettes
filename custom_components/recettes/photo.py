@@ -10,6 +10,7 @@ import re
 import secrets
 import shutil
 import subprocess
+import tempfile
 from urllib.parse import urljoin, urlsplit
 
 import aiohttp
@@ -21,6 +22,7 @@ OCTETS_MAX = 10 * 1024 * 1024
 DELAI_S = 15
 VIDEO_OCTETS_MAX = 30 * 1024 * 1024
 VIDEO_DELAI_S = 60
+SON_OCTETS_MAX = 10 * 1024 * 1024
 REDIRECTIONS_MAX = 3
 
 
@@ -136,6 +138,35 @@ def verifier_video(octets: bytes) -> None:
     """Refuse tout ce qui n'est pas un MP4 (boîte « ftyp » en tête)."""
     if octets[4:8] != b"ftyp":
         raise ErreurPhoto("ce fichier n'est pas une vidéo MP4")
+
+
+def assembler(video: bytes, son: bytes | None) -> bytes:
+    """Réécrit la vidéo en MP4 ordinaire (index en tête : saut immédiat dans la vidéo) et y ajoute le son s'il est fourni.
+
+    Les vidéos Instagram arrivent en morceaux (format DASH), l'image et le son à part. Hors boucle d'événements.
+    """
+    if (ffmpeg := shutil.which("ffmpeg")) is None:
+        raise ErreurPhoto("ffmpeg introuvable")
+    with tempfile.TemporaryDirectory() as dossier:
+        entrees = []
+        for nom, octets in (("image.mp4", video), ("son.mp4", son)):
+            if octets is not None:
+                chemin = os.path.join(dossier, nom)
+                with open(chemin, "wb") as f:
+                    f.write(octets)
+                entrees += ["-i", chemin]
+        # Sans son à part, on garde toutes les pistes (un MP4 complet a déjà le sien).
+        cartes = ["-map", "0:v:0", "-map", "1:a:0"] if son is not None else ["-map", "0"]
+        sortie = os.path.join(dossier, "sortie.mp4")
+        try:
+            subprocess.run(
+                [ffmpeg, "-v", "error", *entrees, *cartes, "-c", "copy", "-movflags", "+faststart", "-y", sortie],
+                capture_output=True, timeout=60, check=True,
+            )
+            with open(sortie, "rb") as f:
+                return f.read()
+        except (subprocess.SubprocessError, OSError) as err:
+            raise ErreurPhoto("assemblage de la vidéo impossible") from err
 
 
 def image_de_video(chemin_mp4: str, seconde: float) -> bytes:

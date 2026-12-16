@@ -123,3 +123,29 @@ test('même lecteur vidéo entre fiche et mode cuisine ; retour à la liste = re
   await attendre();
   assert.strictEqual(n, 2);
 });
+
+test('commandes vidéo : saut sur la barre, vitesse, pause, aussi en mode cuisine', async () => {
+  const m = monter(async () => ({ response: { recettes: [RECETTE] } }));
+  await attendre();
+  const sh = m.carte.shadowRoot;
+  sh.querySelector('[data-act="fiche"]').click();
+  const v = sh.querySelector('.media video');
+  Object.defineProperty(v, 'duration', { value: 40, configurable: true }); // jsdom ne charge pas de média
+  const piste = sh.querySelector('.barre b');
+  piste.getBoundingClientRect = () => ({ left: 100, width: 200, top: 0, height: 5 });
+  const Ev = m.w.MouseEvent;
+  sh.querySelector('.barre').dispatchEvent(new Ev('pointerdown', { bubbles: true, composed: true, clientX: 150 }));
+  assert.strictEqual(v.currentTime, 10);
+  sh.querySelector('.barre').dispatchEvent(new Ev('pointermove', { bubbles: true, composed: true, clientX: 500 })); // au-delà : borné
+  assert.strictEqual(v.currentTime, 40);
+  sh.querySelector('.barre').dispatchEvent(new Ev('pointerup', { bubbles: true, composed: true }));
+  sh.querySelector('.barre').dispatchEvent(new Ev('pointermove', { bubbles: true, composed: true, clientX: 150 })); // relâché : sans effet
+  assert.strictEqual(v.currentTime, 40);
+  assert.strictEqual(sh.querySelector('.barre').getAttribute('aria-valuenow'), '100');
+  const vitesse = sh.querySelector('[data-act="vitesse"]');
+  assert.strictEqual(vitesse.textContent, '×1');
+  vitesse.click(); assert.strictEqual(v.playbackRate, 1.5); assert.strictEqual(sh.querySelector('[data-act="vitesse"]').textContent, '×1,5');
+  vitesse.click(); vitesse.click(); assert.strictEqual(v.playbackRate, 1);
+  sh.querySelector('[data-act="cuisiner"]').click();
+  assert.ok(sh.querySelector('.vid .barre') && sh.querySelector('.vid [data-act="lecture"]'));
+});

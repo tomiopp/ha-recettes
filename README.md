@@ -12,7 +12,7 @@ Base de recettes de cuisine stockée dans Home Assistant, avec photos et vidéos
 
 - Recettes : `/config/.storage/recettes` (inclus dans les sauvegardes Home Assistant).
 - Photos : `/config/www/recettes/`, réduites à 1 200 px (WebP, sinon JPEG).
-- Vidéos : `/config/www/recettes/*.mp4` (30 Mo au plus, gardées telles quelles). Sans `photo_url`, l'image de couverture est tirée de la vidéo à la seconde `couverture_s` (ffmpeg).
+- Vidéos : `/config/www/recettes/*.mp4` (30 Mo au plus), réécrites par ffmpeg en MP4 ordinaire pour pouvoir sauter dans la vidéo ; `audio_url` (10 Mo au plus) ajoute une piste son fournie à part, comme celle des reels Instagram. Sans `photo_url`, l'image de couverture est tirée de la vidéo à la seconde `couverture_s` (ffmpeg).
 
 > ⚠️ **Les photos et vidéos sont publiques.** Tout ce qui est dans `/config/www` est servi sous `/local/` **sans connexion**. Les noms de fichier sont aléatoires, mais n'y mettez rien de privé.
 
@@ -44,7 +44,7 @@ data:
 response_variable: resultat
 ```
 
-Photos et vidéos : adresses http(s) publiques seulement (les adresses du réseau local sont refusées) ; photo : 10 Mo et 40 mégapixels au plus ; vidéo : MP4, 30 Mo au plus. `modifier` accepte aussi `video_url`, `couverture_s` et `supprimer_video`.
+Photos et vidéos : adresses http(s) publiques seulement (les adresses du réseau local sont refusées) ; photo : 10 Mo et 40 mégapixels au plus ; vidéo : MP4, 30 Mo au plus. `modifier` accepte aussi `video_url`, `audio_url`, `couverture_s` et `supprimer_video`. La carte permet de lire ou mettre en pause, de sauter dans la vidéo depuis sa barre et de changer la vitesse (×1, ×1,5, ×2).
 
 ## Carte
 
