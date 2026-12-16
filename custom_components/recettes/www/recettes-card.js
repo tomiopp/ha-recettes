@@ -1,7 +1,7 @@
 // recettes-card : page Repas de la tablette (liste minimale, fiche recette, mode cuisine), thème clair.
 // Données : action recettes.lister (module « recettes »). Servie par le module sous /recettes_static/.
 (() => {
-const RC_VERSION = '0.6.0';
+const RC_VERSION = '0.6.1';
 const SAISONS = { hiver: 'Hiver', printemps: 'Printemps', ete: 'Été', automne: 'Automne' };
 const ORDRE_SAISONS = ['hiver', 'printemps', 'ete', 'automne'];
 const POUR_SAISON = { hiver: "l'hiver", printemps: 'le printemps', ete: "l'été", automne: "l'automne" };
@@ -115,10 +115,10 @@ h1{margin:0;font-size:46px;line-height:1.05;font-weight:800;letter-spacing:-.02e
 .infos div{padding:0 14px}.infos div+div{border-left:1px solid rgba(0,0,0,.07)}
 .infos small{display:block;font-size:13px;color:var(--t3)}.infos b{display:block;margin-top:4px;font-size:22px}
 .ingr{flex:1;min-height:0;padding:18px 22px;display:flex;flex-direction:column;gap:12px}
-.em{width:1.5em;flex:none;text-align:center;font-size:1.15em;line-height:1.2}
-.ingr li{display:flex;align-items:flex-start;gap:8px}
+.em{width:24px;height:20px;flex:none;text-align:center;font-size:17px;line-height:20px}
+.ingr li{display:flex;align-items:flex-start;gap:8px;break-inside:avoid;margin-bottom:12px}
 .ingr h2{margin:0;font-size:18px}.ingr h2 span{font-weight:500;color:var(--t3)}
-.ingr ul{margin:0;padding:0;list-style:none;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:28px;row-gap:12px;font-size:16.5px;color:#2b3038;overflow-y:auto}
+.ingr ul{margin:0;padding:0;list-style:none;column-count:2;column-gap:28px;font-size:16.5px;color:#2b3038;overflow-y:auto}
 .actions{display:flex;gap:12px}
 .actions .pastille{height:52px;padding:0 20px;font-size:16px}
 .actions .pastille[disabled]{opacity:1;color:#6b7079;cursor:default}
@@ -131,8 +131,8 @@ h1{margin:0;font-size:46px;line-height:1.05;font-weight:800;letter-spacing:-.02e
 .onglets button[aria-selected="true"]{background:#fff;box-shadow:0 1px 4px rgba(0,0,0,.08);font-weight:700;color:var(--t)}
 .cases{flex:1;margin:0;padding:0 20px 20px;list-style:none;overflow-y:auto}
 .cases button{width:100%;min-height:46px;display:flex;align-items:center;gap:14px;background:none;text-align:left;font-size:17px;padding:0}
-.cases .em{width:28px;font-size:21px;line-height:1}.cases button span:last-child{flex:1}
-.cases .sert{background:rgba(255,159,10,.2);box-shadow:inset 0 0 0 2px rgba(214,120,0,.8);border-radius:14px;padding:0 10px;width:calc(100% + 20px);margin:0 -10px}
+.cases .em{width:28px;height:24px;font-size:21px;line-height:24px}.cases button span:last-child{flex:1}
+.cases .sert{background:rgba(255,159,10,.2);box-shadow:inset 0 0 0 2px rgba(214,120,0,.8);border-radius:14px;padding:0 10px;width:calc(100% + 20px);margin:2px -10px}
 .cases .c{width:26px;height:26px;border-radius:13px;flex:none;border:2px solid rgba(0,0,0,.22);display:flex;align-items:center;justify-content:center;color:#fff}
 .cases .fait{color:#6b7079;text-decoration:line-through}.cases .fait .c{background:#34C759;border-color:#34C759}
 .vid{flex:1;position:relative;margin:0 16px 16px;border-radius:20px;overflow:hidden}
@@ -162,13 +162,13 @@ h1{margin:0;font-size:46px;line-height:1.05;font-weight:800;letter-spacing:-.02e
 .jour{display:grid;grid-template-columns:104px 1fr 1fr;align-items:stretch;gap:10px;padding:8px 8px 8px 18px;min-height:0}
 .nomjour{display:flex;flex-direction:column;justify-content:center}.nomjour b{font-size:17px}.nomjour span{font-size:14px;color:var(--t3)}
 .creneau{position:relative;min-height:56px;border-radius:16px;display:flex;align-items:stretch;background:rgba(255,255,255,.7);overflow:hidden}
-.creneau.ajout{border:1.5px dashed rgba(0,0,0,.18);background:transparent;align-items:center;gap:10px;padding:0 16px;text-align:left;flex-direction:row}
+.creneau.ajout{border:1.5px dashed rgba(0,0,0,.12);background:transparent;align-items:center;gap:10px;padding:0 16px;text-align:left;flex-direction:row}
 .grand.creneau.ajout{flex-direction:column;justify-content:center;gap:6px}.grand.creneau.ajout .plus{font-size:17px}
 .creneau.ajout .plus{color:var(--t3);font-size:15px;font-weight:600}
 .creneau .plat{flex:1;min-width:0;display:flex;flex-direction:row;align-items:center;gap:12px;padding:6px;text-align:left;background:transparent}
 .vign{width:46px;height:46px;flex:none;border-radius:12px;background:#dfe3e8 center/cover no-repeat}
 .creneau .txt{display:flex;flex-direction:column;gap:2px;min-width:0}
-.lib{font-size:13px;font-weight:600;color:var(--t3)}
+.lib{font-size:14px;font-weight:600;color:var(--t3)}
 .creneau .nom{font-size:15px;font-weight:700;line-height:1.2;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
 .grand.creneau .plat{padding:10px;gap:16px}.grand .vign{width:150px;height:150px;border-radius:18px}.grand.creneau .nom{font-size:21px;-webkit-line-clamp:4}
 .retirer{width:44px;flex:none;display:flex;align-items:center;justify-content:center;color:var(--t3);background:transparent}
