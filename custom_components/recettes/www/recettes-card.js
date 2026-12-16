@@ -145,8 +145,8 @@ h1{margin:0;font-size:46px;line-height:1.05;font-weight:800;letter-spacing:-.02e
 .tete{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-bottom:24px}.tete h1{margin:0}.tete .chips,.droite .chips{margin-top:0}
 .quitter{flex:none;width:52px;height:52px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;background:#FF3B30;color:#fff;box-shadow:0 2px 8px rgba(255,59,48,.35)}
 .chip{font-variant-numeric:tabular-nums;font-weight:700}.chip.annuler{background:rgba(255,105,97,.2);color:#8a1f18}
-.nav{display:flex;gap:4px;padding:4px;border-radius:24px;background:rgba(0,0,0,.06)}
-.nav button{height:44px;padding:0 18px;border-radius:22px;font-size:15px;font-weight:600;color:#4a5059}.nav button[aria-pressed="true"]{background:#fff;box-shadow:0 1px 4px rgba(0,0,0,.08);color:var(--t);font-weight:700}
+.pages{display:flex;gap:4px;padding:4px;border-radius:24px;background:rgba(0,0,0,.06)}
+.pages button{height:44px;padding:0 18px;border-radius:22px;font-size:15px;font-weight:600;color:#4a5059}.pages button[aria-pressed="true"]{background:#fff;box-shadow:0 1px 4px rgba(0,0,0,.08);color:var(--t);font-weight:700}
 .semaine{position:absolute;inset:0;padding:40px 48px 32px;display:flex;flex-direction:column}
 .semaine h1{font-size:40px}
 .jours{flex:1;min-height:0;display:grid;grid-template-columns:400px 1fr;gap:20px}
@@ -156,8 +156,8 @@ h1{margin:0;font-size:46px;line-height:1.05;font-weight:800;letter-spacing:-.02e
 .jour{display:grid;grid-template-columns:104px 1fr 1fr;align-items:stretch;gap:10px;padding:8px 8px 8px 18px;min-height:0}
 .nomjour{display:flex;flex-direction:column;justify-content:center}.nomjour b{font-size:17px}.nomjour span{font-size:14px;color:var(--t3)}
 .creneau{position:relative;min-height:56px;border-radius:16px;display:flex;align-items:stretch;background:rgba(255,255,255,.7);overflow:hidden}
-.creneau.vide{border:1.5px dashed rgba(0,0,0,.18);background:transparent;align-items:center;gap:10px;padding:0 16px;text-align:left}
-.creneau.vide .plus{color:var(--t3);font-size:15px;font-weight:600}
+.creneau.ajout{border:1.5px dashed rgba(0,0,0,.18);background:transparent;align-items:center;gap:10px;padding:0 16px;text-align:left}
+.creneau.ajout .plus{color:var(--t3);font-size:15px;font-weight:600}
 .creneau .corps{flex:1;min-width:0;display:flex;align-items:center;gap:12px;padding:6px;text-align:left}
 .vign{width:46px;height:46px;flex:none;border-radius:12px;background:#dfe3e8 center/cover no-repeat}
 .creneau .txt{display:flex;flex-direction:column;gap:2px;min-width:0}
@@ -346,7 +346,7 @@ class RecettesCard extends HTMLElement {
 
   _nav(actif) {
     if (!this._c.calendrier) return '';
-    return `<div class="nav" role="group" aria-label="Page"><button data-act="p-semaine" aria-pressed="${actif === 'semaine'}">Cette semaine</button><button data-act="p-recettes" aria-pressed="${actif === 'liste'}">Recettes</button></div>`;
+    return `<div class="pages" role="group" aria-label="Page"><button data-act="p-semaine" aria-pressed="${actif === 'semaine'}">Cette semaine</button><button data-act="p-recettes" aria-pressed="${actif === 'liste'}">Recettes</button></div>`;
   }
 
   // ---- Planning : calendrier local HA, un évènement par repas ----
@@ -384,7 +384,7 @@ class RecettesCard extends HTMLElement {
 
   _creneau(jour, cr, grand) {
     const e = this._repas.find((x) => x.jour === jour && x.creneau === cr), lib = CRENEAUX[cr][2];
-    if (!e) return `<button class="creneau vide${grand ? ' grand' : ''}" data-act="choisir" data-jour="${jour}" data-cr="${cr}" aria-label="Ajouter un repas : ${lib}"><span class="lib">${lib}</span><span class="plus">+ Ajouter</span></button>`;
+    if (!e) return `<button class="creneau ajout${grand ? ' grand' : ''}" data-act="choisir" data-jour="${jour}" data-cr="${cr}" aria-label="Ajouter un repas : ${lib}"><span class="lib">${lib}</span><span class="plus">+ Ajouter</span></button>`;
     const r = e.recette && this._recettes.find((x) => x.id === e.recette);
     const confirme = this._aRetirer === e.uid;
     return `<div class="creneau${grand ? ' grand' : ''}"><button class="corps" ${r ? `data-act="fiche" data-id="${esc(r.id)}"` : 'disabled'}>${r && r.photo ? `<span class="vign" style="background-image:url('${r.photo}')"></span>` : ''}<span class="txt"><span class="lib">${lib}</span><span class="nom">${esc(e.titre)}</span></span></button>`

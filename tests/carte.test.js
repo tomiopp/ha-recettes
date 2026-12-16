@@ -293,7 +293,7 @@ test('sans calendrier ni liste configurés : pas de Cette semaine, pas de bouton
   const m = monter(async () => ({ response: { recettes: [PLAT] } }));
   await attendre();
   const sh = m.carte.shadowRoot;
-  assert.ok(sh.querySelector('.liste') && !sh.querySelector('.nav'));
+  assert.ok(sh.querySelector('.liste') && !sh.querySelector('.pages'));
   sh.querySelector('[data-act="fiche"]').click();
   assert.ok(!sh.querySelector('[data-act="courses"]') && !sh.querySelector('[data-act="planning"]'));
 });
