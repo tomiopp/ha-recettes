@@ -1,0 +1,164 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Recettes",
+        "description": "Ajouter la base de recettes à Home Assistant ?"
+      }
+    },
+    "abort": {
+      "single_instance_allowed": "Recettes est déjà installé."
+    }
+  },
+  "exceptions": {
+    "non_charge": {
+      "message": "L'intégration Recettes n'est pas chargée."
+    },
+    "inconnue": {
+      "message": "Aucune recette avec l'identifiant {id}."
+    },
+    "invalide": {
+      "message": "Recette invalide : {detail}."
+    },
+    "photo_contradictoire": {
+      "message": "Choisir entre une nouvelle photo et la suppression de la photo, pas les deux."
+    },
+    "ecriture": {
+      "message": "Écriture des recettes impossible (disque plein ?) : rien n'a été modifié."
+    }
+  },
+  "selector": {
+    "saisons": {
+      "options": {
+        "hiver": "Hiver",
+        "printemps": "Printemps",
+        "ete": "Été",
+        "automne": "Automne"
+      }
+    }
+  },
+  "services": {
+    "ajouter": {
+      "name": "Ajouter une recette",
+      "description": "Enregistre une recette et, si une adresse est donnée, sa photo. Renvoie son identifiant.",
+      "fields": {
+        "nom": {
+          "name": "Nom",
+          "description": "Nom de la recette."
+        },
+        "ingredients": {
+          "name": "Ingrédients",
+          "description": "Liste : une ligne par ingrédient, ou {texte, court} où « court » est le nom envoyé à la liste de courses."
+        },
+        "etapes": {
+          "name": "Étapes",
+          "description": "Liste des étapes, dans l'ordre."
+        },
+        "photo_url": {
+          "name": "Adresse de la photo",
+          "description": "Image publique à télécharger (10 Mo au plus) ; réduite à 1 200 px."
+        },
+        "source": {
+          "name": "Source",
+          "description": "Lien du reel ou de la page d'origine."
+        },
+        "parts": {
+          "name": "Parts",
+          "description": "Nombre de parts."
+        },
+        "preparation_min": {
+          "name": "Préparation",
+          "description": "Temps de préparation en minutes."
+        },
+        "cuisson_min": {
+          "name": "Cuisson",
+          "description": "Temps de cuisson en minutes."
+        },
+        "tags": {
+          "name": "Étiquettes",
+          "description": "Mots-clés : rapide, plat, dessert…"
+        },
+        "saisons": {
+          "name": "Saisons",
+          "description": "Vide = toute l'année."
+        },
+        "notes": {
+          "name": "Notes",
+          "description": "Remarques libres."
+        }
+      }
+    },
+    "modifier": {
+      "name": "Modifier une recette",
+      "description": "Change les champs donnés ; les autres restent identiques.",
+      "fields": {
+        "nom": {
+          "name": "Nom",
+          "description": "Nom de la recette."
+        },
+        "ingredients": {
+          "name": "Ingrédients",
+          "description": "Liste : une ligne par ingrédient, ou {texte, court} où « court » est le nom envoyé à la liste de courses."
+        },
+        "etapes": {
+          "name": "Étapes",
+          "description": "Liste des étapes, dans l'ordre."
+        },
+        "photo_url": {
+          "name": "Adresse de la photo",
+          "description": "Image publique à télécharger (10 Mo au plus) ; réduite à 1 200 px."
+        },
+        "source": {
+          "name": "Source",
+          "description": "Lien du reel ou de la page d'origine."
+        },
+        "parts": {
+          "name": "Parts",
+          "description": "Nombre de parts."
+        },
+        "preparation_min": {
+          "name": "Préparation",
+          "description": "Temps de préparation en minutes."
+        },
+        "cuisson_min": {
+          "name": "Cuisson",
+          "description": "Temps de cuisson en minutes."
+        },
+        "tags": {
+          "name": "Étiquettes",
+          "description": "Mots-clés : rapide, plat, dessert…"
+        },
+        "saisons": {
+          "name": "Saisons",
+          "description": "Vide = toute l'année."
+        },
+        "notes": {
+          "name": "Notes",
+          "description": "Remarques libres."
+        },
+        "id": {
+          "name": "Identifiant",
+          "description": "Identifiant de la recette (renvoyé par « ajouter » et « lister »)."
+        },
+        "supprimer_photo": {
+          "name": "Supprimer la photo",
+          "description": "Retire la photo actuelle."
+        }
+      }
+    },
+    "supprimer": {
+      "name": "Supprimer une recette",
+      "description": "Supprime la recette et sa photo.",
+      "fields": {
+        "id": {
+          "name": "Identifiant",
+          "description": "Identifiant de la recette (renvoyé par « ajouter » et « lister »)."
+        }
+      }
+    },
+    "lister": {
+      "name": "Lister les recettes",
+      "description": "Renvoie toutes les recettes, triées par nom."
+    }
+  }
+}

@@ -1,0 +1,133 @@
+ajouter:
+  fields:
+    nom:
+      required: true
+      example: "Bœuf carottes"
+      selector:
+        text:
+    ingredients:
+      required: true
+      example: '["2 joues de bœuf", {"texte": "600 g de carottes", "court": "carottes"}]'
+      selector:
+        object:
+    etapes:
+      required: true
+      example: '["Couper les carottes.", "Cuire 4 h à 140 °C."]'
+      selector:
+        object:
+    photo_url:
+      example: "https://exemple.fr/photo.jpg"
+      selector:
+        text:
+          type: url
+    source:
+      selector:
+        text:
+          type: url
+    parts:
+      selector:
+        number:
+          min: 1
+          max: 50
+    preparation_min:
+      selector:
+        number:
+          min: 0
+          max: 1440
+          unit_of_measurement: min
+    cuisson_min:
+      selector:
+        number:
+          min: 0
+          max: 1440
+          unit_of_measurement: min
+    tags:
+      selector:
+        text:
+          multiple: true
+    saisons:
+      selector:
+        select:
+          multiple: true
+          options:
+            - hiver
+            - printemps
+            - ete
+            - automne
+          translation_key: saisons
+    notes:
+      selector:
+        text:
+          multiline: true
+
+modifier:
+  fields:
+    id:
+      required: true
+      selector:
+        text:
+    nom:
+      selector:
+        text:
+    ingredients:
+      selector:
+        object:
+    etapes:
+      selector:
+        object:
+    photo_url:
+      selector:
+        text:
+          type: url
+    supprimer_photo:
+      default: false
+      selector:
+        boolean:
+    source:
+      selector:
+        text:
+          type: url
+    parts:
+      selector:
+        number:
+          min: 1
+          max: 50
+    preparation_min:
+      selector:
+        number:
+          min: 0
+          max: 1440
+          unit_of_measurement: min
+    cuisson_min:
+      selector:
+        number:
+          min: 0
+          max: 1440
+          unit_of_measurement: min
+    tags:
+      selector:
+        text:
+          multiple: true
+    saisons:
+      selector:
+        select:
+          multiple: true
+          options:
+            - hiver
+            - printemps
+            - ete
+            - automne
+          translation_key: saisons
+    notes:
+      selector:
+        text:
+          multiline: true
+
+supprimer:
+  fields:
+    id:
+      required: true
+      selector:
+        text:
+
+lister:
