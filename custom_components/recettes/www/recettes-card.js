@@ -1,7 +1,7 @@
 // recettes-card : page Repas de la tablette (liste minimale, fiche recette, mode cuisine), thème clair.
 // Données : action recettes.lister (module « recettes »). Servie par le module sous /recettes_static/.
 (() => {
-const RC_VERSION = '0.7.2';
+const RC_VERSION = '0.7.3';
 const SAISONS = { hiver: 'Hiver', printemps: 'Printemps', ete: 'Été', automne: 'Automne' };
 const ORDRE_SAISONS = ['hiver', 'printemps', 'ete', 'automne'];
 const POUR_SAISON = { hiver: "l'hiver", printemps: 'le printemps', ete: "l'été", automne: "l'automne" };
@@ -158,13 +158,13 @@ h1{margin:0;font-size:46px;line-height:1.05;font-weight:800;letter-spacing:-.02e
 .pages button{background:transparent;height:44px;padding:0 18px;border-radius:22px;font-size:15px;font-weight:600;color:#4a5059}.pages button[aria-pressed="true"]{background:#fff;box-shadow:0 1px 4px rgba(0,0,0,.08);color:var(--t);font-weight:700}
 .semaine{position:absolute;inset:0;padding:40px 48px 32px;display:flex;flex-direction:column}
 .semaine h1{font-size:40px}
-.jours{flex:1;min-height:0;display:flex;flex-direction:column}
-.autres{flex:1;display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:10px;min-height:0}
-.jour{display:grid;grid-template-rows:auto 1fr 1fr;gap:8px;padding:10px;min-height:0}
+.jours{flex:1;min-height:0;display:flex;flex-direction:column;overflow-y:auto}
+.autres{flex:none;display:grid;grid-template-columns:repeat(7,minmax(0,1fr));grid-template-rows:auto auto auto;column-gap:10px}
+.jour{display:grid;grid-row:span 3;grid-template-rows:subgrid;row-gap:8px;padding:10px}
 .fleches{display:flex;gap:8px}.fleches .pastille{width:44px;padding:0;justify-content:center}.pastille:disabled{opacity:.35}
 .jour.passe{opacity:.55}.jour.auj{outline:2px solid rgba(214,120,0,.55);outline-offset:-2px}.auj .nomjour b{color:#8a4f00}.auj .nomjour span::before{content:"Aujourd'hui";display:block;font-weight:700;color:#8a4f00}
 .nomjour{display:flex;flex-direction:column;align-items:center;text-align:center;padding:6px 0 2px}.nomjour b{font-size:19px}.nomjour span{font-size:14px;color:var(--t3)}
-.creneau{position:relative;min-height:56px;border-radius:16px;display:flex;flex-direction:column;align-items:stretch;background:rgba(255,255,255,.7);overflow:hidden}
+.creneau{position:relative;min-height:112px;border-radius:16px;display:flex;flex-direction:column;align-items:stretch;background:rgba(255,255,255,.7);overflow:hidden}
 .creneau.ajout{border:1.5px dashed rgba(0,0,0,.12);background:transparent;align-items:center;justify-content:center;gap:6px;padding:0 8px;text-align:center;flex-direction:column}
 .creneau.ajout .plus{color:var(--t3);font-size:15px;font-weight:600}
 .creneau .plat{flex:1;min-width:0;min-height:0;overflow:hidden;display:flex;flex-direction:column;align-items:stretch;gap:8px;padding:8px;text-align:left;background:transparent}
@@ -198,7 +198,7 @@ h1{margin:0;font-size:46px;line-height:1.05;font-weight:800;letter-spacing:-.02e
 .article .n{font-size:17px;font-weight:700}.article .d{font-size:14px;color:var(--t2);margin-left:auto;text-align:right}
 .article.deja{opacity:.6;cursor:default}.article em{font-style:normal;font-size:13px;font-weight:600;color:var(--t3)}
 .pied{display:flex;align-items:center;gap:12px}.pied .go{flex:none;padding:0 28px}.pied .info{flex:1;font-size:15px;color:var(--t2)}
-.cases,.ingr ul,.liste,.texte{scrollbar-width:none}.cases::-webkit-scrollbar,.ingr ul::-webkit-scrollbar,.liste::-webkit-scrollbar,.texte::-webkit-scrollbar{display:none}
+.cases,.ingr ul,.liste,.texte,.jours{scrollbar-width:none}.cases::-webkit-scrollbar,.ingr ul::-webkit-scrollbar,.liste::-webkit-scrollbar,.texte::-webkit-scrollbar{display:none}
 @media (prefers-reduced-motion:reduce){.ecran{animation:none}button:active{transform:none}}
 @media (prefers-reduced-transparency:reduce){.verre,.pastille{background:rgba(255,255,255,.94);-webkit-backdrop-filter:none;backdrop-filter:none}}
 `;
