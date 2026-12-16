@@ -54,7 +54,7 @@
         },
         "ingredients": {
           "name": "Ingrédients",
-          "description": "Liste : une ligne par ingrédient, ou {texte, court} où « court » est le nom envoyé à la liste de courses."
+          "description": "Liste : une ligne par ingrédient, ou {texte, court, emoji, etapes} : « court » est le nom envoyé à la liste de courses, « emoji » une pastille facultative, « etapes » les numéros des étapes où il sert."
         },
         "etapes": {
           "name": "Étapes",
@@ -79,6 +79,10 @@
         "cuisson_min": {
           "name": "Cuisson",
           "description": "Temps de cuisson en minutes."
+        },
+        "cuisine": {
+          "name": "Cuisine",
+          "description": "Style de cuisine : Française, Italienne, Asiatique, Orientale…"
         },
         "tags": {
           "name": "Étiquettes",
@@ -116,7 +120,7 @@
         },
         "ingredients": {
           "name": "Ingrédients",
-          "description": "Liste : une ligne par ingrédient, ou {texte, court} où « court » est le nom envoyé à la liste de courses."
+          "description": "Liste : une ligne par ingrédient, ou {texte, court, emoji, etapes} : « court » est le nom envoyé à la liste de courses, « emoji » une pastille facultative, « etapes » les numéros des étapes où il sert."
         },
         "etapes": {
           "name": "Étapes",
@@ -141,6 +145,10 @@
         "cuisson_min": {
           "name": "Cuisson",
           "description": "Temps de cuisson en minutes."
+        },
+        "cuisine": {
+          "name": "Cuisine",
+          "description": "Style de cuisine : Française, Italienne, Asiatique, Orientale…"
         },
         "tags": {
           "name": "Étiquettes",

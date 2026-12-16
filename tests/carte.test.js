@@ -323,3 +323,108 @@ test('planning : double toucher = un seul repas, Entrée dans la recherche ne po
   const del = ws.find((x) => x.type === 'calendar/event/delete');
   assert.strictEqual(del.recurrence_id, '20261218T193000');
 });
+
+test('filtre de cuisine : se combine avec la saison, mémorisé, absent sous 2 cuisines ou 12 recettes', async () => {
+  const CUIS = BIBLIO.map((r, i) => ({ ...r, cuisine: i < 6 ? 'Italienne' : i < 9 ? 'Asiatique' : i < 11 ? 'Française' : undefined })); // 6 / 3 / 2 / sans
+  const m = monter(async () => ({ response: { recettes: CUIS } }));
+  await attendre();
+  const sh = m.carte.shadowRoot, n = () => sh.querySelectorAll('.grille .tuile').length;
+  const cuisine = (c) => sh.querySelector(`[data-act="cuisine"][data-c="${c}"]`).click();
+  const noms = () => [...sh.querySelectorAll('[data-act="cuisine"]')].map((b) => b.dataset.c);
+  assert.deepStrictEqual(noms(), ['tout', 'Italienne', 'Asiatique', 'Française']); // les plus fréquentes d'abord
+  sh.querySelector('.filtres [data-f="tout"]').click();
+  assert.strictEqual(n(), 13);
+  cuisine('Italienne'); assert.strictEqual(n(), 6);
+  assert.strictEqual(sh.querySelector('.compte').textContent, '6 recettes · Italienne');
+  assert.strictEqual(sh.querySelector('[data-act="cuisine"][aria-pressed="true"]').dataset.c, 'Italienne');
+  sh.querySelector('.filtres [data-f="hiver"]').click(); // Italienne + hiver (+ toute l'année)
+  assert.strictEqual(n(), CUIS.filter((r) => r.cuisine === 'Italienne' && (!r.saisons.length || r.saisons.includes('hiver'))).length);
+  const memo = m.w.JSON.parse(m.w.sessionStorage.getItem('recettes-filtre'));
+  assert.strictEqual(memo.c, 'Italienne'); assert.strictEqual(memo.f, 'hiver');
+  // recherche : ignore les deux filtres
+  const champ = sh.querySelector('.cherche input');
+  champ.value = 'plat 12'; champ.dispatchEvent(new m.w.Event('input', { bubbles: true, composed: true }));
+  assert.strictEqual(n(), 1);
+  assert.ok(!sh.querySelector('[aria-pressed="true"]'));
+  sh.querySelector('[data-act="effacer"]').click();
+  // « Voir tout » remet saison et cuisine à zéro
+  const hiver = Array.from({ length: 12 }, (_, i) => ({ ...RECETTE, id: 'h' + i, nom: 'H' + i, saisons: ['hiver'], cuisine: i < 6 ? 'Italienne' : 'Française' }));
+  const h = monter(async () => ({ response: { recettes: hiver } })); await attendre();
+  const hs = h.carte.shadowRoot;
+  hs.querySelector('[data-act="cuisine"][data-c="Française"]').click(); hs.querySelector('.filtres [data-f="ete"]').click();
+  assert.strictEqual(hs.querySelectorAll('.grille .tuile').length, 0);
+  assert.match(hs.querySelector('.vide').textContent, /Aucune recette avec ces filtres/);
+  hs.querySelector('[data-act="tout-filtres"]').click();
+  assert.strictEqual(hs.querySelectorAll('.grille .tuile').length, 12);
+  assert.strictEqual(hs.querySelector('[data-act="cuisine"][aria-pressed="true"]').dataset.c, 'tout');
+  // la fiche montre la cuisine
+  sh.querySelector('.filtres [data-f="tout"]').click(); cuisine('Asiatique');
+  sh.querySelector('[data-act="fiche"]').click();
+  assert.match(sh.querySelector('.droite .ligne').textContent, /Asiatique/);
+  // une seule cuisine, ou moins de 12 recettes : pas de rangée
+  const une = monter(async () => ({ response: { recettes: BIBLIO.map((r) => ({ ...r, cuisine: 'Française' })) } })); await attendre();
+  assert.ok(!une.carte.shadowRoot.querySelector('[data-act="cuisine"]') && une.carte.shadowRoot.querySelector('.filtres'));
+  const peu = monter(async () => ({ response: { recettes: CUIS.slice(0, 5) } })); await attendre();
+  assert.ok(!peu.carte.shadowRoot.querySelector('.filtres'));
+  // une cuisine mémorisée qui n'existe plus : retour sur « Toutes »
+  const old = monter(async () => ({ response: { recettes: BIBLIO.map((r, i) => ({ ...r, cuisine: i % 2 ? 'Française' : 'Italienne' })) } }));
+  old.w.sessionStorage.setItem('recettes-filtre', JSON.stringify({ f: 'tout', c: 'Disparue', saison: 'hiver' }));
+  const c2 = old.w.document.createElement('recettes-card'); c2.setConfig({}); old.w.document.body.appendChild(c2); c2.hass = { states: {}, callService: async () => ({ response: { recettes: BIBLIO.map((r, i) => ({ ...r, cuisine: i % 2 ? 'Française' : 'Italienne' })) } }) };
+  await attendre();
+  assert.strictEqual(c2.shadowRoot.querySelector('[data-act="cuisine"][aria-pressed="true"]').dataset.c, 'tout');
+});
+
+test('mode cuisine : emojis facultatifs, nom toujours affiché, ingrédients de l\'étape surlignés', async () => {
+  const R = { ...RECETTE, etapes: ['Éplucher.', 'Cuire.', 'Servir.'], ingredients: [
+    { texte: '600 g de carottes', court: 'carottes', emoji: '🥕', etapes: [1] },
+    { texte: '1 oignon', court: 'oignon', etapes: [1, 2] }, // sans emoji
+    { texte: 'Sel', court: 'sel', emoji: '🧂', etapes: [2] },
+    { texte: 'Persil', court: 'persil' }, // sans étape : jamais surligné
+  ] };
+  const m = monter(async () => ({ response: { recettes: [R] } }));
+  await attendre();
+  const sh = m.carte.shadowRoot;
+  sh.querySelector('[data-act="fiche"]').click();
+  const lis = [...sh.querySelectorAll('.ingr li')];
+  assert.strictEqual(lis.length, 4);
+  assert.deepStrictEqual(lis.map((l) => l.querySelector('span:last-child').textContent), ['600 g de carottes', '1 oignon', 'Sel', 'Persil']); // les noms sont toujours là
+  assert.deepStrictEqual(lis.map((l) => l.querySelector('.em').textContent), ['🥕', '', '🧂', '']);
+  assert.ok([...sh.querySelectorAll('.em')].every((e) => e.getAttribute('aria-hidden') === 'true'));
+  sh.querySelector('[data-act="cuisiner"]').click();
+  const sert = () => [...sh.querySelectorAll('.cases button')].map((b, i) => b.classList.contains('sert') ? i : -1).filter((i) => i >= 0);
+  assert.deepStrictEqual(sert(), [0, 1]); // étape 1
+  sh.querySelector('[data-act="suiv"]').click(); assert.deepStrictEqual(sert(), [1, 2]); // étape 2
+  sh.querySelector('[data-act="suiv"]').click(); assert.deepStrictEqual(sert(), []); // étape 3 : rien
+  sh.querySelector('[data-act="prec"]').click(); sh.querySelector('[data-act="prec"]').click();
+  assert.deepStrictEqual(sert(), [0, 1]);
+  // cocher ne change pas la surbrillance, et garde le nom
+  sh.querySelector('.cases [data-n="0"]').click();
+  const b0 = sh.querySelector('.cases [data-n="0"]');
+  assert.ok(b0.classList.contains('fait') && b0.classList.contains('sert'));
+  assert.match(b0.textContent, /600 g de carottes/);
+  // la surbrillance suit l'étape mémorisée quand la carte est recréée
+  assert.strictEqual(JSON.parse(m.w.sessionStorage.getItem('recettes-cuisine')).etape, 0);
+});
+
+test('toucher n\'importe où sur la vidéo = lecture / pause, aussi en mode cuisine ; la barre et les boutons restent seuls', async () => {
+  const m = monter(async () => ({ response: { recettes: [RECETTE] } }));
+  await attendre();
+  const sh = m.carte.shadowRoot;
+  sh.querySelector('[data-act="fiche"]').click();
+  const v = sh.querySelector('.media video');
+  let etat = 'pause', appels = [];
+  Object.defineProperty(v, 'paused', { get: () => etat === 'pause', configurable: true });
+  v.play = () => { appels.push('play'); etat = 'lecture'; return Promise.resolve(); };
+  v.pause = () => { appels.push('pause'); etat = 'pause'; };
+  v.click(); v.click();
+  assert.deepStrictEqual(appels, ['play', 'pause']);
+  assert.strictEqual(sh.querySelector('[data-act="lecture"]').getAttribute('aria-label'), 'Lecture'); // icône remise à jour
+  v.click(); assert.strictEqual(sh.querySelector('[data-act="lecture"]').getAttribute('aria-label'), 'Pause');
+  appels = [];
+  sh.querySelector('.barre').click(); sh.querySelector('[data-act="vitesse"]').click(); // ni la barre ni les autres boutons
+  assert.deepStrictEqual(appels, []);
+  sh.querySelector('[data-act="lecture"]').click(); assert.deepStrictEqual(appels, ['pause']); // le bouton fait toujours un seul basculement
+  sh.querySelector('[data-act="cuisiner"]').click();
+  const v2 = sh.querySelector('.vid video'); assert.strictEqual(v2, v); // même lecteur déplacé
+  appels = []; v2.click(); assert.strictEqual(appels.length, 1);
+});

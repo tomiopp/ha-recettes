@@ -26,7 +26,15 @@ def _ingredient(valeur):
         valeur = {"texte": valeur}
     if not isinstance(valeur, dict):
         raise vol.Invalid("ingrédient : texte ou {texte, court} attendu")
-    ing = vol.Schema({vol.Required("texte"): TEXTE, vol.Optional("court"): NOM})(valeur)
+    ing = vol.Schema(
+        {
+            vol.Required("texte"): TEXTE,
+            vol.Optional("court"): NOM,
+            # Facultatifs : pastille devant l'ingrédient, et numéros (à partir de 1) des étapes où il sert.
+            vol.Optional("emoji"): vol.All(str, vol.Strip, vol.Length(min=1, max=16)),
+            vol.Optional("etapes"): vol.All([vol.All(vol.Coerce(int), vol.Range(min=1, max=40))], lambda n: sorted(set(n))),
+        }
+    )(valeur)
     ing.setdefault("court", ing["texte"])
     return ing
 
@@ -50,6 +58,7 @@ RECETTE = vol.Schema(
         vol.Optional("tags", default=list): vol.All([NOM], _sans_doublon),
         # Liste vide = toute l'année.
         vol.Optional("saisons", default=list): vol.All([vol.In(SAISONS)], _sans_doublon),
+        vol.Optional("cuisine"): vol.All(str, vol.Strip, vol.Length(min=1, max=40)),
         vol.Optional("notes"): TEXTE,
     }
 )
@@ -60,7 +69,11 @@ CLES = tuple(str(cle) for cle in RECETTE.schema)
 
 def valider(donnees: dict) -> dict:
     """Valide une recette complète ; lève vol.Invalid en cas d'erreur."""
-    return RECETTE(donnees)
+    recette = RECETTE(donnees)
+    for ing in recette["ingredients"]:
+        if any(n > len(recette["etapes"]) for n in ing.get("etapes", [])):
+            raise vol.Invalid(f"ingrédient « {ing['court']} » : numéro d'étape inexistant")
+    return recette
 
 
 def fusionner(actuelle: dict, changements: dict) -> dict:

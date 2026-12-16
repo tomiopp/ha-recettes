@@ -1,7 +1,7 @@
 // recettes-card : page Repas de la tablette (liste minimale, fiche recette, mode cuisine), thème clair.
 // Données : action recettes.lister (module « recettes »). Servie par le module sous /recettes_static/.
 (() => {
-const RC_VERSION = '0.5.1';
+const RC_VERSION = '0.6.0';
 const SAISONS = { hiver: 'Hiver', printemps: 'Printemps', ete: 'Été', automne: 'Automne' };
 const ORDRE_SAISONS = ['hiver', 'printemps', 'ete', 'automne'];
 const POUR_SAISON = { hiver: "l'hiver", printemps: 'le printemps', ete: "l'été", automne: "l'automne" };
@@ -37,6 +37,7 @@ function dureeEtape(texte) {
   return max;
 }
 
+const emoji = (i) => `<span class="em" aria-hidden="true">${esc(i.emoji || '')}</span>`; // facultatif : sans emoji, la place reste vide et les noms restent alignés
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const minutes = (n) => (n >= 60 ? Math.floor(n / 60) + ' h' + (n % 60 ? ' ' + String(n % 60).padStart(2, '0') : '') : n + ' min');
 const duree = (s) => { s = Math.max(0, Math.round(s)); const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), x = s % 60; return h ? `${h}:${String(m).padStart(2, '0')}:${String(x).padStart(2, '0')}` : `${m}:${String(x).padStart(2, '0')}`; };
@@ -85,7 +86,8 @@ h1{margin:0;font-size:46px;line-height:1.05;font-weight:800;letter-spacing:-.02e
 .cherche input{flex:1;min-width:0;height:100%;border:0;background:transparent;font:inherit;font-size:16px;font-weight:500;color:var(--t);outline:none}
 .cherche input::placeholder{color:var(--t3)}.cherche input::-webkit-search-cancel-button{display:none}
 .cherche button{width:44px;height:44px;flex:none;display:inline-flex;align-items:center;justify-content:center;background:transparent}.cherche button span{width:30px;height:30px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;background:rgba(0,0,0,.07)}.cherche button[hidden]{display:none}
-.filtres{display:flex;gap:4px;width:max-content;max-width:100%;padding:4px;margin:0 0 24px;border-radius:24px;background:rgba(0,0,0,.06)}
+.rangs{display:flex;flex-wrap:wrap;gap:10px 16px;margin:0 0 24px}
+.filtres{display:flex;gap:4px;width:max-content;max-width:100%;padding:4px;margin:0;border-radius:24px;background:rgba(0,0,0,.06)}
 .filtres button{height:44px;padding:0 20px;border-radius:22px;display:inline-flex;align-items:center;gap:8px;background:transparent;font-size:15px;font-weight:600;color:#4a5059}
 .filtres button[aria-pressed="true"]{background:#fff;box-shadow:0 1px 4px rgba(0,0,0,.08);color:var(--t);font-weight:700}
 .filtres .ici{font-size:12px;font-weight:700;color:#8a4f00}
@@ -113,6 +115,8 @@ h1{margin:0;font-size:46px;line-height:1.05;font-weight:800;letter-spacing:-.02e
 .infos div{padding:0 14px}.infos div+div{border-left:1px solid rgba(0,0,0,.07)}
 .infos small{display:block;font-size:13px;color:var(--t3)}.infos b{display:block;margin-top:4px;font-size:22px}
 .ingr{flex:1;min-height:0;padding:18px 22px;display:flex;flex-direction:column;gap:12px}
+.em{width:1.5em;flex:none;text-align:center;font-size:1.15em;line-height:1.2}
+.ingr li{display:flex;align-items:flex-start;gap:8px}
 .ingr h2{margin:0;font-size:18px}.ingr h2 span{font-weight:500;color:var(--t3)}
 .ingr ul{margin:0;padding:0;list-style:none;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:28px;row-gap:12px;font-size:16.5px;color:#2b3038;overflow-y:auto}
 .actions{display:flex;gap:12px}
@@ -127,6 +131,8 @@ h1{margin:0;font-size:46px;line-height:1.05;font-weight:800;letter-spacing:-.02e
 .onglets button[aria-selected="true"]{background:#fff;box-shadow:0 1px 4px rgba(0,0,0,.08);font-weight:700;color:var(--t)}
 .cases{flex:1;margin:0;padding:0 20px 20px;list-style:none;overflow-y:auto}
 .cases button{width:100%;min-height:46px;display:flex;align-items:center;gap:14px;background:none;text-align:left;font-size:17px;padding:0}
+.cases .em{width:28px;font-size:21px;line-height:1}.cases button span:last-child{flex:1}
+.cases .sert{background:rgba(255,159,10,.2);box-shadow:inset 0 0 0 1.5px rgba(255,159,10,.6);border-radius:14px;padding:0 10px;width:calc(100% + 20px);margin:0 -10px}
 .cases .c{width:26px;height:26px;border-radius:13px;flex:none;border:2px solid rgba(0,0,0,.22);display:flex;align-items:center;justify-content:center;color:#fff}
 .cases .fait{color:#6b7079;text-decoration:line-through}.cases .fait .c{background:#34C759;border-color:#34C759}
 .vid{flex:1;position:relative;margin:0 16px 16px;border-radius:20px;overflow:hidden}
@@ -251,6 +257,7 @@ class RecettesCard extends HTMLElement {
     let f = null; try { f = JSON.parse(sessionStorage.getItem(CLE_FILTRE)); } catch (e) { /* stockage indisponible ou ancien format */ }
     const ici = saisonDuMois(new Date().getMonth()); // la saison a changé depuis le choix : retour sur la saison en cours
     this._filtre = f && f.saison === ici && (ORDRE_SAISONS.includes(f.f) || f.f === 'tout') ? f.f : ici;
+    this._cuisineF = f && typeof f.c === 'string' ? f.c : 'tout'; // vérifié à l'usage : la cuisine peut ne plus exister
     this._page.addEventListener('click', (e) => this._clic(e));
     // Taper ne reconstruit que la grille : le champ garde le focus et le clavier reste ouvert.
     this._page.addEventListener('input', (e) => {
@@ -309,13 +316,28 @@ class RecettesCard extends HTMLElement {
     return (r.saisons || []).map((s) => { const t = TEINTE_SAISON[s] || ['rgba(0,0,0,.06)', '#3a3f47']; return `<span class="saison" style="background:${t[0]};color:${t[1]}">${SAISONS[s] || esc(s)}</span>`; }).join('');
   }
 
+  _etiquettes(r) {
+    return (r.cuisine ? `<span class="saison" style="background:rgba(0,0,0,.07);color:#3a3f47">${esc(r.cuisine)}</span>` : '') + this._saisons(r);
+  }
+
+  // Cuisines présentes, les plus fréquentes d'abord ; le filtre choisi qui n'existe plus retombe sur « Toutes ».
+  _cuisines() {
+    const m = new Map();
+    for (const r of this._recettes) if (r.cuisine) m.set(r.cuisine, (m.get(r.cuisine) || 0) + 1);
+    return [...m].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], 'fr')).map((x) => x[0]);
+  }
+  _cuisineActive() { return this._recettes.length >= SEUIL_FILTRES && this._cuisines().includes(this._cuisineF) ? this._cuisineF : 'tout'; }
+  _memoFiltre() { try { sessionStorage.setItem(CLE_FILTRE, JSON.stringify({ f: this._filtre, c: this._cuisineF, saison: saisonDuMois(new Date().getMonth()) })); } catch (x) { /* mémoire seule */ } }
+
   _liste() {
     this._vue = 'liste'; this._origine = 'liste'; this._eveil(false);
     const rs = this._recettes;
     if (!rs.length) return this._afficher(`<div class="centre"><b style="color:var(--t);font-size:22px">Aucune recette</b><span>Les recettes ajoutées apparaîtront ici.</span></div>`);
     const ici = saisonDuMois(new Date().getMonth());
-    const filtres = rs.length < SEUIL_FILTRES ? '' : `<div class="filtres" role="group" aria-label="Saison">${ORDRE_SAISONS.concat('tout').map((f) => `
-      <button data-act="filtre" data-f="${f}">${f === 'tout' ? 'Tout' : SAISONS[f]}${f === ici ? '<span class="ici">de saison</span>' : ''}</button>`).join('')}</div>`;
+    const cs = this._cuisines();
+    const filtres = rs.length < SEUIL_FILTRES ? '' : `<div class="rangs"><div class="filtres" role="group" aria-label="Saison">${ORDRE_SAISONS.concat('tout').map((f) => `
+      <button data-act="filtre" data-f="${f}">${f === 'tout' ? 'Tout' : SAISONS[f]}${f === ici ? '<span class="ici">de saison</span>' : ''}</button>`).join('')}</div>${cs.length < 2 ? '' : `
+      <div class="filtres" role="group" aria-label="Cuisine">${['tout', ...cs].map((c) => `<button data-act="cuisine" data-c="${esc(c)}">${c === 'tout' ? 'Toutes les cuisines' : esc(c)}</button>`).join('')}</div>`}</div>`;
     this._afficher(`<div class="liste">
       <div class="tete"><div><h1>Recettes</h1><p class="compte"></p></div>
         <div class="outils"><div class="chips"></div>
@@ -328,16 +350,16 @@ class RecettesCard extends HTMLElement {
   _visibles() {
     const mots = sansAccent(this._recherche).split(/\s+/).filter(Boolean), rs = this._recettes;
     if (mots.length) return rs.filter((r) => { const t = sansAccent([r.nom, ...(r.tags || []), ...r.ingredients.map((i) => i.texte)].join(' ')); return mots.every((m) => t.includes(m)); });
-    const f = rs.length < SEUIL_FILTRES ? 'tout' : this._filtre;
-    return f === 'tout' ? rs : rs.filter((r) => !(r.saisons || []).length || r.saisons.includes(f)); // « toute l'année » va avec chaque saison
+    const f = rs.length < SEUIL_FILTRES ? 'tout' : this._filtre, c = this._cuisineActive();
+    return rs.filter((r) => (f === 'tout' || !(r.saisons || []).length || r.saisons.includes(f)) && (c === 'tout' || r.cuisine === c)); // « toute l'année » va avec chaque saison
   }
 
   _majGrille() {
     const g = this._root.querySelector('.grille'); if (!g) return;
-    const cherche = this._recherche.trim(), rs = this._visibles(), n = rs.length, f = this._recettes.length < SEUIL_FILTRES ? 'tout' : this._filtre, ici = saisonDuMois(new Date().getMonth());
-    this._root.querySelectorAll('.filtres button').forEach((b) => b.setAttribute('aria-pressed', String(!cherche && b.dataset.f === f)));
+    const cherche = this._recherche.trim(), rs = this._visibles(), n = rs.length, f = this._recettes.length < SEUIL_FILTRES ? 'tout' : this._filtre, c = this._cuisineActive(), ici = saisonDuMois(new Date().getMonth());
+    this._root.querySelectorAll('.filtres button').forEach((b) => b.setAttribute('aria-pressed', String(!cherche && (b.dataset.act === 'cuisine' ? b.dataset.c === c : b.dataset.f === f))));
     this._root.querySelector('.compte').textContent = cherche ? pluriel(n, 'résultat')
-      : f === 'tout' ? pluriel(n, 'recette') : `${pluriel(n, 'recette')} ${f === ici ? 'de saison' : 'pour ' + POUR_SAISON[f]}`;
+      : (f === 'tout' ? pluriel(n, 'recette') : `${pluriel(n, 'recette')} ${f === ici ? 'de saison' : 'pour ' + POUR_SAISON[f]}`) + (c === 'tout' ? '' : ` · ${c}`);
     this._root.querySelector('[data-act="effacer"]').hidden = !this._recherche;
     g.innerHTML = n ? rs.map((r) => `
       <button class="tuile verre" data-act="fiche" data-id="${esc(r.id)}">
@@ -346,7 +368,7 @@ class RecettesCard extends HTMLElement {
         <span class="meta">${[r.cuisson_min ? 'Cuisson ' + minutes(r.cuisson_min) : '', r.parts ? r.parts + ' parts' : ''].filter(Boolean).join(' · ')}</span></div>
       </button>`).join('')
       : cherche ? `<div class="vide">Aucune recette pour « ${esc(cherche)} »<button class="pastille" data-act="effacer">Effacer la recherche</button></div>`
-        : `<div class="vide">Aucune recette pour ${POUR_SAISON[f]}<button class="pastille" data-act="filtre" data-f="tout">Voir tout</button></div>`;
+        : `<div class="vide">Aucune recette avec ces filtres<button class="pastille" data-act="tout-filtres">Voir tout</button></div>`;
   }
 
   _nav(actif) {
@@ -479,14 +501,15 @@ class RecettesCard extends HTMLElement {
     const m = new Map();
     for (const r of recettes) for (const i of r.ingredients) {
       const nom = String(i.court || i.texte).trim(), k = sansAccent(nom); if (!k) continue;
-      if (!m.has(k)) m.set(k, { nom, k, details: [], recettes: new Set() });
+      if (!m.has(k)) m.set(k, { nom, k, details: [], recettes: new Set(), emoji: '' });
+      if (!m.get(k).emoji && i.emoji) m.get(k).emoji = i.emoji;
       m.get(k).details.push(i.texte); m.get(k).recettes.add(r.nom);
     }
     const z = this._calque.querySelector('.articles'); if (!z) return;
     const as = [...m.values()].sort((a, b) => Number(this._maison(a.k)) - Number(this._maison(b.k)) || a.nom.localeCompare(b.nom, 'fr'));
     const choix = this._choixC || {};
     z.innerHTML = as.length ? as.map((a) => { const d = this._deja.has(a.k), coche = !d && (a.nom in choix ? choix[a.nom] : !this._maison(a.k));
-      return `<label class="article${d ? ' deja' : ''}"><input type="checkbox" value="${esc(a.nom)}" ${coche ? 'checked' : ''} ${d ? 'disabled' : ''}><span class="n">${esc(a.nom)}</span>${d ? '<em>déjà sur la liste</em>' : ''}<span class="d">${esc(a.recettes.size > 1 ? a.recettes.size + ' recettes' : a.details.join(' · '))}</span></label>`; }).join('')
+      return `<label class="article${d ? ' deja' : ''}"><input type="checkbox" value="${esc(a.nom)}" ${coche ? 'checked' : ''} ${d ? 'disabled' : ''}><span class="n">${a.emoji ? esc(a.emoji) + ' ' : ''}${esc(a.nom)}</span>${d ? '<em>déjà sur la liste</em>' : ''}<span class="d">${esc(a.recettes.size > 1 ? a.recettes.size + ' recettes' : a.details.join(' · '))}</span></label>`; }).join('')
       : '<p class="note" style="margin:0">Aucun ingrédient pour ces jours.</p>';
     this._majPied();
   }
@@ -583,11 +606,11 @@ class RecettesCard extends HTMLElement {
         ${r.video ? this._commandes() : ''}
       </div>
       <div class="droite">
-        <div class="ligne"><span>${src ? `<span class="src">${src}</span>` : ''}</span><span style="display:flex;gap:8px">${this._saisons(r)}</span></div>
+        <div class="ligne"><span>${src ? `<span class="src">${src}</span>` : ''}</span><span style="display:flex;gap:8px">${this._etiquettes(r)}</span></div>
         <div><h1>${esc(r.nom)}</h1>${(r.tags || []).length ? `<p class="sous">${r.tags.map(esc).join(' · ')}</p>` : ''}</div>
         <div class="chips"></div>
         <div class="infos verre">${infos.map(([k, v]) => `<div><small>${k}</small><b>${esc(v)}</b></div>`).join('')}</div>
-        <div class="ingr verre"><h2>Ingrédients <span>· ${r.ingredients.length}</span></h2><ul>${r.ingredients.map((i) => `<li>${esc(i.texte)}</li>`).join('')}</ul></div>
+        <div class="ingr verre"><h2>Ingrédients <span>· ${r.ingredients.length}</span></h2><ul>${r.ingredients.map((i) => `<li>${emoji(i)}<span>${esc(i.texte)}</span></li>`).join('')}</ul></div>
         <div class="actions">
           ${this._c.liste_courses ? `<button class="pastille" data-act="courses">${svg(I.panier)}Courses</button>` : ''}
           ${this._c.calendrier ? `<button class="pastille" data-act="planning">${svg(I.agenda)}Planning</button>` : ''}
@@ -609,7 +632,7 @@ class RecettesCard extends HTMLElement {
     this._afficher(`
       <div class="gauche verre">
         <div class="onglets" role="tablist"><button role="tab" data-act="onglet" data-o="ingredients">Ingrédients</button><button role="tab" data-act="onglet" data-o="video" ${r.video || r.photo ? '' : 'disabled'}>Vidéo</button></div>
-        <ul class="cases">${r.ingredients.map((i, n) => `<li><button data-act="cocher" data-n="${n}" aria-pressed="false"><span class="c">${svg(I.coche, 14, 3.2)}</span><span>${esc(i.texte)}</span></button></li>`).join('')}</ul>
+        <ul class="cases">${r.ingredients.map((i, n) => `<li><button data-act="cocher" data-n="${n}" aria-pressed="false"><span class="c">${svg(I.coche, 14, 3.2)}</span>${emoji(i)}<span>${esc(i.texte)}</span></button></li>`).join('')}</ul>
         <div class="vid">${this._video(r)}${r.video ? this._commandes() : ''}</div>
       </div>
       <div class="etape">
@@ -622,7 +645,7 @@ class RecettesCard extends HTMLElement {
         <div class="nav"><button class="pastille prec" data-act="prec">${svg(I.retour, 24, 2.4)}Précédent</button><button class="suiv" data-act="suiv"></button></div>
       </div>`, r.photo);
     if (this._monterVideo(r)) this._majCommandes();
-    this._majOnglet(); this._majCases(); this._majEtape(); this._eveil(true);
+    this._majOnglet(); this._majEtape(); this._eveil(true);
   }
 
   _majOnglet() {
@@ -632,10 +655,23 @@ class RecettesCard extends HTMLElement {
     const vid = this._root.querySelector('.vid'); vid.style.display = o === 'video' ? '' : 'none';
     const v = vid.querySelector('video');
     if (v) { if (o === 'video') { const p = v.play(); if (p && p.catch) p.catch(() => {}); } else v.pause(); }
+    if (o === 'ingredients') this._defiler();
   }
 
+  // Coché = barré ; « sert » = ingrédient à utiliser dans l'étape en cours (champ `etapes` de l'ingrédient).
   _majCases() {
-    this._root.querySelectorAll('.cases button').forEach((b) => { const ok = this._s.coches.includes(+b.dataset.n); b.classList.toggle('fait', ok); b.setAttribute('aria-pressed', String(ok)); });
+    const ing = this._r.ingredients, n = this._s.etape + 1;
+    this._root.querySelectorAll('.cases button').forEach((b) => {
+      const i = +b.dataset.n, ok = this._s.coches.includes(i);
+      b.classList.toggle('fait', ok); b.setAttribute('aria-pressed', String(ok));
+      b.classList.toggle('sert', (ing[i].etapes || []).includes(n));
+    });
+  }
+
+  // Fait défiler la liste jusqu'au premier ingrédient de l'étape (sans effet si la liste est masquée).
+  _defiler() {
+    const z = this._root.querySelector('.cases'), p = z && z.querySelector('.sert'); if (!p || z.style.display === 'none' || typeof z.scrollTo !== 'function') return;
+    z.scrollTo({ top: z.scrollTop + p.getBoundingClientRect().top - z.getBoundingClientRect().top - 8, behavior: 'smooth' });
   }
 
   _majEtape() {
@@ -646,6 +682,7 @@ class RecettesCard extends HTMLElement {
       ${d ? `<button class="pastille" style="align-self:flex-start;height:56px;padding:0 22px;font-size:17px;font-weight:700" data-act="minuteur" data-s="${d}">${svg(I.minuteur, 22, 2.2)}Lancer un minuteur · ${libelleDuree(d)}</button>` : ''}`;
     this._root.querySelector('.prec').disabled = n === 0;
     this._root.querySelector('.suiv').innerHTML = n === r.etapes.length - 1 ? `Terminer${svg(I.coche, 24, 2.4)}` : `Suivant${svg(I.suivant, 24, 2.4)}`;
+    this._majCases(); this._defiler();
   }
 
   // Pastilles des minuteurs en cours : seule partie mise à jour à chaque changement d'état et chaque seconde.
@@ -692,16 +729,28 @@ class RecettesCard extends HTMLElement {
     if (actif) this._veille = setTimeout(() => this._eveil(false), VEILLE_MAX_MS);
   }
 
+  // Lecture / pause.
+  _basculerLecture() {
+    const v = this._lecteur; if (!v) return;
+    if (v.paused) { const p = v.play(); if (p && p.catch) p.catch(() => {}); } else v.pause();
+    this._majCommandes();
+  }
+
   _clic(e) {
+    if (this._lecteur && e.target === this._lecteur) return this._basculerLecture(); // toucher n'importe où sur la vidéo
     const b = e.target.closest('[data-act]'); if (!b || b.disabled) return;
     const act = b.dataset.act, r = this._r;
     if (act === 'recharger') this._charger();
     else if (act === 'fiche') { const x = this._recettes.find((y) => y.id === b.dataset.id); if (x) this._fiche(x); }
     else if (act === 'liste') this._charger(); // recettes à jour (vidéo remplacée, nouvelle recette)
-    else if (act === 'filtre') { this._filtre = b.dataset.f; this._recherche = ''; const c = this._root.querySelector('.cherche input'); if (c) c.value = ''; try { sessionStorage.setItem(CLE_FILTRE, JSON.stringify({ f: this._filtre, saison: saisonDuMois(new Date().getMonth()) })); } catch (x) { /* mémoire seule */ } this._majGrille(); }
+    else if (act === 'filtre' || act === 'cuisine' || act === 'tout-filtres') {
+      if (act === 'filtre') this._filtre = b.dataset.f; else if (act === 'cuisine') this._cuisineF = b.dataset.c; else { this._filtre = 'tout'; this._cuisineF = 'tout'; }
+      this._recherche = ''; const c = this._root.querySelector('.cherche input'); if (c) c.value = '';
+      this._memoFiltre(); this._majGrille();
+    }
     else if (act === 'effacer') { this._recherche = ''; const c = this._root.querySelector('.cherche input'); if (c) c.value = ''; this._majGrille(); }
     else if (act === 'son') { this._lecteur.muted = !this._lecteur.muted; this._majCommandes(); }
-    else if (act === 'lecture') { const v = this._lecteur; if (v.paused) { const p = v.play(); if (p && p.catch) p.catch(() => {}); } else v.pause(); this._majCommandes(); }
+    else if (act === 'lecture') this._basculerLecture();
     else if (act === 'vitesse') { const v = this._lecteur, i = VITESSES.indexOf(v.playbackRate); v.playbackRate = VITESSES[(i + 1) % VITESSES.length]; this._majCommandes(); }
     else if (act === 'p-semaine') this._semaine();
     else if (act === 'p-recettes') this._liste();

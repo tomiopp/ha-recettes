@@ -53,3 +53,26 @@ def test_fusion_retire_un_champ_a_none():
 def test_fusion_champ_obligatoire_a_none_refuse():
     with pytest.raises(vol.Invalid):
         modele.fusionner(modele.valider(MINIMALE), {"nom": None})
+
+
+def test_cuisine_emoji_et_etapes_des_ingredients():
+    r = modele.valider({**MINIMALE, "cuisine": " Italienne ", "etapes": ["A.", "B."],
+                        "ingredients": [{"texte": "2 carottes", "court": "carottes", "emoji": "🥕", "etapes": [2, 1, 2]}, "sel"]})
+    assert r["cuisine"] == "Italienne"
+    assert r["ingredients"][0]["emoji"] == "🥕" and r["ingredients"][0]["etapes"] == [1, 2]
+    assert "emoji" not in r["ingredients"][1] and "etapes" not in r["ingredients"][1]  # facultatifs
+
+
+@pytest.mark.parametrize(
+    "ingredient",
+    [{"texte": "x", "etapes": [2]}, {"texte": "x", "etapes": [0]}, {"texte": "x", "emoji": ""}, {"texte": "x", "emoji": "a" * 17}],
+)
+def test_ingredient_refus(ingredient):
+    with pytest.raises(vol.Invalid):
+        modele.valider({**MINIMALE, "ingredients": [ingredient]})  # 1 seule étape : « 2 » n'existe pas
+
+
+def test_fusion_raccourcir_les_etapes_revalide_les_ingredients():
+    actuelle = modele.valider({**MINIMALE, "etapes": ["A.", "B."], "ingredients": [{"texte": "x", "etapes": [2]}]})
+    with pytest.raises(vol.Invalid):
+        modele.fusionner(actuelle, {"etapes": ["A."]})
