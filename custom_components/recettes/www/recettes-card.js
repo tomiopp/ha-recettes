@@ -10,7 +10,8 @@ const CLE_SESSION = 'recettes-cuisine';
 
 // Durée la plus longue citée dans une étape (« 4 heures », « 4 h 30 », « 20 min », « 30 secondes ») -> secondes, ou null.
 function dureeEtape(texte) {
-  const re = /(\d+(?:[.,]\d+)?)\s*(?:heures?|h)(?![a-zà-ÿ])(?:\s*(\d{1,2})(?:\s*(?:minutes?|min|mn)(?![a-zà-ÿ]))?)?|(\d+)\s*(?:minutes?|min|mn)(?![a-zà-ÿ])|(\d+)\s*(?:secondes?|sec)(?![a-zà-ÿ])/gi;
+  // « à 20h » / « vers 19 h » = une heure de la journée, pas une durée ; « 1 h 2 carottes » : le 2 n'est pas des minutes.
+  const re = /(?<!(?:^|\s)(?:à|vers)\s+)(\d+(?:[.,]\d+)?)\s*(?:heures?|h)(?![a-zà-ÿ])(?:\s*(\d{1,2})(?=\s*(?:minutes?|min|mn)(?![a-zà-ÿ])|\s*[.,;:!)]|\s*$|\s+(?:et|puis|au|à|en|de|sans)(?![a-zà-ÿ]))(?:\s*(?:minutes?|min|mn)(?![a-zà-ÿ]))?)?|(\d+)\s*(?:minutes?|min|mn)(?![a-zà-ÿ])|(\d+)\s*(?:secondes?|sec)(?![a-zà-ÿ])/gi;
   let max = null, m;
   while ((m = re.exec(String(texte || '')))) {
     const s = m[1] !== undefined ? parseFloat(m[1].replace(',', '.')) * 3600 + (m[2] ? +m[2] * 60 : 0)
@@ -90,7 +91,7 @@ h1{margin:0;font-size:46px;line-height:1.05;font-weight:800;letter-spacing:-.02e
 /* cuisine */
 .gauche{position:absolute;left:24px;top:24px;bottom:24px;width:480px;border-radius:28px;display:flex;flex-direction:column;overflow:hidden}
 .onglets{margin:16px;padding:4px;border-radius:22px;background:rgba(0,0,0,.06);display:grid;grid-template-columns:1fr 1fr}
-.onglets button{height:40px;border-radius:18px;background:transparent;font-weight:600;font-size:15px;color:#4a5059}
+.onglets button{height:44px;border-radius:20px;background:transparent;font-weight:600;font-size:15px;color:#4a5059}
 .onglets button[aria-selected="true"]{background:#fff;box-shadow:0 1px 4px rgba(0,0,0,.08);font-weight:700;color:var(--t)}
 .cases{flex:1;margin:0;padding:0 20px 20px;list-style:none;overflow-y:auto}
 .cases button{width:100%;min-height:46px;display:flex;align-items:center;gap:14px;background:none;text-align:left;font-size:17px;padding:0}
@@ -136,7 +137,7 @@ class RecettesCard extends HTMLElement {
     if (this._hass && !this._root) this._demarrer();
     else if (this._root) { // retour sur la page (glissement) : reprise de la vidéo visible et de l'écran allumé
       if (this._vue === 'cuisine') { this._eveil(true); this._majOnglet(); this._majChips(); }
-      const v = this._root.querySelector('.media video'); if (v) { const p = v.play(); if (p && p.catch) p.catch(() => {}); }
+      if (this._vue === 'fiche' && this._lecteur) { const p = this._lecteur.play(); if (p && p.catch) p.catch(() => {}); }
     }
     this._surPagehide = () => this._eveil(false);
     window.addEventListener('pagehide', this._surPagehide);
@@ -186,8 +187,6 @@ class RecettesCard extends HTMLElement {
   _afficher(html, fond) {
     this._fond.style.backgroundImage = fond ? `url("${fond}")` : '';
     this._root.innerHTML = `<div class="ecran">${html}</div>`;
-    // l'attribut muted ne suffit pas partout : sans son forcé, la lecture automatique est refusée
-    this._root.querySelectorAll('video').forEach((v) => { v.muted = true; });
   }
 
   _saisons(r) {
@@ -206,9 +205,24 @@ class RecettesCard extends HTMLElement {
       </button>`).join('')}</div></div>`);
   }
 
-  _video(r, classe) {
+  _video(r) {
     if (!r.video) return r.photo ? `<div class="img" role="img" aria-label="${esc(r.nom)}" style="background-image:url('${esc(r.photo)}')"></div>` : '';
-    return `<video class="${classe || ''}" src="${esc(r.video)}" ${r.photo ? `poster="${esc(r.photo)}"` : ''} muted loop playsinline autoplay preload="auto" aria-label="Vidéo : ${esc(r.nom)}"></video>`;
+    return '<span class="emplacement-video"></span>';
+  }
+
+  // Un seul lecteur par recette, déplacé entre fiche et mode cuisine : son et position conservés.
+  _monterVideo(r) {
+    const place = this._root.querySelector('.emplacement-video'); if (!place) return null;
+    if (!this._lecteur || this._lecteur.dataset.id !== r.id) {
+      if (this._lecteur) { this._lecteur.pause(); this._lecteur.removeAttribute('src'); this._lecteur.load(); } // libère le décodeur
+      const v = document.createElement('video');
+      Object.assign(v, { muted: true, loop: true, playsInline: true, autoplay: true, preload: 'auto', src: r.video }); // muted en propriété : l'attribut seul ne suffit pas partout
+      if (r.photo) v.poster = r.photo;
+      v.dataset.id = r.id; v.setAttribute('aria-label', `Vidéo : ${r.nom}`);
+      this._lecteur = v;
+    }
+    place.replaceWith(this._lecteur);
+    return this._lecteur;
   }
 
   _fiche(r) {
@@ -231,19 +245,19 @@ class RecettesCard extends HTMLElement {
           <button class="go" data-act="cuisiner">${svg(I.marmite, 22)}Commencer à cuisiner</button>
         </div>
       </div>`, r.photo);
-    this._brancherVideo();
-  }
-
-  _brancherVideo() {
-    const v = this._root.querySelector('.media video'); if (!v) return;
-    const barre = this._root.querySelector('.barre i'), t = this._root.querySelector('.temps');
-    v.addEventListener('timeupdate', () => { if (v.duration) { barre.style.width = (100 * v.currentTime / v.duration) + '%'; t.textContent = `${duree(v.currentTime)} / ${duree(v.duration)}`; } });
-    const p = v.play && v.play(); if (p && p.catch) p.catch(() => {}); // lecture auto refusée : l'affiche reste
+    const v = this._monterVideo(r); if (!v) return;
+    const barre = this._root.querySelector('.barre i'), t = this._root.querySelector('.temps'), son = this._root.querySelector('[data-act="son"]');
+    son.innerHTML = svg(v.muted ? I.muet : I.son); son.setAttribute('aria-label', v.muted ? 'Activer le son' : 'Couper le son');
+    v.ontimeupdate = () => { if (v.duration) { barre.style.width = (100 * v.currentTime / v.duration) + '%'; t.textContent = `${duree(v.currentTime)} / ${duree(v.duration)}`; } };
+    const p = v.play(); if (p && p.catch) p.catch(() => {}); // lecture auto refusée : l'affiche reste
   }
 
   _cuisine(r, s) {
     this._vue = 'cuisine'; this._r = r;
     this._s = s && s.id === r.id ? s : { id: r.id, etape: 0, coches: [], onglet: 'ingredients' };
+    // la recette a pu changer depuis (moins d'étapes ou d'ingrédients)
+    this._s.etape = Math.min(Math.max(0, this._s.etape | 0), r.etapes.length - 1);
+    this._s.coches = (this._s.coches || []).filter((n) => n >= 0 && n < r.ingredients.length);
     ecrireSession(this._s);
     this._afficher(`
       <div class="gauche verre">
@@ -260,6 +274,7 @@ class RecettesCard extends HTMLElement {
         <div class="corps"></div>
         <div class="nav"><button class="pastille prec" data-act="prec">${svg(I.retour, 24, 2.4)}Précédent</button><button class="suiv" data-act="suiv"></button></div>
       </div>`, r.photo);
+    const v = this._monterVideo(r); if (v) v.ontimeupdate = null;
     this._majOnglet(); this._majCases(); this._majEtape(); this._majChips(); this._eveil(true);
   }
 
@@ -289,13 +304,15 @@ class RecettesCard extends HTMLElement {
   // Pastilles des minuteurs en cours : seule partie mise à jour à chaque changement d'état et chaque seconde.
   _majChips() {
     const zone = this._root && this._root.querySelector('.chips'); if (!zone || !this._hass) return;
+    if (Date.now() < (this._messageJusqua || 0)) return;
     const actifs = this._c.minuteurs.map((id) => [id, this._hass.states[id]]).filter(([id, st]) => st && st.state === 'active');
     actifs.forEach(([id]) => this._reserves.delete(id));
-    zone.innerHTML = actifs.map(([id, st]) => {
+    const html = actifs.map(([id, st]) => {
       const reste = st.attributes.finishes_at ? (new Date(st.attributes.finishes_at) - Date.now()) / 1000 : 0;
       const annuler = this._confirme === id;
       return `<button class="pastille chip${annuler ? ' annuler' : ''}" data-act="annuler" data-id="${id}">${svg(I.minuteur, 18, 2.2)}${annuler ? 'Annuler ?' : `${esc(this._libelles[id] || 'Minuteur')} · ${duree(reste)}`}</button>`;
     }).join('');
+    if (html !== zone.dataset.html || zone.children.length !== actifs.length) { zone.innerHTML = html; zone.dataset.html = html; } // un toucher en cours n'est pas perdu
     if (actifs.length && !this._tic) this._tic = setInterval(() => this._majChips(), 1000);
     if (!actifs.length) this._arreterTic();
   }
@@ -312,8 +329,9 @@ class RecettesCard extends HTMLElement {
 
   _message(txt) {
     const z = this._root.querySelector('.chips'); if (!z) return;
-    z.innerHTML = `<span class="pastille" role="status">${esc(txt)}</span>`;
-    setTimeout(() => this._majChips(), 3000);
+    z.innerHTML = `<span class="pastille" role="status">${esc(txt)}</span>`; z.dataset.html = '';
+    this._messageJusqua = Date.now() + 3000;
+    setTimeout(() => this._majChips(), 3050);
   }
 
   // Écran allumé pendant la cuisine (API de Kiosk Satellite), relâché après 30 min sans toucher.
@@ -332,8 +350,8 @@ class RecettesCard extends HTMLElement {
     const act = b.dataset.act, r = this._r;
     if (act === 'recharger') this._charger();
     else if (act === 'fiche') { const x = this._recettes.find((y) => y.id === b.dataset.id); if (x) this._fiche(x); }
-    else if (act === 'liste') this._liste();
-    else if (act === 'son') { const v = this._root.querySelector('.media video'); v.muted = !v.muted; b.innerHTML = svg(v.muted ? I.muet : I.son); b.setAttribute('aria-label', v.muted ? 'Activer le son' : 'Couper le son'); }
+    else if (act === 'liste') this._charger(); // recettes à jour (vidéo remplacée, nouvelle recette)
+    else if (act === 'son') { const v = this._lecteur; v.muted = !v.muted; b.innerHTML = svg(v.muted ? I.muet : I.son); b.setAttribute('aria-label', v.muted ? 'Activer le son' : 'Couper le son'); }
     else if (act === 'cuisiner') this._cuisine(r);
     else if (act === 'quitter') { ecrireSession(null); this._fiche(r); }
     else if (act === 'onglet') { this._s.onglet = b.dataset.o; ecrireSession(this._s); this._majOnglet(); }

@@ -36,6 +36,10 @@ test('dureeEtape', () => {
   assert.strictEqual(d('1h30 de cuisson'), 5400);
   assert.strictEqual(d('Couper les carottes.'), null);
   assert.strictEqual(d('Ajouter 2 c. à soupe de sucre.'), null);
+  assert.strictEqual(d('Servir à 20h.'), null);
+  assert.strictEqual(d('Cuire 1 h 2 carottes à la fois.'), 3600);
+  assert.strictEqual(d('Cuire 1,5 h.'), 5400);
+  assert.strictEqual(d('Ajouter 10 cl de soja et 8 petites carottes.'), null);
 });
 
 test('liste vide puis une recette', async () => {
@@ -89,4 +93,33 @@ test('mode cuisine : étapes, bouton minuteur, état gardé', async () => {
   const m3 = (() => { const c = m2.w.document.createElement('recettes-card'); c.setConfig({}); m2.w.document.body.appendChild(c); c.hass = { states: {}, callService: async () => ({ response: { recettes: [RECETTE] } }) }; return c; })();
   await attendre();
   assert.match(m3.shadowRoot.querySelector('.num').textContent, /Étape 2 sur 2/);
+});
+
+test('session restaurée bornée à la recette actuelle', async () => {
+  const m = monter(async () => ({ response: { recettes: [RECETTE] } }));
+  m.w.sessionStorage.setItem('recettes-cuisine', JSON.stringify({ id: 'abc', etape: 5, coches: [0, 9], onglet: 'ingredients' }));
+  const c = m.w.document.createElement('recettes-card'); c.setConfig({}); m.w.document.body.appendChild(c);
+  c.hass = { states: {}, callService: async () => ({ response: { recettes: [RECETTE] } }) };
+  await attendre();
+  assert.match(c.shadowRoot.querySelector('.num').textContent, /Étape 2 sur 2/);
+  assert.strictEqual(c.shadowRoot.querySelectorAll('.cases .fait').length, 1);
+});
+
+test('même lecteur vidéo entre fiche et mode cuisine ; retour à la liste = rechargement', async () => {
+  let n = 0;
+  const m = monter(async (d, s) => { if (s === 'lister') n++; return { response: { recettes: [RECETTE] } }; });
+  await attendre();
+  const sh = m.carte.shadowRoot;
+  sh.querySelector('[data-act="fiche"]').click();
+  const v = sh.querySelector('.media video');
+  sh.querySelector('[data-act="son"]').click();
+  assert.strictEqual(v.muted, false);
+  sh.querySelector('[data-act="cuisiner"]').click();
+  assert.strictEqual(sh.querySelector('.vid video'), v);
+  sh.querySelector('[data-act="quitter"]').click();
+  assert.strictEqual(sh.querySelector('.media video'), v);
+  assert.match(sh.querySelector('[data-act="son"]').getAttribute('aria-label'), /Couper/);
+  sh.querySelector('[data-act="liste"]').click();
+  await attendre();
+  assert.strictEqual(n, 2);
 });
