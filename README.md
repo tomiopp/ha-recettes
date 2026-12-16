@@ -1,6 +1,6 @@
 # Recettes pour Home Assistant
 
-Base de recettes de cuisine stockée dans Home Assistant, avec photos. Pensée pour un dashboard de cuisine sur tablette (la carte arrive dans une version suivante).
+Base de recettes de cuisine stockée dans Home Assistant, avec photos et vidéos, et une carte de dashboard (fiche recette + mode cuisine) pensée pour une tablette murale.
 
 ## Installation
 
@@ -12,8 +12,9 @@ Base de recettes de cuisine stockée dans Home Assistant, avec photos. Pensée p
 
 - Recettes : `/config/.storage/recettes` (inclus dans les sauvegardes Home Assistant).
 - Photos : `/config/www/recettes/`, réduites à 1 200 px (WebP, sinon JPEG).
+- Vidéos : `/config/www/recettes/*.mp4` (30 Mo au plus, gardées telles quelles). Sans `photo_url`, l'image de couverture est tirée de la vidéo à la seconde `couverture_s` (ffmpeg).
 
-> ⚠️ **Les photos sont publiques.** Tout ce qui est dans `/config/www` est servi sous `/local/` **sans connexion**. Les noms de fichier sont aléatoires, mais n'y mettez rien de privé.
+> ⚠️ **Les photos et vidéos sont publiques.** Tout ce qui est dans `/config/www` est servi sous `/local/` **sans connexion**. Les noms de fichier sont aléatoires, mais n'y mettez rien de privé.
 
 ## Actions
 
@@ -43,11 +44,23 @@ data:
 response_variable: resultat
 ```
 
-Photos : adresses http(s) publiques seulement (les adresses du réseau local sont refusées), 10 Mo et 40 mégapixels au plus.
+Photos et vidéos : adresses http(s) publiques seulement (les adresses du réseau local sont refusées) ; photo : 10 Mo et 40 mégapixels au plus ; vidéo : MP4, 30 Mo au plus. `modifier` accepte aussi `video_url`, `couverture_s` et `supprimer_video`.
+
+## Carte
+
+Le module sert la carte sous `/recettes_static/recettes-card.js`. Ajoutez-la comme ressource du dashboard (type module), puis une vue en mode panneau avec :
+
+```yaml
+type: custom:recettes-card
+minuteurs: [timer.minuteur_recette_1, timer.minuteur_recette_2, timer.minuteur_recette_3]  # facultatif
+```
+
+Liste des recettes → fiche (vidéo en boucle sans le son) → mode cuisine (étapes, ingrédients à cocher, minuteurs HA détectés dans le texte de l'étape). Sur Kiosk Satellite, l'écran reste allumé pendant le mode cuisine.
 
 ## Tests
 
 ```sh
 pip install -r requirements_test.txt
 pytest tests
+npm install jsdom && node --test tests/   # tests de la carte
 ```

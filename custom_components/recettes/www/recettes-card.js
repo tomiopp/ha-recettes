@@ -110,6 +110,7 @@ h1{margin:0;font-size:46px;line-height:1.05;font-weight:800;letter-spacing:-.02e
 .nav button[disabled]{opacity:.45}
 .chips{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end}
 .chip{font-variant-numeric:tabular-nums;font-weight:700}.chip.annuler{background:rgba(255,105,97,.2);color:#8a1f18}
+.cases,.ingr ul,.liste,.texte{scrollbar-width:none}.cases::-webkit-scrollbar,.ingr ul::-webkit-scrollbar,.liste::-webkit-scrollbar,.texte::-webkit-scrollbar{display:none}
 @media (prefers-reduced-motion:reduce){.ecran{animation:none}button:active{transform:none}}
 @media (prefers-reduced-transparency:reduce){.verre,.pastille{background:rgba(255,255,255,.94);-webkit-backdrop-filter:none;backdrop-filter:none}}
 `;
@@ -121,7 +122,7 @@ const ecrireSession = (s) => { SESSION = s; try { s ? sessionStorage.setItem(CLE
 
 class RecettesCard extends HTMLElement {
   setConfig(config) {
-    this._c = Object.assign({ minuteurs: ['timer.recette_1', 'timer.recette_2', 'timer.recette_3'], satellite: null }, config);
+    this._c = Object.assign({ minuteurs: ['timer.minuteur_recette_1', 'timer.minuteur_recette_2', 'timer.minuteur_recette_3'], satellite: null }, config);
   }
   getCardSize() { return 12; }
 

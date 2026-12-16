@@ -61,14 +61,14 @@ test('la vidéo de la fiche survit aux mises à jour de hass', async () => {
   const v1 = m.carte.shadowRoot.querySelector('.media video');
   assert.ok(v1 && v1.muted);
   m.carte.hass = { ...m.hass };
-  m.carte.hass = { ...m.hass, states: { 'timer.recette_1': { state: 'idle', attributes: {} } } };
+  m.carte.hass = { ...m.hass, states: { 'timer.minuteur_recette_1': { state: 'idle', attributes: {} } } };
   assert.strictEqual(m.carte.shadowRoot.querySelector('.media video'), v1);
 });
 
 test('mode cuisine : étapes, bouton minuteur, état gardé', async () => {
   const appels = [];
   const m = monter(async (d, s, data) => { appels.push([d, s, data]); return { response: { recettes: [RECETTE] } }; });
-  m.hass.states = { 'timer.recette_1': { state: 'idle', attributes: {} }, 'timer.recette_2': { state: 'idle', attributes: {} }, 'timer.recette_3': { state: 'idle', attributes: {} } };
+  m.hass.states = { 'timer.minuteur_recette_1': { state: 'idle', attributes: {} }, 'timer.minuteur_recette_2': { state: 'idle', attributes: {} }, 'timer.minuteur_recette_3': { state: 'idle', attributes: {} } };
   await attendre();
   const sh = m.carte.shadowRoot;
   sh.querySelector('[data-act="fiche"]').click();
@@ -81,7 +81,7 @@ test('mode cuisine : étapes, bouton minuteur, état gardé', async () => {
   bouton.click(); bouton.click(); // deux touchers rapides
   await attendre();
   const lances = appels.filter((a) => a[0] === 'timer').map((a) => a[2].entity_id);
-  assert.deepStrictEqual(lances, ['timer.recette_1', 'timer.recette_2']);
+  assert.deepStrictEqual(lances, ['timer.minuteur_recette_1', 'timer.minuteur_recette_2']);
   assert.strictEqual(appels.find((a) => a[0] === 'timer')[2].duration, '04:00:00');
   // état du mode cuisine conservé si la carte est recréée (glissement)
   const m2 = monter(async () => ({ response: { recettes: [RECETTE] } }));
