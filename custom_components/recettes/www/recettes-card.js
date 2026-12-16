@@ -114,6 +114,7 @@ h1{margin:0;font-size:46px;line-height:1.05;font-weight:800;letter-spacing:-.02e
 .nav .suiv{background:var(--acc);color:#231400;font-weight:800}
 .nav button[disabled]{opacity:.45}
 .chips{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}.chips:empty{display:none}
+.tete{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-bottom:24px}.tete h1{margin:0}.tete .chips,.droite .chips{margin-top:0}
 .quitter{flex:none;width:52px;height:52px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;background:#FF3B30;color:#fff;box-shadow:0 2px 8px rgba(255,59,48,.35)}
 .chip{font-variant-numeric:tabular-nums;font-weight:700}.chip.annuler{background:rgba(255,105,97,.2);color:#8a1f18}
 .cases,.ingr ul,.liste,.texte{scrollbar-width:none}.cases::-webkit-scrollbar,.ingr ul::-webkit-scrollbar,.liste::-webkit-scrollbar,.texte::-webkit-scrollbar{display:none}
@@ -141,7 +142,8 @@ class RecettesCard extends HTMLElement {
   connectedCallback() {
     if (this._hass && !this._root) this._demarrer();
     else if (this._root) { // retour sur la page (glissement) : reprise de la vidéo visible et de l'écran allumé
-      if (this._vue === 'cuisine') { this._eveil(true); this._majOnglet(); this._majChips(); }
+      if (this._vue === 'cuisine') { this._eveil(true); this._majOnglet(); }
+      this._majChips();
       if (this._vue === 'fiche' && this._lecteur) { const p = this._lecteur.play(); if (p && p.catch) p.catch(() => {}); }
     }
     this._surPagehide = () => this._eveil(false);
@@ -205,6 +207,7 @@ class RecettesCard extends HTMLElement {
   _afficher(html, fond) {
     this._fond.style.backgroundImage = fond ? `url("${fond}")` : '';
     this._root.innerHTML = `<div class="ecran">${html}</div>`;
+    this._majChips(); // minuteurs en cours visibles sur tous les écrans
   }
 
   _saisons(r) {
@@ -212,10 +215,10 @@ class RecettesCard extends HTMLElement {
   }
 
   _liste() {
-    this._vue = 'liste'; this._eveil(false); this._arreterTic();
+    this._vue = 'liste'; this._eveil(false);
     const rs = this._recettes;
     if (!rs.length) return this._afficher(`<div class="centre"><b style="color:var(--t);font-size:22px">Aucune recette</b><span>Les recettes ajoutées apparaîtront ici.</span></div>`);
-    this._afficher(`<div class="liste"><h1>Recettes</h1><div class="grille">${rs.map((r) => `
+    this._afficher(`<div class="liste"><div class="tete"><h1>Recettes</h1><div class="chips"></div></div><div class="grille">${rs.map((r) => `
       <button class="tuile verre" data-act="fiche" data-id="${esc(r.id)}">
         <div class="img" style="${r.photo ? `background-image:url('${esc(r.photo)}')` : ''}"></div>
         <div class="txt"><span class="nom">${esc(r.nom)}</span><span>${this._saisons(r)}</span>
@@ -273,7 +276,7 @@ class RecettesCard extends HTMLElement {
   }
 
   _fiche(r) {
-    this._vue = 'fiche'; this._r = r; this._eveil(false); this._arreterTic();
+    this._vue = 'fiche'; this._r = r; this._eveil(false);
     const infos = [['Préparation', r.preparation_min != null ? minutes(r.preparation_min) : null], ['Cuisson', r.cuisson_min != null ? minutes(r.cuisson_min) : null], ['Parts', r.parts], ['Étapes', r.etapes.length]].filter((x) => x[1] != null);
     const src = r.source ? source(r.source) : '';
     this._afficher(`
@@ -284,6 +287,7 @@ class RecettesCard extends HTMLElement {
       <div class="droite">
         <div class="ligne"><span>${src ? `<span class="src">${src}</span>` : ''}</span><span style="display:flex;gap:8px">${this._saisons(r)}</span></div>
         <div><h1>${esc(r.nom)}</h1>${(r.tags || []).length ? `<p class="sous">${r.tags.map(esc).join(' · ')}</p>` : ''}</div>
+        <div class="chips"></div>
         <div class="infos verre">${infos.map(([k, v]) => `<div><small>${k}</small><b>${esc(v)}</b></div>`).join('')}</div>
         <div class="ingr verre"><h2>Ingrédients <span>· ${r.ingredients.length}</span></h2><ul>${r.ingredients.map((i) => `<li>${esc(i.texte)}</li>`).join('')}</ul></div>
         <div class="actions">
@@ -320,7 +324,7 @@ class RecettesCard extends HTMLElement {
         <div class="nav"><button class="pastille prec" data-act="prec">${svg(I.retour, 24, 2.4)}Précédent</button><button class="suiv" data-act="suiv"></button></div>
       </div>`, r.photo);
     if (this._monterVideo(r)) this._majCommandes();
-    this._majOnglet(); this._majCases(); this._majEtape(); this._majChips(); this._eveil(true);
+    this._majOnglet(); this._majCases(); this._majEtape(); this._eveil(true);
   }
 
   _majOnglet() {
@@ -340,7 +344,7 @@ class RecettesCard extends HTMLElement {
     const r = this._r, n = this._s.etape, txt = r.etapes[n], d = dureeEtape(txt);
     this._root.querySelectorAll('.prog span').forEach((sp, i) => sp.classList.toggle('ok', i <= n));
     this._root.querySelector('.corps').innerHTML = `<div class="num">Étape ${n + 1} sur ${r.etapes.length}</div>
-      <p class="texte${txt.length > 140 ? ' long' : ''}">${esc(txt)}</p>
+      <p class="texte${txt.length > 140 ? ' long' : ''}">${esc(txt).replace(/(\d) (?=°|h\b|min|s\b|cl\b|ml\b|l\b|g\b|kg\b|cm\b)/g, '$1\u00a0')}</p>
       ${d ? `<button class="pastille" style="align-self:flex-start;height:56px;padding:0 22px;font-size:17px;font-weight:700" data-act="minuteur" data-s="${d}">${svg(I.minuteur, 22, 2.2)}Lancer un minuteur · ${libelleDuree(d)}</button>` : ''}`;
     this._root.querySelector('.prec').disabled = n === 0;
     this._root.querySelector('.suiv').innerHTML = n === r.etapes.length - 1 ? `Terminer${svg(I.coche, 24, 2.4)}` : `Suivant${svg(I.suivant, 24, 2.4)}`;

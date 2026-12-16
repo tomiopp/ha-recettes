@@ -149,3 +149,22 @@ test('commandes vidéo : saut sur la barre, vitesse, pause, aussi en mode cuisin
   sh.querySelector('[data-act="cuisiner"]').click();
   assert.ok(sh.querySelector('.vid .barre') && sh.querySelector('.vid [data-act="lecture"]'));
 });
+
+test('minuteur en cours visible aussi sur la fiche et la liste, jamais annulé en quittant', async () => {
+  const appels = [];
+  const m = monter(async (d, s, data) => { appels.push([d, s]); return { response: { recettes: [RECETTE] } }; });
+  const fin = new Date(Date.now() + 600000).toISOString();
+  m.hass.states = { 'timer.minuteur_recette_1': { state: 'active', attributes: { finishes_at: fin } } };
+  m.carte.hass = { ...m.hass };
+  await attendre();
+  const sh = m.carte.shadowRoot;
+  assert.match(sh.querySelector('.tete .chips').textContent, /Minuteur/);
+  sh.querySelector('[data-act="fiche"]').click();
+  sh.querySelector('[data-act="cuisiner"]').click();
+  sh.querySelector('[data-act="quitter"]').click();
+  assert.match(sh.querySelector('.droite .chips').textContent, /Minuteur/);
+  assert.ok(!appels.some((a) => a[0] === 'timer'));
+  sh.querySelector('[data-act="cuisiner"]').click();
+  sh.querySelector('[data-act="suiv"]').click();
+  assert.match(sh.querySelector('.texte').textContent, /140 °C/);
+});
