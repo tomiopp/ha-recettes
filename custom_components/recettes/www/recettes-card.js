@@ -1,7 +1,7 @@
 // recettes-card : page Repas de la tablette (liste minimale, fiche recette, mode cuisine), thème clair.
 // Données : action recettes.lister (module « recettes »). Servie par le module sous /recettes_static/.
 (() => {
-const RC_VERSION = '0.4.0';
+const RC_VERSION = '0.5.0';
 const SAISONS = { hiver: 'Hiver', printemps: 'Printemps', ete: 'Été', automne: 'Automne' };
 const ORDRE_SAISONS = ['hiver', 'printemps', 'ete', 'automne'];
 const POUR_SAISON = { hiver: "l'hiver", printemps: 'le printemps', ete: "l'été", automne: "l'automne" };
@@ -11,6 +11,14 @@ const CLE_FILTRE = 'recettes-filtre';
 const saisonDuMois = (m) => ['hiver', 'hiver', 'printemps', 'printemps', 'printemps', 'ete', 'ete', 'ete', 'automne', 'automne', 'automne', 'hiver'][m];
 const sansAccent = (t) => String(t || '').toLowerCase().replace(/œ/g, 'oe').replace(/æ/g, 'ae').normalize('NFD').replace(/[\u0300-\u036f]/g, '');
 const pluriel = (n, mot) => `${n} ${mot}${n > 1 ? 's' : ''}`;
+const JOURS = ['dimanche', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi'];
+const MOIS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
+const CRENEAUX = { midi: [12, 0, 'Midi'], soir: [19, 30, 'Soir'] };
+const MAISON = ['sel', 'poivre', 'huile', "huile d'olive", 'sucre', 'farine', 'eau']; // « toujours à la maison » : décochés par défaut
+const cleJour = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+const jourDe = (cle) => { const [a, m, j] = cle.split('-').map(Number); return new Date(a, m - 1, j); };
+const i18nJour = (d) => JOURS[d.getDay()];
+const majuscule = (t) => t.charAt(0).toUpperCase() + t.slice(1);
 const TEINTE_SAISON = { hiver: ['rgba(48,140,199,.14)', '#1f5f86'], printemps: ['rgba(52,199,89,.16)', '#1d6b34'], ete: ['rgba(255,204,0,.22)', '#7a5c00'], automne: ['rgba(255,159,10,.16)', '#8a4f00'] };
 const ACCENT = '#FF9F0A';
 const VEILLE_MAX_MS = 30 * 60 * 1000;
@@ -137,6 +145,51 @@ h1{margin:0;font-size:46px;line-height:1.05;font-weight:800;letter-spacing:-.02e
 .tete{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-bottom:24px}.tete h1{margin:0}.tete .chips,.droite .chips{margin-top:0}
 .quitter{flex:none;width:52px;height:52px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;background:#FF3B30;color:#fff;box-shadow:0 2px 8px rgba(255,59,48,.35)}
 .chip{font-variant-numeric:tabular-nums;font-weight:700}.chip.annuler{background:rgba(255,105,97,.2);color:#8a1f18}
+.nav{display:flex;gap:4px;padding:4px;border-radius:24px;background:rgba(0,0,0,.06)}
+.nav button{height:44px;padding:0 18px;border-radius:22px;font-size:15px;font-weight:600;color:#4a5059}.nav button[aria-pressed="true"]{background:#fff;box-shadow:0 1px 4px rgba(0,0,0,.08);color:var(--t);font-weight:700}
+.semaine{position:absolute;inset:0;padding:40px 48px 32px;display:flex;flex-direction:column}
+.semaine h1{font-size:40px}
+.jours{flex:1;min-height:0;display:grid;grid-template-columns:400px 1fr;gap:20px}
+.aujourdhui{padding:22px;display:flex;flex-direction:column;gap:14px;min-height:0}.aujourdhui h2{font-size:24px;margin:0}
+.aujourdhui .creneau{flex:1}
+.autres{display:grid;grid-template-rows:repeat(6,1fr);gap:10px;min-height:0}
+.jour{display:grid;grid-template-columns:104px 1fr 1fr;align-items:stretch;gap:10px;padding:8px 8px 8px 18px;min-height:0}
+.nomjour{display:flex;flex-direction:column;justify-content:center}.nomjour b{font-size:17px}.nomjour span{font-size:14px;color:var(--t3)}
+.creneau{position:relative;min-height:56px;border-radius:16px;display:flex;align-items:stretch;background:rgba(255,255,255,.7);overflow:hidden}
+.creneau.vide{border:1.5px dashed rgba(0,0,0,.18);background:transparent;align-items:center;gap:10px;padding:0 16px;text-align:left}
+.creneau.vide .plus{color:var(--t3);font-size:15px;font-weight:600}
+.creneau .corps{flex:1;min-width:0;display:flex;align-items:center;gap:12px;padding:6px;text-align:left}
+.vign{width:46px;height:46px;flex:none;border-radius:12px;background:#dfe3e8 center/cover no-repeat}
+.creneau .txt{display:flex;flex-direction:column;gap:2px;min-width:0}
+.lib{font-size:13px;font-weight:600;color:var(--t3)}
+.creneau .nom{font-size:15px;font-weight:700;line-height:1.2;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.grand.creneau .corps{padding:10px;gap:16px}.grand .vign{width:132px;height:132px;border-radius:16px}.grand.creneau .nom{font-size:21px}
+.retirer{width:44px;flex:none;display:flex;align-items:center;justify-content:center;color:var(--t3)}
+.retirer.confirme{width:auto;padding:0 14px;background:#FF3B30;color:#fff;font-weight:700;font-size:14px}
+.calque{position:absolute;inset:0;z-index:5;display:flex;align-items:center;justify-content:center;background:rgba(30,34,40,.28)}.calque:empty{display:none}
+.modal{width:min(900px,92%);max-height:88%;display:flex;flex-direction:column;gap:16px;padding:26px 30px;border-radius:28px;background:rgba(250,251,252,.97);box-shadow:0 20px 60px rgba(0,0,0,.18)}
+.modal .tete-m{display:flex;align-items:center;justify-content:space-between;gap:16px}.modal h2{font-size:26px;margin:0}
+.modal .note{margin:-8px 0 0;font-size:15px;color:var(--t2)}
+.fermer-m{width:44px;height:44px;flex:none;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;background:rgba(0,0,0,.07)}
+.defile{flex:1;min-height:0;overflow-y:auto;display:flex;flex-direction:column;gap:18px;scrollbar-width:none}.defile::-webkit-scrollbar{display:none}
+.modal h3{font-size:15px;font-weight:700;color:var(--t2);margin:0 0 10px}
+.libre{display:flex;gap:10px}.libre input{flex:1;min-width:0;height:52px;border-radius:16px;border:1px solid rgba(0,0,0,.14);padding:0 16px;font:inherit;font-size:17px;color:var(--t);background:#fff;outline:none}.libre input:focus{box-shadow:0 0 0 2px var(--acc)}
+.libre .pastille{height:52px}
+.puces{display:flex;flex-wrap:wrap;gap:8px}.puces .pastille{background:#fff}.puces .pastille[aria-pressed="true"]{background:var(--t);color:#fff}
+.mini-grille{display:grid;grid-template-columns:repeat(auto-fill,minmax(148px,1fr));gap:12px}
+.mini{display:flex;flex-direction:column;text-align:left;padding:0;border-radius:16px;overflow:hidden;background:#fff}
+.mini .img{aspect-ratio:1;background:#dfe3e8 center/cover no-repeat}
+.mini span{padding:8px 10px 10px;font-size:14px;font-weight:600;line-height:1.25;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.grille-creneaux{display:grid;grid-template-columns:150px 1fr 1fr;gap:8px 10px;align-items:center}
+.grille-creneaux b{font-size:16px}
+.grille-creneaux button{min-height:52px;border-radius:14px;padding:6px 14px;text-align:left;background:#fff;font-weight:600;font-size:15px;display:flex;align-items:center;gap:8px}
+.grille-creneaux button[disabled]{background:rgba(0,0,0,.04);color:var(--t3);font-weight:500}
+.articles{display:flex;flex-direction:column;gap:6px}
+.article{min-height:56px;display:flex;align-items:center;gap:14px;padding:6px 14px;border-radius:14px;background:#fff;cursor:pointer}
+.article input{width:24px;height:24px;flex:none;accent-color:var(--t)}
+.article .n{font-size:17px;font-weight:700}.article .d{font-size:14px;color:var(--t2);margin-left:auto;text-align:right}
+.article.deja{opacity:.6;cursor:default}.article em{font-style:normal;font-size:13px;font-weight:600;color:var(--t3)}
+.pied{display:flex;align-items:center;gap:12px}.pied .go{flex:none;padding:0 28px}.pied .info{flex:1;font-size:15px;color:var(--t2)}
 .cases,.ingr ul,.liste,.texte{scrollbar-width:none}.cases::-webkit-scrollbar,.ingr ul::-webkit-scrollbar,.liste::-webkit-scrollbar,.texte::-webkit-scrollbar{display:none}
 @media (prefers-reduced-motion:reduce){.ecran{animation:none}button:active{transform:none}}
 @media (prefers-reduced-transparency:reduce){.verre,.pastille{background:rgba(255,255,255,.94);-webkit-backdrop-filter:none;backdrop-filter:none}}
@@ -149,7 +202,7 @@ const ecrireSession = (s) => { SESSION = s; try { s ? sessionStorage.setItem(CLE
 
 class RecettesCard extends HTMLElement {
   setConfig(config) {
-    this._c = Object.assign({ minuteurs: ['timer.minuteur_recette_1', 'timer.minuteur_recette_2', 'timer.minuteur_recette_3'], satellite: null }, config);
+    this._c = Object.assign({ minuteurs: ['timer.minuteur_recette_1', 'timer.minuteur_recette_2', 'timer.minuteur_recette_3'], satellite: null, calendrier: null, liste_courses: null }, config);
   }
   getCardSize() { return 12; }
 
@@ -164,6 +217,7 @@ class RecettesCard extends HTMLElement {
     else if (this._root) { // retour sur la page (glissement) : reprise de la vidéo visible et de l'écran allumé
       if (this._vue === 'cuisine') { this._eveil(true); this._majOnglet(); }
       this._majChips();
+      if (this._vue === 'semaine') this._chargerSemaine().then(() => this._majSemaine(), () => {}); // Alfred ou un autre écran a pu changer le planning
       if (this._vue === 'fiche' && this._lecteur) { const p = this._lecteur.play(); if (p && p.catch) p.catch(() => {}); }
     }
     this._surPagehide = () => this._eveil(false);
@@ -180,10 +234,12 @@ class RecettesCard extends HTMLElement {
   _demarrer() {
     if (!this._c) this.setConfig({});
     const sh = this.shadowRoot || this.attachShadow({ mode: 'open' });
-    sh.innerHTML = `<style>${CSS}</style><div class="page"><div class="fond"></div><div class="voile"></div><div class="zone"></div></div>`;
+    sh.innerHTML = `<style>${CSS}</style><div class="page"><div class="fond"></div><div class="voile"></div><div class="zone"></div><div class="calque"></div></div>`;
     this._root = sh.querySelector('.zone');
     this._page = sh.querySelector('.page');
     this._fond = sh.querySelector('.fond');
+    this._calque = sh.querySelector('.calque');
+    this._repas = [];
     this._reserves = new Set();
     this._libelles = {};
     this._recherche = '';
@@ -192,7 +248,13 @@ class RecettesCard extends HTMLElement {
     this._filtre = f && f.saison === ici && (ORDRE_SAISONS.includes(f.f) || f.f === 'tout') ? f.f : ici;
     this._page.addEventListener('click', (e) => this._clic(e));
     // Taper ne reconstruit que la grille : le champ garde le focus et le clavier reste ouvert.
-    this._page.addEventListener('input', (e) => { if (e.target.matches && e.target.matches('.cherche input')) { this._recherche = e.target.value; this._majGrille(); } });
+    this._page.addEventListener('input', (e) => {
+      if (!e.target.matches) return;
+      if (e.target.matches('.cherche input')) { this._recherche = e.target.value; this._majGrille(); }
+      else if (e.target.matches('.cherche-m')) this._majMini(e.target.value);
+    });
+    this._page.addEventListener('change', (e) => { if (e.target.matches && e.target.matches('.article input')) this._majPied(); });
+    this._page.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.matches && e.target.matches('.libre input')) this._poserLibre(); });
     this._page.addEventListener('pointerdown', (e) => {
       if (this._vue === 'cuisine') this._eveil(true);
       const b = e.target.closest('.barre'); if (!b) return;
@@ -229,7 +291,7 @@ class RecettesCard extends HTMLElement {
     }
     const s = lireSession();
     const r = s && this._recettes.find((x) => x.id === s.id);
-    if (r) this._cuisine(r, s); else this._liste();
+    if (r) this._cuisine(r, s); else if (this._origine === 'liste' || !this._c.calendrier) this._liste(); else this._semaine();
   }
 
   _afficher(html, fond) {
@@ -243,7 +305,7 @@ class RecettesCard extends HTMLElement {
   }
 
   _liste() {
-    this._vue = 'liste'; this._eveil(false);
+    this._vue = 'liste'; this._origine = 'liste'; this._eveil(false);
     const rs = this._recettes;
     if (!rs.length) return this._afficher(`<div class="centre"><b style="color:var(--t);font-size:22px">Aucune recette</b><span>Les recettes ajoutées apparaîtront ici.</span></div>`);
     const ici = saisonDuMois(new Date().getMonth());
@@ -252,7 +314,7 @@ class RecettesCard extends HTMLElement {
     this._afficher(`<div class="liste">
       <div class="tete"><div><h1>Recettes</h1><p class="compte"></p></div>
         <div class="outils"><div class="chips"></div>
-          <div class="pastille cherche"><label>${svg(I.loupe)}<input type="search" placeholder="Rechercher" aria-label="Rechercher une recette, un ingrédient" autocomplete="off" enterkeyhint="search" value="${esc(this._recherche)}"></label><button data-act="effacer" aria-label="Effacer la recherche" ${this._recherche ? '' : 'hidden'}><span>${svg(I.fermer, 16, 2.4)}</span></button></div></div></div>
+          <div class="pastille cherche"><label>${svg(I.loupe)}<input type="search" placeholder="Rechercher" aria-label="Rechercher une recette, un ingrédient" autocomplete="off" enterkeyhint="search" value="${esc(this._recherche)}"></label><button data-act="effacer" aria-label="Effacer la recherche" ${this._recherche ? '' : 'hidden'}><span>${svg(I.fermer, 16, 2.4)}</span></button></div>${this._nav('liste')}</div></div>
       ${filtres}<div class="grille"></div></div>`);
     this._majGrille();
   }
@@ -281,6 +343,166 @@ class RecettesCard extends HTMLElement {
       : cherche ? `<div class="vide">Aucune recette pour « ${esc(cherche)} »<button class="pastille" data-act="effacer">Effacer la recherche</button></div>`
         : `<div class="vide">Aucune recette pour ${POUR_SAISON[f]}<button class="pastille" data-act="filtre" data-f="tout">Voir tout</button></div>`;
   }
+
+  _nav(actif) {
+    if (!this._c.calendrier) return '';
+    return `<div class="nav" role="group" aria-label="Page"><button data-act="p-semaine" aria-pressed="${actif === 'semaine'}">Cette semaine</button><button data-act="p-recettes" aria-pressed="${actif === 'liste'}">Recettes</button></div>`;
+  }
+
+  // ---- Planning : calendrier local HA, un évènement par repas ----
+  // Description de l'évènement : « recette:<id> » ou « restes:<id> » ; sinon texte libre (Pizza, Resto).
+  async _chargerSemaine() {
+    const d = new Date(); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() - 3); // 3 jours avant : pour proposer les restes
+    const f = new Date(); f.setHours(0, 0, 0, 0); f.setDate(f.getDate() + 7);
+    const evs = await this._hass.callApi('GET', `calendars/${this._c.calendrier}?start=${encodeURIComponent(d.toISOString())}&end=${encodeURIComponent(f.toISOString())}`);
+    this._repas = (evs || []).map((e) => {
+      const debut = new Date((e.start && (e.start.dateTime || e.start.date)) || e.start), lien = /(recette|restes):([0-9a-f]+)/.exec(e.description || '');
+      return { uid: e.uid, jour: cleJour(debut), creneau: debut.getHours() < 16 ? 'midi' : 'soir', titre: e.summary || '', recette: lien ? lien[2] : null, restes: !!lien && lien[1] === 'restes' };
+    });
+  }
+
+  async _semaine() {
+    this._vue = 'semaine'; this._origine = 'semaine'; this._eveil(false);
+    const auj = new Date();
+    this._afficher(`<div class="semaine">
+      <div class="tete"><div><h1>Cette semaine</h1><p class="compte">${majuscule(JOURS[auj.getDay()])} ${auj.getDate()} ${MOIS[auj.getMonth()]}</p></div>
+        <div class="outils"><div class="chips"></div>${this._c.liste_courses ? `<button class="pastille" data-act="courses-semaine">${svg(I.panier)}Courses de la semaine</button>` : ''}${this._nav('semaine')}</div></div>
+      <div class="jours"></div></div>`);
+    try { await this._chargerSemaine(); } catch (err) {
+      const j = this._root.querySelector('.jours'); if (j) j.outerHTML = `<div class="centre" style="position:static;flex:1"><b style="color:var(--t);font-size:20px">Planning indisponible</b><span>Le calendrier ${esc(this._c.calendrier)} ne répond pas.</span><button class="pastille verre" data-act="p-semaine">${svg(I.rafraichir)}Réessayer</button></div>`;
+      return;
+    }
+    this._majSemaine();
+  }
+
+  _majSemaine() {
+    const z = this._root.querySelector('.jours'); if (!z || this._vue !== 'semaine') return;
+    const jours = [...Array(7)].map((_, i) => { const d = new Date(); d.setDate(d.getDate() + i); return d; });
+    z.innerHTML = `<section class="aujourdhui verre"><h2>Aujourd'hui</h2>${this._creneau(cleJour(jours[0]), 'midi', true)}${this._creneau(cleJour(jours[0]), 'soir', true)}</section>
+      <div class="autres">${jours.slice(1).map((d) => `<div class="jour verre"><div class="nomjour"><b>${majuscule(i18nJour(d))}</b><span>${d.getDate()} ${MOIS[d.getMonth()]}</span></div>${this._creneau(cleJour(d), 'midi')}${this._creneau(cleJour(d), 'soir')}</div>`).join('')}</div>`;
+  }
+
+  _creneau(jour, cr, grand) {
+    const e = this._repas.find((x) => x.jour === jour && x.creneau === cr), lib = CRENEAUX[cr][2];
+    if (!e) return `<button class="creneau vide${grand ? ' grand' : ''}" data-act="choisir" data-jour="${jour}" data-cr="${cr}" aria-label="Ajouter un repas : ${lib}"><span class="lib">${lib}</span><span class="plus">+ Ajouter</span></button>`;
+    const r = e.recette && this._recettes.find((x) => x.id === e.recette);
+    const confirme = this._aRetirer === e.uid;
+    return `<div class="creneau${grand ? ' grand' : ''}"><button class="corps" ${r ? `data-act="fiche" data-id="${esc(r.id)}"` : 'disabled'}>${r && r.photo ? `<span class="vign" style="background-image:url('${r.photo}')"></span>` : ''}<span class="txt"><span class="lib">${lib}</span><span class="nom">${esc(e.titre)}</span></span></button>`
+      + `<button class="retirer${confirme ? ' confirme' : ''}" data-act="retirer" data-uid="${esc(e.uid)}" aria-label="Retirer ${lib} : ${esc(e.titre)}">${confirme ? 'Retirer ?' : svg(I.fermer, 18, 2.4)}</button></div>`;
+  }
+
+  async _poser(jour, cr, titre, lien) {
+    const d = jourDe(jour); d.setHours(CRENEAUX[cr][0], CRENEAUX[cr][1], 0, 0);
+    const f = new Date(d.getTime() + 3600000);
+    try {
+      await this._hass.callWS({ type: 'calendar/event/create', entity_id: this._c.calendrier, event: { summary: titre, dtstart: d.toISOString(), dtend: f.toISOString(), description: lien || '' } });
+    } catch (err) { this._fermerModal(); this._message(`Impossible d'ajouter le repas : ${(err && err.message) || err}`); return false; }
+    this._fermerModal();
+    await this._chargerSemaine().catch(() => {});
+    this._majSemaine();
+    return true;
+  }
+
+  // Fenêtre « ajouter un repas » pour un créneau : recette, restes d'un repas récent, ou texte libre.
+  _choisir(jour, cr) {
+    this._cible = { jour, cr };
+    const d = jourDe(jour), avant = new Date(d); avant.setDate(avant.getDate() - 3);
+    const restes = [...new Map(this._repas.filter((e) => e.recette && !e.restes && jourDe(e.jour) >= avant && (e.jour < jour || (e.jour === jour && cr === 'soir' && e.creneau === 'midi')))
+      .map((e) => [e.recette, e])).values()].map((e) => this._recettes.find((x) => x.id === e.recette)).filter(Boolean);
+    this._modal(`${majuscule(i18nJour(d))} ${d.getDate()} · ${CRENEAUX[cr][2]}`, `
+      <div><h3>Autre chose</h3><div class="libre"><input type="text" placeholder="Pizza, resto, sandwich…" aria-label="Repas libre" enterkeyhint="done"><button class="pastille" data-act="poser-libre">Ajouter</button></div></div>
+      ${restes.length ? `<div><h3>Restes</h3><div class="puces">${restes.map((r) => `<button class="pastille" data-act="poser-restes" data-id="${esc(r.id)}">Restes de ${esc(r.nom)}</button>`).join('')}</div></div>` : ''}
+      <div><h3>Une recette</h3><div class="libre" style="margin-bottom:12px"><input class="cherche-m" type="search" placeholder="Rechercher" aria-label="Rechercher une recette" autocomplete="off"></div><div class="mini-grille"></div></div>`);
+    this._majMini('');
+  }
+
+  _majMini(q) {
+    const g = this._calque.querySelector('.mini-grille'); if (!g) return;
+    const mots = sansAccent(q).split(/\s+/).filter(Boolean), ici = saisonDuMois(new Date().getMonth());
+    const rs = this._recettes.filter((r) => { const t = sansAccent([r.nom, ...(r.tags || []), ...r.ingredients.map((i) => i.texte)].join(' ')); return mots.every((m) => t.includes(m)); })
+      .sort((a, b) => Number(b.saisons && b.saisons.includes(ici)) - Number(a.saisons && a.saisons.includes(ici))); // de saison d'abord
+    g.innerHTML = rs.length ? rs.map((r) => `<button class="mini" data-act="poser-recette" data-id="${esc(r.id)}"><div class="img" style="${r.photo ? `background-image:url('${r.photo}')` : ''}"></div><span>${esc(r.nom)}</span></button>`).join('')
+      : `<p class="note" style="margin:0">Aucune recette pour « ${esc(q.trim())} »</p>`;
+  }
+
+  _poserLibre() {
+    const i = this._calque.querySelector('.libre input:not(.cherche-m)'), t = i && i.value.trim();
+    if (!t) { if (i) i.focus(); return; }
+    this._poser(this._cible.jour, this._cible.cr, t.slice(0, 80), '');
+  }
+
+  // Depuis une fiche : choisir le jour et le créneau.
+  async _planning(r) {
+    try { await this._chargerSemaine(); } catch (err) { this._message('Planning indisponible.'); return; }
+    const jours = [...Array(7)].map((_, i) => { const d = new Date(); d.setDate(d.getDate() + i); return d; });
+    this._modal(`Planifier · ${esc(r.nom)}`, `<div class="grille-creneaux">${jours.map((d, i) => `<b>${i ? majuscule(i18nJour(d)) + ' ' + d.getDate() : "Aujourd'hui"}</b>${['midi', 'soir'].map((cr) => {
+      const e = this._repas.find((x) => x.jour === cleJour(d) && x.creneau === cr);
+      return e ? `<button disabled>${CRENEAUX[cr][2]} · ${esc(e.titre)}</button>` : `<button data-act="poser-ici" data-jour="${cleJour(d)}" data-cr="${cr}">${svg(I.agenda, 18)}${CRENEAUX[cr][2]}</button>`;
+    }).join('')}`).join('')}</div>`);
+  }
+
+  // ---- Courses : liste HA (Alexa), noms courts, sans doublon ----
+  _maison(k) { return (this._c.a_la_maison || MAISON).map(sansAccent).some((x) => k === x || k.startsWith(x + ' ') || k.endsWith(' ' + x)); }
+
+  async _courses(recettes, titre, semaine) {
+    let deja = new Set();
+    try {
+      const rep = await this._hass.callService('todo', 'get_items', { status: ['needs_action'] }, { entity_id: this._c.liste_courses }, false, true);
+      const l = rep && rep.response && rep.response[this._c.liste_courses];
+      deja = new Set(((l && l.items) || []).map((x) => sansAccent(x.summary).trim()));
+    } catch (err) { /* liste illisible : on enverra quand même, sans détection des doublons */ }
+    this._deja = deja;
+    this._modal(titre, `${semaine ? `<div><h3>Jours</h3><div class="puces jours-c">${semaine}</div></div>` : ''}<div class="articles"></div>`,
+      `<div class="pied"><span class="info"></span><button class="go" data-act="envoyer">${svg(I.panier, 22)}<span>Ajouter</span></button></div>`);
+    this._majArticles(recettes);
+  }
+
+  _majArticles(recettes) {
+    const m = new Map();
+    for (const r of recettes) for (const i of r.ingredients) {
+      const nom = String(i.court || i.texte).trim(), k = sansAccent(nom); if (!k) continue;
+      if (!m.has(k)) m.set(k, { nom, k, details: [], recettes: new Set() });
+      m.get(k).details.push(i.texte); m.get(k).recettes.add(r.nom);
+    }
+    const z = this._calque.querySelector('.articles'); if (!z) return;
+    const as = [...m.values()].sort((a, b) => Number(this._maison(a.k)) - Number(this._maison(b.k)) || a.nom.localeCompare(b.nom, 'fr'));
+    z.innerHTML = as.length ? as.map((a) => { const d = this._deja.has(a.k);
+      return `<label class="article${d ? ' deja' : ''}"><input type="checkbox" value="${esc(a.nom)}" ${!d && !this._maison(a.k) ? 'checked' : ''} ${d ? 'disabled' : ''}><span class="n">${esc(a.nom)}</span>${d ? '<em>déjà sur la liste</em>' : ''}<span class="d">${esc(a.recettes.size > 1 ? a.recettes.size + ' recettes' : a.details.join(' · '))}</span></label>`; }).join('')
+      : '<p class="note" style="margin:0">Aucun ingrédient pour ces jours.</p>';
+    this._majPied();
+  }
+
+  _majPied() {
+    const n = this._calque.querySelectorAll('.article input:checked').length, b = this._calque.querySelector('[data-act="envoyer"]'); if (!b) return;
+    b.disabled = !n; b.querySelector('span').textContent = n ? `Ajouter ${n} article${n > 1 ? 's' : ''}` : 'Rien à ajouter';
+    this._calque.querySelector('.pied .info').textContent = 'Décochés au départ : déjà sur la liste ou toujours à la maison.';
+  }
+
+  async _envoyer() {
+    const noms = [...this._calque.querySelectorAll('.article input:checked')].map((i) => i.value), b = this._calque.querySelector('[data-act="envoyer"]');
+    b.disabled = true; b.querySelector('span').textContent = 'Envoi…';
+    let ok = 0;
+    for (const nom of noms) { try { await this._hass.callService('todo', 'add_item', { item: nom }, { entity_id: this._c.liste_courses }); ok++; } catch (err) { /* compté ci-dessous */ } }
+    this._fermerModal();
+    this._message(ok === noms.length ? `${ok} article${ok > 1 ? 's' : ''} ajouté${ok > 1 ? 's' : ''} à la liste de courses` : `${ok} sur ${noms.length} articles ajoutés : la liste de courses ne répond pas.`);
+  }
+
+  _coursesSemaine() {
+    const jours = [...new Set(this._repas.filter((e) => e.recette && !e.restes && this._recettes.some((r) => r.id === e.recette)).map((e) => e.jour))].sort();
+    this._joursC = new Set(jours);
+    const tous = [...Array(7)].map((_, i) => { const d = new Date(); d.setDate(d.getDate() + i); return cleJour(d); });
+    this._courses(this._recettesDesJours(), 'Courses de la semaine', tous.map((k, i) => `<button class="pastille" data-act="jour-c" data-jour="${k}" aria-pressed="${this._joursC.has(k)}">${i ? majuscule(i18nJour(jourDe(k))).slice(0, 3) + '. ' + jourDe(k).getDate() : "Aujourd'hui"}</button>`).join(''));
+  }
+
+  _recettesDesJours() {
+    return this._repas.filter((e) => e.recette && !e.restes && this._joursC.has(e.jour)).map((e) => this._recettes.find((r) => r.id === e.recette)).filter(Boolean);
+  }
+
+  _modal(titre, corps, pied = '') {
+    this._calque.innerHTML = `<div class="modal" role="dialog" aria-modal="true" aria-label="${esc(titre.replace(/<[^>]+>/g, ''))}"><div class="tete-m"><h2>${titre}</h2><button class="fermer-m" data-act="fermer-modal" aria-label="Fermer">${svg(I.fermer, 20, 2.4)}</button></div><div class="defile">${corps}</div>${pied}</div>`;
+  }
+
+  _fermerModal() { this._calque.innerHTML = ''; }
 
   _video(r) {
     if (!r.video) return r.photo ? `<div class="img" role="img" aria-label="${esc(r.nom)}" style="background-image:url('${esc(r.photo)}')"></div>` : '';
@@ -337,7 +559,7 @@ class RecettesCard extends HTMLElement {
     const src = r.source ? source(r.source) : '';
     this._afficher(`
       <div class="media">${this._video(r)}
-        <div class="haut"><button class="pastille" data-act="liste">${svg(I.retour, 20, 2.2)}Recettes</button></div>
+        <div class="haut"><button class="pastille" data-act="liste">${svg(I.retour, 20, 2.2)}${this._origine === 'semaine' && this._c.calendrier ? 'Cette semaine' : 'Recettes'}</button></div>
         ${r.video ? this._commandes() : ''}
       </div>
       <div class="droite">
@@ -347,8 +569,8 @@ class RecettesCard extends HTMLElement {
         <div class="infos verre">${infos.map(([k, v]) => `<div><small>${k}</small><b>${esc(v)}</b></div>`).join('')}</div>
         <div class="ingr verre"><h2>Ingrédients <span>· ${r.ingredients.length}</span></h2><ul>${r.ingredients.map((i) => `<li>${esc(i.texte)}</li>`).join('')}</ul></div>
         <div class="actions">
-          <button class="pastille" disabled>${svg(I.panier)}Courses <em>bientôt</em></button>
-          <button class="pastille" disabled>${svg(I.agenda)}Planning <em>bientôt</em></button>
+          ${this._c.liste_courses ? `<button class="pastille" data-act="courses">${svg(I.panier)}Courses</button>` : ''}
+          ${this._c.calendrier ? `<button class="pastille" data-act="planning">${svg(I.agenda)}Planning</button>` : ''}
           <button class="go" data-act="cuisiner">${svg(I.marmite, 22)}Commencer à cuisiner</button>
         </div>
       </div>`, r.photo);
@@ -461,6 +683,25 @@ class RecettesCard extends HTMLElement {
     else if (act === 'son') { this._lecteur.muted = !this._lecteur.muted; this._majCommandes(); }
     else if (act === 'lecture') { const v = this._lecteur; if (v.paused) { const p = v.play(); if (p && p.catch) p.catch(() => {}); } else v.pause(); this._majCommandes(); }
     else if (act === 'vitesse') { const v = this._lecteur, i = VITESSES.indexOf(v.playbackRate); v.playbackRate = VITESSES[(i + 1) % VITESSES.length]; this._majCommandes(); }
+    else if (act === 'p-semaine') this._semaine();
+    else if (act === 'p-recettes') this._liste();
+    else if (act === 'choisir') this._choisir(b.dataset.jour, b.dataset.cr);
+    else if (act === 'fermer-modal') this._fermerModal();
+    else if (act === 'poser-recette') { const x = this._recettes.find((y) => y.id === b.dataset.id); if (x) this._poser(this._cible.jour, this._cible.cr, x.nom, 'recette:' + x.id); }
+    else if (act === 'poser-restes') { const x = this._recettes.find((y) => y.id === b.dataset.id); if (x) this._poser(this._cible.jour, this._cible.cr, 'Restes de ' + x.nom, 'restes:' + x.id); }
+    else if (act === 'poser-libre') this._poserLibre();
+    else if (act === 'planning') this._planning(r);
+    else if (act === 'poser-ici') this._poser(b.dataset.jour, b.dataset.cr, r.nom, 'recette:' + r.id).then((ok) => ok && this._message(`Ajouté au planning : ${b.textContent.trim()}`));
+    else if (act === 'retirer') {
+      const uid = b.dataset.uid;
+      if (this._aRetirer !== uid) { this._aRetirer = uid; this._majSemaine(); clearTimeout(this._finRetrait); this._finRetrait = setTimeout(() => { this._aRetirer = null; this._majSemaine(); }, 4000); return; }
+      this._aRetirer = null;
+      this._hass.callWS({ type: 'calendar/event/delete', entity_id: this._c.calendrier, uid }).then(() => this._chargerSemaine()).then(() => this._majSemaine(), (err) => this._message(`Impossible de retirer le repas : ${(err && err.message) || err}`));
+    }
+    else if (act === 'courses') this._courses([r], `Courses · ${esc(r.nom)}`);
+    else if (act === 'courses-semaine') this._coursesSemaine();
+    else if (act === 'jour-c') { const k = b.dataset.jour; this._joursC.has(k) ? this._joursC.delete(k) : this._joursC.add(k); b.setAttribute('aria-pressed', String(this._joursC.has(k))); this._majArticles(this._recettesDesJours()); }
+    else if (act === 'envoyer') this._envoyer();
     else if (act === 'cuisiner') this._cuisine(r);
     else if (act === 'quitter') { ecrireSession(null); this._fiche(r); }
     else if (act === 'onglet') { this._s.onglet = b.dataset.o; ecrireSession(this._s); this._majOnglet(); }

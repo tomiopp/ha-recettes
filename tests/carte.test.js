@@ -7,7 +7,7 @@ const { JSDOM } = require('jsdom');
 
 const CODE = fs.readFileSync(path.join(__dirname, '..', 'custom_components', 'recettes', 'www', 'recettes-card.js'), 'utf8');
 
-function monter(callService) {
+function monter(callService, config = {}, extra = {}) {
   const dom = new JSDOM('<!doctype html><body></body>', { url: 'https://exemple.test/', runScripts: 'outside-only', pretendToBeVisual: true });
   const w = dom.window;
   FENETRES.push(w);
@@ -15,9 +15,9 @@ function monter(callService) {
   w.HTMLMediaElement.prototype.pause = function () {};
   w.eval(CODE);
   const carte = w.document.createElement('recettes-card');
-  carte.setConfig({});
+  carte.setConfig(config);
   w.document.body.appendChild(carte);
-  const hass = { states: {}, callService };
+  const hass = { states: {}, callService, ...extra };
   carte.hass = hass;
   return { w, carte, hass };
 }
@@ -228,4 +228,72 @@ test('recherche : espaces seuls ignorés, vidée quand la carte quitte la page m
   sh.querySelector('[data-act="liste"]').click(); await attendre();
   assert.strictEqual(champ().value, ''); assert.strictEqual(sh.querySelectorAll('.grille .tuile').length, 13);
   assert.ok(!sh.querySelector('.cherche label button')); // bouton hors du label
+});
+
+
+const cle = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+const PLAT = { ...RECETTE, id: 'abc', nom: 'Bœuf carottes', ingredients: [{ texte: '2 joues', court: 'joues' }, { texte: '600 g de carottes', court: 'Carottes' }, { texte: 'Gros sel', court: 'gros sel' }] };
+
+test('cette semaine : repas du calendrier, ajout dans un créneau, retrait en deux touchers', async () => {
+  const ws = [], auj = new Date(); auj.setHours(12, 0, 0, 0);
+  const demain = new Date(auj); demain.setDate(demain.getDate() + 1); demain.setHours(19, 30);
+  let evs = [{ uid: 'u1', summary: 'Bœuf carottes', description: 'recette:abc', start: { dateTime: auj.toISOString() } }, { uid: 'u2', summary: 'Pizza', description: '', start: { dateTime: demain.toISOString() } }];
+  const m = monter(async () => ({ response: { recettes: [PLAT] } }), { calendrier: 'calendar.repas' },
+    { callApi: async () => evs, callWS: async (msg) => { ws.push(msg); return {}; } });
+  await attendre(); await attendre();
+  const sh = m.carte.shadowRoot;
+  assert.match(sh.querySelector('.aujourdhui').textContent, /Midi\s*Bœuf carottes/);
+  assert.match(sh.querySelector('.autres .jour').textContent, /Soir\s*Pizza/);
+  assert.ok(sh.querySelector('.aujourdhui [data-act="fiche"][data-id="abc"]'));
+  // ajout : soir d'aujourd'hui
+  sh.querySelector(`.aujourdhui [data-act="choisir"][data-cr="soir"]`).click();
+  assert.ok(sh.querySelector('.modal .mini-grille [data-act="poser-recette"]'));
+  assert.match(sh.querySelector('.modal').textContent, /Restes de Bœuf carottes/); // midi -> restes le soir
+  sh.querySelector('.modal [data-act="poser-recette"]').click(); await attendre();
+  const c = ws.find((x) => x.type === 'calendar/event/create');
+  assert.strictEqual(c.entity_id, 'calendar.repas'); assert.strictEqual(c.event.description, 'recette:abc');
+  assert.strictEqual(new Date(c.event.dtstart).getHours(), 19); assert.strictEqual(cle(new Date(c.event.dtstart)), cle(new Date()));
+  assert.ok(!sh.querySelector('.modal'));
+  // retrait : un premier toucher demande confirmation
+  sh.querySelector('[data-act="retirer"][data-uid="u2"]').click();
+  assert.ok(!ws.some((x) => x.type === 'calendar/event/delete'));
+  assert.match(sh.querySelector('[data-act="retirer"][data-uid="u2"]').textContent, /Retirer \?/);
+  evs = evs.slice(0, 1);
+  sh.querySelector('[data-act="retirer"][data-uid="u2"]').click(); await attendre();
+  assert.deepStrictEqual(JSON.parse(JSON.stringify(ws.find((x) => x.type === 'calendar/event/delete'))), { type: 'calendar/event/delete', entity_id: 'calendar.repas', uid: 'u2' });
+  // texte libre
+  sh.querySelector('.autres [data-act="choisir"]').click();
+  const champ = sh.querySelector('.modal .libre input'); champ.value = '  Resto  ';
+  sh.querySelector('.modal [data-act="poser-libre"]').click(); await attendre();
+  assert.strictEqual(ws.filter((x) => x.type === 'calendar/event/create').pop().event.summary, 'Resto');
+});
+
+test('courses depuis la fiche : déjà sur la liste et « à la maison » décochés, seuls les cochés partent', async () => {
+  const appels = [];
+  const m = monter(async (d, s, data, target) => {
+    appels.push([d, s, data, target]);
+    if (s === 'get_items') return { response: { 'todo.courses': { items: [{ summary: 'carottes', status: 'needs_action' }] } } };
+    return { response: { recettes: [PLAT] } };
+  }, { liste_courses: 'todo.courses' });
+  await attendre();
+  const sh = m.carte.shadowRoot;
+  sh.querySelector('[data-act="fiche"]').click();
+  sh.querySelector('[data-act="courses"]').click(); await attendre(); await attendre();
+  const box = (n) => [...sh.querySelectorAll('.article')].find((l) => l.querySelector('.n').textContent === n).querySelector('input');
+  assert.ok(box('Carottes').disabled && !box('Carottes').checked);
+  assert.ok(!box('gros sel').checked && box('joues').checked);
+  assert.match(sh.querySelector('[data-act="envoyer"]').textContent, /Ajouter 1 article$/);
+  sh.querySelector('[data-act="envoyer"]').click(); await attendre(); await attendre();
+  const ajouts = appels.filter((a) => a[1] === 'add_item');
+  assert.deepStrictEqual(ajouts.map((a) => [a[2].item, a[3].entity_id]), [['joues', 'todo.courses']]);
+  assert.match(sh.querySelector('.chips').textContent, /1 article ajouté/);
+});
+
+test('sans calendrier ni liste configurés : pas de Cette semaine, pas de boutons', async () => {
+  const m = monter(async () => ({ response: { recettes: [PLAT] } }));
+  await attendre();
+  const sh = m.carte.shadowRoot;
+  assert.ok(sh.querySelector('.liste') && !sh.querySelector('.nav'));
+  sh.querySelector('[data-act="fiche"]').click();
+  assert.ok(!sh.querySelector('[data-act="courses"]') && !sh.querySelector('[data-act="planning"]'));
 });

@@ -53,9 +53,12 @@ Le module sert la carte sous `/recettes_static/recettes-card.js`. Ajoutez-la com
 ```yaml
 type: custom:recettes-card
 minuteurs: [timer.minuteur_recette_1, timer.minuteur_recette_2, timer.minuteur_recette_3]  # facultatif
+calendrier: calendar.repas          # facultatif : écran « Cette semaine » (midi / soir, 7 jours), calendrier local HA
+liste_courses: todo.liste_courses  # facultatif : bouton Courses (fiche et semaine), liste de tâches HA
+a_la_maison: [sel, poivre, huile]  # facultatif : ingrédients décochés par défaut
 ```
 
-Liste des recettes → fiche (vidéo en boucle sans le son) → mode cuisine (étapes, ingrédients à cocher, minuteurs HA détectés dans le texte de l'étape). Sur Kiosk Satellite, l'écran reste allumé pendant le mode cuisine.
+Cette semaine (si `calendrier`) → liste des recettes → fiche (vidéo en boucle sans le son) → mode cuisine (étapes, ingrédients à cocher, minuteurs HA détectés dans le texte de l'étape). Sur Kiosk Satellite, l'écran reste allumé pendant le mode cuisine.
 
 ## Tests
 
