@@ -113,7 +113,8 @@ h1{margin:0;font-size:46px;line-height:1.05;font-weight:800;letter-spacing:-.02e
 .nav button{height:72px;border-radius:36px;display:flex;align-items:center;justify-content:center;gap:10px;font-size:19px;font-weight:700}
 .nav .suiv{background:var(--acc);color:#231400;font-weight:800}
 .nav button[disabled]{opacity:.45}
-.chips{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end}
+.chips{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}.chips:empty{display:none}
+.quitter{flex:none;width:52px;height:52px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;background:#FF3B30;color:#fff;box-shadow:0 2px 8px rgba(255,59,48,.35)}
 .chip{font-variant-numeric:tabular-nums;font-weight:700}.chip.annuler{background:rgba(255,105,97,.2);color:#8a1f18}
 .cases,.ingr ul,.liste,.texte{scrollbar-width:none}.cases::-webkit-scrollbar,.ingr ul::-webkit-scrollbar,.liste::-webkit-scrollbar,.texte::-webkit-scrollbar{display:none}
 @media (prefers-reduced-motion:reduce){.ecran{animation:none}button:active{transform:none}}
@@ -311,10 +312,10 @@ class RecettesCard extends HTMLElement {
       </div>
       <div class="etape">
         <div class="ligne">
-          <button class="pastille rond" data-act="quitter" aria-label="Quitter le mode cuisine">${svg(I.fermer, 20, 2.2)}</button>
-          <div style="flex:1"><div style="font-size:14px;font-weight:600;color:var(--t3)">${esc(r.nom)}</div><div class="prog">${r.etapes.map(() => '<span></span>').join('')}</div></div>
-          <div class="chips"></div>
+          <div style="flex:1;min-width:0"><div style="font-size:14px;font-weight:600;color:var(--t3)">${esc(r.nom)}</div><div class="prog">${r.etapes.map(() => '<span></span>').join('')}</div></div>
+          <button class="quitter" data-act="quitter" aria-label="Quitter le mode cuisine">${svg(I.fermer, 22, 2.6)}</button>
         </div>
+        <div class="chips"></div>
         <div class="corps"></div>
         <div class="nav"><button class="pastille prec" data-act="prec">${svg(I.retour, 24, 2.4)}Précédent</button><button class="suiv" data-act="suiv"></button></div>
       </div>`, r.photo);
