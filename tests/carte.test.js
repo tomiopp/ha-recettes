@@ -238,25 +238,28 @@ test('recherche : espaces seuls ignorés, vidée quand la carte quitte la page m
 const cle = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 const PLAT = { ...RECETTE, id: 'abc', nom: 'Bœuf carottes', ingredients: [{ texte: '2 joues', court: 'joues' }, { texte: '600 g de carottes', court: 'Carottes' }, { texte: 'Gros sel', court: 'gros sel' }] };
 
-test('cette semaine : repas du calendrier, ajout dans un créneau, retrait en deux touchers', async () => {
-  const ws = [], auj = new Date(); auj.setHours(12, 0, 0, 0);
-  const demain = new Date(auj); demain.setDate(demain.getDate() + 1); demain.setHours(19, 30);
-  let evs = [{ uid: 'u1', summary: 'Bœuf carottes', description: 'recette:abc', start: { dateTime: auj.toISOString() } }, { uid: 'u2', summary: 'Pizza', description: '', start: { dateTime: demain.toISOString() } }];
+test('planning : ouvre sur la semaine prochaine lundi → dimanche, ajout dans un créneau, retrait en deux touchers', async () => {
+  const ws = [], lundi = new Date(); lundi.setHours(12, 0, 0, 0); lundi.setDate(lundi.getDate() - ((lundi.getDay() + 6) % 7) + 7);
+  const mardi = new Date(lundi); mardi.setDate(mardi.getDate() + 1); mardi.setHours(19, 30);
+  let evs = [{ uid: 'u1', summary: 'Bœuf carottes', description: 'recette:abc', start: { dateTime: lundi.toISOString() } }, { uid: 'u2', summary: 'Pizza', description: '', start: { dateTime: mardi.toISOString() } }];
   const m = monter(async () => ({ response: { recettes: [PLAT] } }), { calendrier: 'calendar.repas' },
     { callApi: async () => evs, callWS: async (msg) => { ws.push(msg); return {}; } });
   await attendre(); await attendre();
-  const sh = m.carte.shadowRoot;
-  assert.match(sh.querySelector('.aujourdhui').textContent, /Midi\s*Bœuf carottes/);
-  assert.match(sh.querySelector('.autres .jour').textContent, /Soir\s*Pizza/);
-  assert.ok(sh.querySelector('.aujourdhui [data-act="fiche"][data-id="abc"]'));
-  // ajout : soir d'aujourd'hui
-  sh.querySelector(`.aujourdhui [data-act="choisir"][data-cr="soir"]`).click();
+  const sh = m.carte.shadowRoot, rangs = [...sh.querySelectorAll('.jour')];
+  assert.strictEqual(sh.querySelector('h1').textContent, 'Semaine prochaine');
+  assert.strictEqual(rangs.length, 7);
+  assert.deepStrictEqual(rangs.map((r) => r.querySelector('b').textContent), ['Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi', 'Dimanche']);
+  assert.match(rangs[0].textContent, /Midi\s*Bœuf carottes/);
+  assert.match(rangs[1].textContent, /Soir\s*Pizza/);
+  assert.ok(rangs[0].querySelector('[data-act="fiche"][data-id="abc"]'));
+  // ajout : soir du lundi
+  rangs[0].querySelector('[data-act="choisir"][data-cr="soir"]').click();
   assert.ok(sh.querySelector('.modal .mini-grille [data-act="poser-recette"]'));
   assert.match(sh.querySelector('.modal').textContent, /Restes de Bœuf carottes/); // midi -> restes le soir
   sh.querySelector('.modal [data-act="poser-recette"]').click(); await attendre();
   const c = ws.find((x) => x.type === 'calendar/event/create');
   assert.strictEqual(c.entity_id, 'calendar.repas'); assert.strictEqual(c.event.description, 'recette:abc');
-  assert.strictEqual(new Date(c.event.dtstart).getHours(), 19); assert.strictEqual(cle(new Date(c.event.dtstart)), cle(new Date()));
+  assert.strictEqual(new Date(c.event.dtstart).getHours(), 19); assert.strictEqual(cle(new Date(c.event.dtstart)), cle(lundi));
   assert.ok(!sh.querySelector('.modal'));
   // retrait : un premier toucher demande confirmation
   sh.querySelector('[data-act="retirer"][data-cle="u2|"]').click();
@@ -266,10 +269,27 @@ test('cette semaine : repas du calendrier, ajout dans un créneau, retrait en de
   sh.querySelector('[data-act="retirer"][data-cle="u2|"]').click(); await attendre();
   assert.deepStrictEqual(JSON.parse(JSON.stringify(ws.find((x) => x.type === 'calendar/event/delete'))), { type: 'calendar/event/delete', entity_id: 'calendar.repas', uid: 'u2' });
   // texte libre
-  sh.querySelector('.autres [data-act="choisir"]').click();
+  sh.querySelector('.jour [data-act="choisir"]').click();
   const champ = sh.querySelector('.modal .libre input'); champ.value = '  Resto  ';
   sh.querySelector('.modal [data-act="poser-libre"]').click(); await attendre();
   assert.strictEqual(ws.filter((x) => x.type === 'calendar/event/create').pop().event.summary, 'Resto');
+});
+
+test('planning : flèches entre semaines, pas de retour avant la semaine en cours, aujourd\'hui repéré', async () => {
+  const m = monter(async () => ({ response: { recettes: [PLAT] } }), { calendrier: 'calendar.repas' }, { callApi: async () => [] });
+  await attendre(); await attendre();
+  const sh = m.carte.shadowRoot, titre = () => sh.querySelector('h1').textContent, prec = () => sh.querySelector('[data-act="sem-prec"]');
+  assert.ok(!sh.querySelector('.jour.auj')); // la semaine prochaine ne contient pas aujourd'hui
+  prec().click(); await attendre();
+  assert.strictEqual(titre(), 'Cette semaine'); assert.ok(prec().disabled);
+  assert.strictEqual(sh.querySelectorAll('.jour.auj').length, 1);
+  assert.strictEqual(sh.querySelector('.jour.auj').getAttribute('aria-current'), 'date');
+  prec().click(); await attendre(); assert.strictEqual(titre(), 'Cette semaine'); // rien avant
+  sh.querySelector('[data-act="sem-suiv"]').click(); sh.querySelector('[data-act="sem-suiv"]').click(); await attendre();
+  assert.match(titre(), /^Semaine du \d+ /); assert.ok(!prec().disabled);
+  assert.match(sh.querySelector('.p-sem').textContent, /\d+ .* – \d+ /);
+  sh.querySelector('[data-act="p-semaine"]').click(); await attendre(); // l'onglet Planning revient sur la semaine prochaine
+  assert.strictEqual(titre(), 'Semaine prochaine');
 });
 
 test('courses depuis la fiche : déjà sur la liste et « à la maison » décochés, seuls les cochés partent', async () => {
@@ -293,7 +313,7 @@ test('courses depuis la fiche : déjà sur la liste et « à la maison » décoc
   assert.match(sh.querySelector('.chips').textContent, /1 article ajouté/);
 });
 
-test('sans calendrier ni liste configurés : pas de Cette semaine, pas de boutons', async () => {
+test('sans calendrier ni liste configurés : pas de Planning, pas de boutons', async () => {
   const m = monter(async () => ({ response: { recettes: [PLAT] } }));
   await attendre();
   const sh = m.carte.shadowRoot;
@@ -304,14 +324,15 @@ test('sans calendrier ni liste configurés : pas de Cette semaine, pas de bouton
 
 test('planning : double toucher = un seul repas, Entrée dans la recherche ne pose rien, récurrence retirée seule', async () => {
   const ws = []; let fin;
-  const auj = new Date(); auj.setHours(19, 30, 0, 0);
+  const auj = new Date(); auj.setHours(19, 30, 0, 0); auj.setDate(auj.getDate() - ((auj.getDay() + 6) % 7) + 7); // lundi de la semaine prochaine
   const evs = [{ uid: 'r1', recurrence_id: '20261218T193000', summary: 'Pizza', description: '', start: { dateTime: auj.toISOString() } }, { uid: 'j', summary: 'Férié', start: { date: cle(auj) } }];
   const m = monter(async () => ({ response: { recettes: [PLAT] } }), { calendrier: 'calendar.repas' },
     { callApi: async () => evs, callWS: (msg) => { ws.push(msg); return new Promise((r) => { fin = r; }); } });
   await attendre(); await attendre();
   const sh = m.carte.shadowRoot;
-  assert.ok(sh.querySelector('.aujourdhui [data-act="choisir"][data-cr="midi"]'), 'journée entière ignorée');
-  sh.querySelector('.aujourdhui [data-act="choisir"][data-cr="midi"]').click();
+  const midi = `.jour[data-jour="${cle(auj)}"] [data-act="choisir"][data-cr="midi"]`;
+  assert.ok(sh.querySelector(midi), 'journée entière ignorée');
+  sh.querySelector(midi).click();
   sh.querySelector('.modal .libre input').value = 'Resto';
   const recherche = sh.querySelector('.modal .cherche-m');
   recherche.dispatchEvent(new m.w.KeyboardEvent('keydown', { key: 'Enter', bubbles: true, composed: true }));
