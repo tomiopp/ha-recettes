@@ -255,11 +255,11 @@ test('cette semaine : repas du calendrier, ajout dans un créneau, retrait en de
   assert.strictEqual(new Date(c.event.dtstart).getHours(), 19); assert.strictEqual(cle(new Date(c.event.dtstart)), cle(new Date()));
   assert.ok(!sh.querySelector('.modal'));
   // retrait : un premier toucher demande confirmation
-  sh.querySelector('[data-act="retirer"][data-uid="u2"]').click();
+  sh.querySelector('[data-act="retirer"][data-cle="u2|"]').click();
   assert.ok(!ws.some((x) => x.type === 'calendar/event/delete'));
-  assert.match(sh.querySelector('[data-act="retirer"][data-uid="u2"]').textContent, /Retirer \?/);
+  assert.match(sh.querySelector('[data-act="retirer"][data-cle="u2|"]').textContent, /Retirer \?/);
   evs = evs.slice(0, 1);
-  sh.querySelector('[data-act="retirer"][data-uid="u2"]').click(); await attendre();
+  sh.querySelector('[data-act="retirer"][data-cle="u2|"]').click(); await attendre();
   assert.deepStrictEqual(JSON.parse(JSON.stringify(ws.find((x) => x.type === 'calendar/event/delete'))), { type: 'calendar/event/delete', entity_id: 'calendar.repas', uid: 'u2' });
   // texte libre
   sh.querySelector('.autres [data-act="choisir"]').click();
@@ -296,4 +296,26 @@ test('sans calendrier ni liste configurés : pas de Cette semaine, pas de bouton
   assert.ok(sh.querySelector('.liste') && !sh.querySelector('.pages'));
   sh.querySelector('[data-act="fiche"]').click();
   assert.ok(!sh.querySelector('[data-act="courses"]') && !sh.querySelector('[data-act="planning"]'));
+});
+
+test('planning : double toucher = un seul repas, Entrée dans la recherche ne pose rien, récurrence retirée seule', async () => {
+  const ws = []; let fin;
+  const auj = new Date(); auj.setHours(19, 30, 0, 0);
+  const evs = [{ uid: 'r1', recurrence_id: '20261218T193000', summary: 'Pizza', description: '', start: { dateTime: auj.toISOString() } }, { uid: 'j', summary: 'Férié', start: { date: cle(auj) } }];
+  const m = monter(async () => ({ response: { recettes: [PLAT] } }), { calendrier: 'calendar.repas' },
+    { callApi: async () => evs, callWS: (msg) => { ws.push(msg); return new Promise((r) => { fin = r; }); } });
+  await attendre(); await attendre();
+  const sh = m.carte.shadowRoot;
+  assert.ok(sh.querySelector('.aujourdhui [data-act="choisir"][data-cr="midi"]'), 'journée entière ignorée');
+  sh.querySelector('.aujourdhui [data-act="choisir"][data-cr="midi"]').click();
+  sh.querySelector('.modal .libre input').value = 'Resto';
+  const recherche = sh.querySelector('.modal .cherche-m');
+  recherche.dispatchEvent(new m.w.KeyboardEvent('keydown', { key: 'Enter', bubbles: true, composed: true }));
+  assert.strictEqual(ws.length, 0);
+  const v = sh.querySelector('.modal [data-act="poser-recette"]'); v.click(); v.click(); fin({}); await attendre(); await attendre();
+  assert.strictEqual(ws.filter((x) => x.type === 'calendar/event/create').length, 1);
+  const b = () => sh.querySelector('[data-act="retirer"][data-cle="r1|20261218T193000"]');
+  b().click(); b().click(); fin({});
+  const del = ws.find((x) => x.type === 'calendar/event/delete');
+  assert.strictEqual(del.recurrence_id, '20261218T193000');
 });

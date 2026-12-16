@@ -164,7 +164,7 @@ h1{margin:0;font-size:46px;line-height:1.05;font-weight:800;letter-spacing:-.02e
 .creneau .txt{display:flex;flex-direction:column;gap:2px;min-width:0}
 .lib{font-size:13px;font-weight:600;color:var(--t3)}
 .creneau .nom{font-size:15px;font-weight:700;line-height:1.2;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
-.grand.creneau .plat{padding:10px;gap:16px}.grand .vign{width:132px;height:132px;border-radius:16px}.grand.creneau .nom{font-size:21px}
+.grand.creneau .plat{padding:10px;gap:16px}.grand .vign{width:150px;height:150px;border-radius:18px}.grand.creneau .nom{font-size:21px;-webkit-line-clamp:4}
 .retirer{width:44px;flex:none;display:flex;align-items:center;justify-content:center;color:var(--t3);background:transparent}
 .retirer.confirme{width:auto;padding:0 14px;background:#FF3B30;color:#fff;font-weight:700;font-size:14px}
 .calque{position:absolute;inset:0;z-index:5;display:flex;align-items:center;justify-content:center;background:rgba(30,34,40,.28)}.calque:empty{display:none}
@@ -210,7 +210,11 @@ class RecettesCard extends HTMLElement {
   set hass(hass) {
     const premier = !this._hass;
     this._hass = hass;
-    if (premier) this._demarrer(); else this._majChips(); // ne jamais reconstruire l'écran ici (la vidéo repartirait)
+    if (premier) this._demarrer(); else this._majChips();
+    if (!premier && this._vue === 'semaine' && !this._calque.innerHTML && (this._jourCharge !== cleJour(new Date()) || Date.now() - (this._relu || 0) > 600000)) {
+      this._relu = Date.now();
+      if (this._jourCharge !== cleJour(new Date())) this._semaine(); else this._chargerSemaine().then(() => this._majSemaine(), () => {});
+    } // ne jamais reconstruire l'écran ici (la vidéo repartirait)
   }
 
   connectedCallback() {
@@ -254,8 +258,8 @@ class RecettesCard extends HTMLElement {
       if (e.target.matches('.cherche input')) { this._recherche = e.target.value; this._majGrille(); }
       else if (e.target.matches('.cherche-m')) this._majMini(e.target.value);
     });
-    this._page.addEventListener('change', (e) => { if (e.target.matches && e.target.matches('.article input')) this._majPied(); });
-    this._page.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.matches && e.target.matches('.libre input')) this._poserLibre(); });
+    this._page.addEventListener('change', (e) => { if (e.target.matches && e.target.matches('.article input')) { if (this._choixC) this._choixC[e.target.value] = e.target.checked; this._majPied(); } });
+    this._page.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.matches && e.target.matches('.libre input:not(.cherche-m)')) this._poserLibre(); });
     this._page.addEventListener('pointerdown', (e) => {
       if (this._vue === 'cuisine') this._eveil(true);
       const b = e.target.closest('.barre'); if (!b) return;
@@ -356,10 +360,11 @@ class RecettesCard extends HTMLElement {
     const d = new Date(); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() - 3); // 3 jours avant : pour proposer les restes
     const f = new Date(); f.setHours(0, 0, 0, 0); f.setDate(f.getDate() + 7);
     const evs = await this._hass.callApi('GET', `calendars/${this._c.calendrier}?start=${encodeURIComponent(d.toISOString())}&end=${encodeURIComponent(f.toISOString())}`);
-    this._repas = (evs || []).map((e) => {
-      const debut = new Date((e.start && (e.start.dateTime || e.start.date)) || e.start), lien = /(recette|restes):([0-9a-f]+)/.exec(e.description || '');
-      return { uid: e.uid, jour: cleJour(debut), creneau: debut.getHours() < 16 ? 'midi' : 'soir', titre: e.summary || '', recette: lien ? lien[2] : null, restes: !!lien && lien[1] === 'restes' };
+    this._repas = (evs || []).filter((e) => e.start && e.start.dateTime).map((e) => { // une journée entière n'est pas un repas
+      const debut = new Date(e.start.dateTime), lien = /(recette|restes):([0-9a-f]+)/.exec(e.description || '');
+      return { uid: e.uid, rid: e.recurrence_id || null, cle: `${e.uid}|${e.recurrence_id || ''}`, jour: cleJour(debut), creneau: debut.getHours() < 16 ? 'midi' : 'soir', titre: e.summary || '', recette: lien ? lien[2] : null, restes: !!lien && lien[1] === 'restes' };
     });
+    this._jourCharge = cleJour(new Date());
   }
 
   async _semaine() {
@@ -369,6 +374,7 @@ class RecettesCard extends HTMLElement {
       <div class="tete"><div><h1>Cette semaine</h1><p class="compte">${majuscule(JOURS[auj.getDay()])} ${auj.getDate()} ${MOIS[auj.getMonth()]}</p></div>
         <div class="outils"><div class="chips"></div>${this._c.liste_courses ? `<button class="pastille" data-act="courses-semaine">${svg(I.panier)}Courses de la semaine</button>` : ''}${this._nav('semaine')}</div></div>
       <div class="jours"></div></div>`);
+    this._relu = Date.now();
     try { await this._chargerSemaine(); } catch (err) {
       const j = this._root.querySelector('.jours'); if (j) j.outerHTML = `<div class="centre" style="position:static;flex:1"><b style="color:var(--t);font-size:20px">Planning indisponible</b><span>Le calendrier ${esc(this._c.calendrier)} ne répond pas.</span><button class="pastille verre" data-act="p-semaine">${svg(I.rafraichir)}Réessayer</button></div>`;
       return;
@@ -387,12 +393,18 @@ class RecettesCard extends HTMLElement {
     const e = this._repas.find((x) => x.jour === jour && x.creneau === cr), lib = CRENEAUX[cr][2];
     if (!e) return `<button class="creneau ajout${grand ? ' grand' : ''}" data-act="choisir" data-jour="${jour}" data-cr="${cr}" aria-label="Ajouter un repas : ${lib}"><span class="lib">${lib}</span><span class="plus">+ Ajouter</span></button>`;
     const r = e.recette && this._recettes.find((x) => x.id === e.recette);
-    const confirme = this._aRetirer === e.uid;
+    const confirme = this._aRetirer === e.cle;
     return `<div class="creneau${grand ? ' grand' : ''}"><button class="plat" ${r ? `data-act="fiche" data-id="${esc(r.id)}"` : 'disabled'}>${r && r.photo ? `<span class="vign" style="background-image:url('${r.photo}')"></span>` : ''}<span class="txt"><span class="lib">${lib}</span><span class="nom">${esc(e.titre)}</span></span></button>`
-      + `<button class="retirer${confirme ? ' confirme' : ''}" data-act="retirer" data-uid="${esc(e.uid)}" aria-label="Retirer ${lib} : ${esc(e.titre)}">${confirme ? 'Retirer ?' : svg(I.fermer, 18, 2.4)}</button></div>`;
+      + `<button class="retirer${confirme ? ' confirme' : ''}" data-act="retirer" data-cle="${esc(e.cle)}" aria-label="Retirer ${lib} : ${esc(e.titre)}">${confirme ? 'Retirer ?' : svg(I.fermer, 18, 2.4)}</button></div>`;
   }
 
   async _poser(jour, cr, titre, lien) {
+    if (this._pose) return false; // double toucher : un seul évènement
+    this._pose = true;
+    try { return await this._poser1(jour, cr, titre, lien); } finally { this._pose = false; }
+  }
+
+  async _poser1(jour, cr, titre, lien) {
     const d = jourDe(jour); d.setHours(CRENEAUX[cr][0], CRENEAUX[cr][1], 0, 0);
     const f = new Date(d.getTime() + 3600000);
     try {
@@ -434,9 +446,11 @@ class RecettesCard extends HTMLElement {
 
   // Depuis une fiche : choisir le jour et le créneau.
   async _planning(r) {
+    const vue = this._vue;
     try { await this._chargerSemaine(); } catch (err) { this._message('Planning indisponible.'); return; }
+    if (this._vue !== vue || this._r !== r) return;
     const jours = [...Array(7)].map((_, i) => { const d = new Date(); d.setDate(d.getDate() + i); return d; });
-    this._modal(`Planifier · ${esc(r.nom)}`, `<div class="grille-creneaux">${jours.map((d, i) => `<b>${i ? majuscule(i18nJour(d)) + ' ' + d.getDate() : "Aujourd'hui"}</b>${['midi', 'soir'].map((cr) => {
+    this._modal(`Planifier · ${r.nom}`, `<div class="grille-creneaux">${jours.map((d, i) => `<b>${i ? majuscule(i18nJour(d)) + ' ' + d.getDate() : "Aujourd'hui"}</b>${['midi', 'soir'].map((cr) => {
       const e = this._repas.find((x) => x.jour === cleJour(d) && x.creneau === cr);
       return e ? `<button disabled>${CRENEAUX[cr][2]} · ${esc(e.titre)}</button>` : `<button data-act="poser-ici" data-jour="${cleJour(d)}" data-cr="${cr}">${svg(I.agenda, 18)}${CRENEAUX[cr][2]}</button>`;
     }).join('')}`).join('')}</div>`);
@@ -446,12 +460,15 @@ class RecettesCard extends HTMLElement {
   _maison(k) { return (this._c.a_la_maison || MAISON).map(sansAccent).some((x) => k === x || k.startsWith(x + ' ') || k.endsWith(' ' + x)); }
 
   async _courses(recettes, titre, semaine) {
+    if (!semaine) this._choixC = null;
+    const vue = this._vue;
     let deja = new Set();
     try {
       const rep = await this._hass.callService('todo', 'get_items', { status: ['needs_action'] }, { entity_id: this._c.liste_courses }, false, true);
       const l = rep && rep.response && rep.response[this._c.liste_courses];
       deja = new Set(((l && l.items) || []).map((x) => sansAccent(x.summary).trim()));
     } catch (err) { /* liste illisible : on enverra quand même, sans détection des doublons */ }
+    if (this._vue !== vue) return; // écran changé pendant la lecture de la liste
     this._deja = deja;
     this._modal(titre, `${semaine ? `<div><h3>Jours</h3><div class="puces jours-c">${semaine}</div></div>` : ''}<div class="articles"></div>`,
       `<div class="pied"><span class="info"></span><button class="go" data-act="envoyer">${svg(I.panier, 22)}<span>Ajouter</span></button></div>`);
@@ -467,8 +484,9 @@ class RecettesCard extends HTMLElement {
     }
     const z = this._calque.querySelector('.articles'); if (!z) return;
     const as = [...m.values()].sort((a, b) => Number(this._maison(a.k)) - Number(this._maison(b.k)) || a.nom.localeCompare(b.nom, 'fr'));
-    z.innerHTML = as.length ? as.map((a) => { const d = this._deja.has(a.k);
-      return `<label class="article${d ? ' deja' : ''}"><input type="checkbox" value="${esc(a.nom)}" ${!d && !this._maison(a.k) ? 'checked' : ''} ${d ? 'disabled' : ''}><span class="n">${esc(a.nom)}</span>${d ? '<em>déjà sur la liste</em>' : ''}<span class="d">${esc(a.recettes.size > 1 ? a.recettes.size + ' recettes' : a.details.join(' · '))}</span></label>`; }).join('')
+    const choix = this._choixC || {};
+    z.innerHTML = as.length ? as.map((a) => { const d = this._deja.has(a.k), coche = !d && (a.nom in choix ? choix[a.nom] : !this._maison(a.k));
+      return `<label class="article${d ? ' deja' : ''}"><input type="checkbox" value="${esc(a.nom)}" ${coche ? 'checked' : ''} ${d ? 'disabled' : ''}><span class="n">${esc(a.nom)}</span>${d ? '<em>déjà sur la liste</em>' : ''}<span class="d">${esc(a.recettes.size > 1 ? a.recettes.size + ' recettes' : a.details.join(' · '))}</span></label>`; }).join('')
       : '<p class="note" style="margin:0">Aucun ingrédient pour ces jours.</p>';
     this._majPied();
   }
@@ -489,9 +507,9 @@ class RecettesCard extends HTMLElement {
   }
 
   _coursesSemaine() {
-    const jours = [...new Set(this._repas.filter((e) => e.recette && !e.restes && this._recettes.some((r) => r.id === e.recette)).map((e) => e.jour))].sort();
-    this._joursC = new Set(jours);
     const tous = [...Array(7)].map((_, i) => { const d = new Date(); d.setDate(d.getDate() + i); return cleJour(d); });
+    this._joursC = new Set(this._repas.filter((e) => e.recette && !e.restes && tous.includes(e.jour) && this._recettes.some((r) => r.id === e.recette)).map((e) => e.jour));
+    this._choixC = {};
     this._courses(this._recettesDesJours(), 'Courses de la semaine', tous.map((k, i) => `<button class="pastille" data-act="jour-c" data-jour="${k}" aria-pressed="${this._joursC.has(k)}">${i ? majuscule(i18nJour(jourDe(k))).slice(0, 3) + '. ' + jourDe(k).getDate() : "Aujourd'hui"}</button>`).join(''));
   }
 
@@ -500,7 +518,7 @@ class RecettesCard extends HTMLElement {
   }
 
   _modal(titre, corps, pied = '') {
-    this._calque.innerHTML = `<div class="modal" role="dialog" aria-modal="true" aria-label="${esc(titre.replace(/<[^>]+>/g, ''))}"><div class="tete-m"><h2>${titre}</h2><button class="fermer-m" data-act="fermer-modal" aria-label="Fermer">${svg(I.fermer, 20, 2.4)}</button></div><div class="defile">${corps}</div>${pied}</div>`;
+    this._calque.innerHTML = `<div class="modal" role="dialog" aria-modal="true" aria-label="${esc(titre)}"><div class="tete-m"><h2>${esc(titre)}</h2><button class="fermer-m" data-act="fermer-modal" aria-label="Fermer">${svg(I.fermer, 20, 2.4)}</button></div><div class="defile">${corps}</div>${pied}</div>`;
   }
 
   _fermerModal() { this._calque.innerHTML = ''; }
@@ -692,14 +710,14 @@ class RecettesCard extends HTMLElement {
     else if (act === 'poser-restes') { const x = this._recettes.find((y) => y.id === b.dataset.id); if (x) this._poser(this._cible.jour, this._cible.cr, 'Restes de ' + x.nom, 'restes:' + x.id); }
     else if (act === 'poser-libre') this._poserLibre();
     else if (act === 'planning') this._planning(r);
-    else if (act === 'poser-ici') this._poser(b.dataset.jour, b.dataset.cr, r.nom, 'recette:' + r.id).then((ok) => ok && this._message(`Ajouté au planning : ${b.textContent.trim()}`));
+    else if (act === 'poser-ici') { const d = jourDe(b.dataset.jour), quand = `${b.dataset.jour === cleJour(new Date()) ? "aujourd'hui" : i18nJour(d) + ' ' + d.getDate()} ${CRENEAUX[b.dataset.cr][2].toLowerCase()}`; this._poser(b.dataset.jour, b.dataset.cr, r.nom, 'recette:' + r.id).then((ok) => ok && this._message(`Ajouté au planning : ${quand}`)); }
     else if (act === 'retirer') {
-      const uid = b.dataset.uid;
-      if (this._aRetirer !== uid) { this._aRetirer = uid; this._majSemaine(); clearTimeout(this._finRetrait); this._finRetrait = setTimeout(() => { this._aRetirer = null; this._majSemaine(); }, 4000); return; }
+      const cle = b.dataset.cle, e = this._repas.find((x) => x.cle === cle); if (!e) return;
+      if (this._aRetirer !== cle) { this._aRetirer = cle; this._majSemaine(); clearTimeout(this._finRetrait); this._finRetrait = setTimeout(() => { this._aRetirer = null; this._majSemaine(); }, 4000); return; }
       this._aRetirer = null;
-      this._hass.callWS({ type: 'calendar/event/delete', entity_id: this._c.calendrier, uid }).then(() => this._chargerSemaine()).then(() => this._majSemaine(), (err) => this._message(`Impossible de retirer le repas : ${(err && err.message) || err}`));
+      this._hass.callWS({ type: 'calendar/event/delete', entity_id: this._c.calendrier, uid: e.uid, ...(e.rid ? { recurrence_id: e.rid } : {}) }).then(() => this._chargerSemaine()).then(() => this._majSemaine(), (err) => this._message(`Impossible de retirer le repas : ${(err && err.message) || err}`));
     }
-    else if (act === 'courses') this._courses([r], `Courses · ${esc(r.nom)}`);
+    else if (act === 'courses') this._courses([r], `Courses · ${r.nom}`);
     else if (act === 'courses-semaine') this._coursesSemaine();
     else if (act === 'jour-c') { const k = b.dataset.jour; this._joursC.has(k) ? this._joursC.delete(k) : this._joursC.add(k); b.setAttribute('aria-pressed', String(this._joursC.has(k))); this._majArticles(this._recettesDesJours()); }
     else if (act === 'envoyer') this._envoyer();
