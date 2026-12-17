@@ -5,7 +5,7 @@ import proposer as P
 LUNDI = date(2026, 12, 21)
 AVANT = datetime(2026, 12, 17, 8)
 RECETTES = [{"id": i, "nom": i.upper(), "tags": tags, "ingredients": [{"court": "sel"}]}
-            for i, tags in (("aa", []), ("bb", ["Italien"]), ("cc", ["Pâtes"]), ("dd", []))]
+            for i, tags in (("aa", ["Mijoté"]), ("bb", ["Italien"]), ("cc", ["Pâtes"]), ("dd", []))]
 
 
 def evt(debut, description=""):
@@ -80,7 +80,7 @@ def test_fuseau_nouvelle_cuisson_et_idee_qui_double_une_recette():
 
 
 def test_en_semaine_pas_de_cuisson_de_plus_d_une_heure_mais_ses_restes_oui():
-    recettes = [{"id": "aa", "nom": "Osso", "parts": 6, "cuisson_min": 180, "ingredients": []},
+    recettes = [{"id": "aa", "nom": "Osso", "parts": 6, "cuisson_min": 180, "tags": ["mijoté"], "ingredients": []},
                 {"id": "bb", "nom": "Udon", "parts": 2, "cuisson_min": 60, "ingredients": []}]
     libres = P.creneaux_libres([], LUNDI, AVANT)
     r = P.valider({"repas": [x("2026-12-21", "soir", recette="aa"), x("2026-12-22", "soir", recette="bb", alternatives=["aa"]),
@@ -95,3 +95,9 @@ def test_en_semaine_pas_de_cuisson_de_plus_d_une_heure_mais_ses_restes_oui():
     texte = P.consigne(recettes, [], libres, LUNDI, AVANT.date(), 3, [], "")
     assert texte.count(" | WEEK-END SEULEMENT") == 1 and "2026-12-21 midi (lundi)" in texte
     assert P.consigne(RECETTES, [], libres, LUNDI, AVANT.date(), 3, [], "").count(" | NE SE RÉCHAUFFE PAS") == 1
+
+
+def test_restes_seulement_des_plats_mijotes_gratins_ou_en_sauce():
+    r = valider([x("2026-12-21", "soir", recette="dd"), x("2026-12-22", "midi", "restes", "dd")])  # dd : ni mijoté ni gratin ni sauce
+    assert [(p["type"], p["id"]) for p in r] == [("recette", "dd")]
+    assert P.consigne(RECETTES, [], [], LUNDI, AVANT.date(), 3, [], "").count(" | BON EN RESTES") == 1
