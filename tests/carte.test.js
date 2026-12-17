@@ -261,10 +261,7 @@ test('planning : ouvre sur la semaine prochaine lundi → dimanche, ajout dans u
   assert.strictEqual(c.entity_id, 'calendar.repas'); assert.strictEqual(c.event.description, 'recette:abc');
   assert.strictEqual(new Date(c.event.dtstart).getHours(), 19); assert.strictEqual(cle(new Date(c.event.dtstart)), cle(lundi));
   assert.ok(!sh.querySelector('.modal'));
-  // retrait : un premier toucher demande confirmation
-  sh.querySelector('[data-act="retirer"][data-cle="u2|"]').click();
-  assert.ok(!ws.some((x) => x.type === 'calendar/event/delete'));
-  assert.match(sh.querySelector('[data-act="retirer"][data-cle="u2|"]').textContent, /Retirer \?/);
+  // retrait : un seul toucher
   evs = evs.slice(0, 1);
   sh.querySelector('[data-act="retirer"][data-cle="u2|"]').click(); await attendre();
   assert.deepStrictEqual(JSON.parse(JSON.stringify(ws.find((x) => x.type === 'calendar/event/delete'))), { type: 'calendar/event/delete', entity_id: 'calendar.repas', uid: 'u2' });
@@ -340,7 +337,7 @@ test('planning : double toucher = un seul repas, Entrée dans la recherche ne po
   const v = sh.querySelector('.modal [data-act="poser-recette"]'); v.click(); v.click(); fin({}); await attendre(); await attendre();
   assert.strictEqual(ws.filter((x) => x.type === 'calendar/event/create').length, 1);
   const b = () => sh.querySelector('[data-act="retirer"][data-cle="r1|20261218T193000"]');
-  b().click(); b().click(); fin({});
+  b().click(); fin({});
   const del = ws.find((x) => x.type === 'calendar/event/delete');
   assert.strictEqual(del.recurrence_id, '20261218T193000');
 });
@@ -635,9 +632,9 @@ test('congélateur : fin de cuisine, choix dans un créneau vide, retrait du pla
   b.click(); await attendre(); await attendre();
   assert.strictEqual(ws.find((x) => x.type === 'calendar/event/create').event.description, 'recette:abc congele');
   assert.deepStrictEqual(appels.filter((a) => a[1] === 'remove_item').map((a) => a[2].item), ['i1']);
-  // retrait du planning (deux touchers) : le repas retourne dans la liste
+  // retrait du planning : le repas retourne dans la liste
   const avant = ajouts().length;
-  sh.querySelector('[data-act="retirer"]').click(); sh.querySelector('[data-act="retirer"]').click(); await attendre(); await attendre();
+  sh.querySelector('[data-act="retirer"]').click(); await attendre(); await attendre();
   assert.strictEqual(ajouts().length, avant + 1);
   assert.strictEqual(appels.filter((a) => a[1] === 'add_item').pop()[2].description, 'recette:abc');
 });
@@ -764,4 +761,20 @@ test('planning : appui long puis glisser = déplacer ou échanger ; bouger tôt 
   assert.match(caseDe(1, 'soir').textContent, /Resto/); assert.match(caseDe(2, 'soir').textContent, /Pizza/);
   panne = 'a'; await glisser(caseDe(2, 'soir'), caseDe(1, 'soir')); // second écrit refusé : le premier est défait
   assert.match(caseDe(1, 'soir').textContent, /Resto/); assert.match(caseDe(2, 'soir').textContent, /Pizza/);
+});
+
+test('retrait immédiat, « Annuler » recrée le repas à la même place', async () => {
+  const midi = new Date(); midi.setDate(midi.getDate() - ((midi.getDay() + 6) % 7) + 7); midi.setHours(12, 0, 0, 0); // le planning s'ouvre sur la semaine prochaine
+  let evs = [{ uid: 'a', summary: 'Resto', description: 'note', start: { dateTime: midi.toISOString() } }];
+  const ws = [];
+  const callWS = async (x) => { ws.push(x); evs = x.type === 'calendar/event/delete' ? [] : [{ uid: 'b', summary: x.event.summary, description: x.event.description, start: { dateTime: x.event.dtstart } }]; };
+  const m = monter(async () => ({ response: { recettes: [RECETTE] } }), { calendrier: 'calendar.repas' }, { callApi: async () => evs, callWS });
+  await attendre(); await attendre();
+  const sh = m.carte.shadowRoot, toast = sh.querySelector('.annulation');
+  sh.querySelector('[data-act="retirer"]').click();
+  assert.ok(!sh.querySelector('[data-act="retirer"]')); assert.ok(toast.classList.contains('on'));
+  toast.querySelector('button').click(); await attendre(); await attendre(); await attendre();
+  assert.deepStrictEqual(ws.map((x) => x.type), ['calendar/event/delete', 'calendar/event/create']);
+  assert.strictEqual(ws[1].event.description, 'note'); assert.match(sh.querySelector('.jours').textContent, /Resto/);
+  assert.ok(!toast.classList.contains('on'));
 });

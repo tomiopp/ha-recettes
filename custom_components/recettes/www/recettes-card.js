@@ -97,7 +97,12 @@ h1{margin:0;font-size:46px;line-height:1.05;font-weight:800;letter-spacing:-.02e
 /* liste */
 .tuile.verre,.jour.verre{-webkit-backdrop-filter:none;backdrop-filter:none}
 .creneau{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}.creneau .plat:disabled{pointer-events:none}
-.creneau.porte{z-index:5;background:#fff;box-shadow:0 14px 32px rgba(0,0,0,.25);cursor:grabbing}.creneau.cible{outline:3px solid var(--acc);outline-offset:6px;background:rgba(255,159,10,.14)}
+.creneau{transition:scale 150ms cubic-bezier(.23,1,.32,1)}.jours{overflow-x:hidden}
+.creneau.porte{scale:1.04;z-index:5;background:#fff;box-shadow:0 14px 32px rgba(0,0,0,.25);cursor:grabbing}.creneau.cible{outline:3px solid var(--acc);outline-offset:6px;background:rgba(255,159,10,.14)}
+.calque.sortie{pointer-events:none}
+.annulation{position:absolute;left:50%;bottom:20px;translate:-50% 0;z-index:6;display:flex;align-items:center;gap:16px;padding:6px 6px 6px 22px;border-radius:30px;background:var(--t);color:#fff;font-weight:600;font-size:16px;white-space:nowrap;box-shadow:0 8px 24px rgba(0,0,0,.25);transition:opacity .18s,transform .18s,visibility .18s}
+.annulation button{height:44px;padding:0 20px;border-radius:22px;background:#fff;color:var(--t);font-weight:700}
+.annulation:not(.on){opacity:0;transform:translateY(12px);visibility:hidden;pointer-events:none}
 .liste{position:absolute;inset:0;padding:40px 48px;overflow-y:auto}
 .liste h1{font-size:40px}
 .compte{margin:6px 0 0;font-size:17px;color:var(--t2)}
@@ -194,7 +199,6 @@ h1{margin:0;font-size:46px;line-height:1.05;font-weight:800;letter-spacing:-.02e
 .lib{font-size:14px;font-weight:600;color:var(--t3)}
 .creneau .nom{font-size:15px;font-weight:700;line-height:1.2;overflow:hidden;display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical}
 .retirer{position:absolute;top:8px;right:8px;width:44px;height:44px;padding:0;border-radius:22px;display:flex;align-items:center;justify-content:center;color:var(--t);background:rgba(255,255,255,.85);box-shadow:0 1px 4px rgba(0,0,0,.18)}
-.retirer.confirme{left:8px;width:auto;background:#FF3B30;color:#fff;font-weight:700;font-size:14px}
 .calque{position:absolute;inset:0;z-index:5;display:flex;align-items:center;justify-content:center;background:rgba(30,34,40,.28)}.calque:empty{display:none}
 .modal{width:min(900px,92%);max-height:88%;display:flex;flex-direction:column;gap:16px;padding:26px 30px;border-radius:28px;background:rgba(250,251,252,.97);box-shadow:0 20px 60px rgba(0,0,0,.18)}
 .modal .tete-m{display:flex;align-items:center;justify-content:space-between;gap:16px}.modal h2{font-size:26px;margin:0}
@@ -227,7 +231,7 @@ h1{margin:0;font-size:46px;line-height:1.05;font-weight:800;letter-spacing:-.02e
 .attente{margin:0;padding:48px 0;text-align:center;font-size:18px;color:var(--t2)}
 .pied{display:flex;align-items:center;gap:12px}.pied .go{flex:none;padding:0 28px}.pied .info{flex:1;font-size:15px;color:var(--t2)}
 .cases,.ingr ul,.liste,.texte,.jours{scrollbar-width:none}.cases::-webkit-scrollbar,.ingr ul::-webkit-scrollbar,.liste::-webkit-scrollbar,.texte::-webkit-scrollbar{display:none}
-@media (prefers-reduced-motion:reduce){.ecran{animation:none}button:active,.tuile:active{transform:none}}
+@media (prefers-reduced-motion:reduce){.ecran{animation:none}button:active,.tuile:active{transform:none}.creneau{transition:none}.annulation{transform:none!important}}
 @media (prefers-reduced-transparency:reduce){.verre,.pastille{background:rgba(255,255,255,.94);-webkit-backdrop-filter:none;backdrop-filter:none}}
 `;
 
@@ -275,7 +279,7 @@ class RecettesCard extends HTMLElement {
   _demarrer() {
     if (!this._c) this.setConfig({});
     const sh = this.shadowRoot || this.attachShadow({ mode: 'open' });
-    sh.innerHTML = `<style>${CSS}</style><div class="page"><div class="fond"></div><div class="voile"></div><div class="zone"></div><div class="calque"></div></div>`;
+    sh.innerHTML = `<style>${CSS}</style><div class="page"><div class="fond"></div><div class="voile"></div><div class="zone"></div><div class="calque"></div><div class="annulation" role="status"></div></div>`;
     this._root = sh.querySelector('.zone');
     this._page = sh.querySelector('.page');
     this._fond = sh.querySelector('.fond');
@@ -367,9 +371,9 @@ class RecettesCard extends HTMLElement {
   }
 
   // Arrivée d'une page : les éléments montent en fondu, l'un après l'autre. Pas rejouée par une simple mise à jour (recherche, retrait).
-  _apparaitre(sel) {
+  _apparaitre(sel, depart = 'translateY(8px)') {
     if (sansMouvement()) return;
-    this._root.querySelectorAll(sel).forEach((el, i) => el.animate && el.animate([{ opacity: 0, transform: 'translateY(8px)', offset: 0 }], // pas d'arrivée imposée : les jours passés restent estompés
+    this._root.querySelectorAll(sel).forEach((el, i) => el.animate && el.animate([{ opacity: 0, transform: depart, offset: 0 }], // pas d'arrivée imposée : les jours passés restent estompés
       { duration: 220, delay: Math.min(i, 6) * 25, easing: 'cubic-bezier(.23,1,.32,1)', fill: 'backwards' }));
   }
 
@@ -525,7 +529,7 @@ class RecettesCard extends HTMLElement {
     const l = new Date(this._lundi); l.setDate(l.getDate() + 7 * delta);
     if (l < lundiDe(new Date())) return;
     this._lundi = l; this._majEntete();
-    this._chargerSemaine().then(() => { this._majSemaine(); this._apparaitre('.jour'); }, () => this._message('Planning indisponible.'));
+    this._chargerSemaine().then(() => { this._majSemaine(); this._apparaitre('.jour', `translateX(${delta > 0 ? 40 : -40}px)`); }, () => this._message('Planning indisponible.'));
   }
 
   _majSemaine() {
@@ -533,16 +537,16 @@ class RecettesCard extends HTMLElement {
     if (this._port && this._port.actif) { this._port.maj = true; return; } // pas de reconstruction sous le doigt
     this._majEntete();
     const auj = cleJour(new Date());
-    z.innerHTML = `<div class="autres">${joursDe(this._lundi).map((d) => { const k = cleJour(d); return `<div class="jour verre${k === auj ? ' auj' : ''}${k < auj ? ' passe' : ''}" data-jour="${k}"${k === auj ? ' aria-current="date"' : ''}><div class="nomjour"><b>${majuscule(i18nJour(d))}</b><span>${d.getDate()} ${MOIS[d.getMonth()]}</span></div>${this._creneau(k, 'midi')}${this._creneau(k, 'soir')}</div>`; }).join('')}</div>`;
+    const html = `<div class="autres">${joursDe(this._lundi).map((d) => { const k = cleJour(d); return `<div class="jour verre${k === auj ? ' auj' : ''}${k < auj ? ' passe' : ''}" data-jour="${k}"${k === auj ? ' aria-current="date"' : ''}><div class="nomjour"><b>${majuscule(i18nJour(d))}</b><span>${d.getDate()} ${MOIS[d.getMonth()]}</span></div>${this._creneau(k, 'midi')}${this._creneau(k, 'soir')}</div>`; }).join('')}</div>`;
+    if (z._html !== html) { z._html = html; z.innerHTML = html; }
   }
 
   _creneau(jour, cr) {
     const e = this._repas.find((x) => x.jour === jour && x.creneau === cr), lib = CRENEAUX[cr][2];
     if (!e) return `<button class="creneau ajout" data-act="choisir" data-jour="${jour}" data-cr="${cr}" aria-label="Ajouter un repas : ${lib}"><span class="lib">${lib}</span><span class="plus">+ Ajouter</span></button>`;
     const r = e.recette && this._recettes.find((x) => x.id === e.recette);
-    const confirme = this._aRetirer === e.cle;
     return `<div class="creneau" data-jour="${jour}" data-cr="${cr}" data-cle="${esc(e.cle)}"><button class="plat${r && r.photo ? '' : ' sans'}" ${r ? `data-act="fiche" data-id="${esc(r.id)}"${e.parts ? ` data-parts="${e.parts}"` : ''}` : 'disabled'}>${r && r.photo ? `<span class="vign" style="background-image:url('${r.photo}')"></span>` : ''}<span class="txt"><span class="lib">${lib}</span><span class="nom">${esc(e.titre)}</span></span></button>`
-      + `<button class="retirer${confirme ? ' confirme' : ''}" data-act="retirer" data-cle="${esc(e.cle)}" aria-label="Retirer ${lib} : ${esc(e.titre)}">${confirme ? 'Retirer ?' : svg(I.fermer, 18, 2.4)}</button></div>`;
+      + `<button class="retirer" data-act="retirer" data-cle="${esc(e.cle)}" aria-label="Retirer ${lib} : ${esc(e.titre)}">${svg(I.fermer, 18, 2.4)}</button></div>`;
   }
 
   async _poser(jour, cr, titre, lien) {
@@ -566,7 +570,7 @@ class RecettesCard extends HTMLElement {
     const c = e.target.closest('.creneau'); if (!c || !c.dataset.cle || e.target.closest('.retirer')) return;
     const p = this._port = { c, id: e.pointerId, x: e.clientX, y: e.clientY, actif: false, cible: null };
     p.t = setTimeout(() => {
-      p.actif = true; c.classList.add('porte'); c.closest('.jour').style.zIndex = 5; c.style.transform = 'scale(1.04)';
+      p.actif = true; c.classList.add('porte'); c.closest('.jour').style.zIndex = 5;
       if (c.setPointerCapture) try { c.setPointerCapture(p.id); } catch (x) { /* pointeur déjà relâché */ }
     }, APPUI_LONG_MS);
   }
@@ -575,7 +579,7 @@ class RecettesCard extends HTMLElement {
     const p = this._port; if (!p || e.pointerId !== p.id) return;
     const dx = e.clientX - p.x, dy = e.clientY - p.y;
     if (!p.actif) { if (Math.hypot(dx, dy) > 10) { clearTimeout(p.t); this._port = null; } return; }
-    p.c.style.transform = `translate(${dx}px,${dy}px) scale(1.04)`; // collé au doigt : aucune transition
+    p.c.style.transform = `translate(${dx}px,${dy}px)`; // collé au doigt : aucune transition
     const cible = [...this._root.querySelectorAll('.creneau')].find((x) => { if (x === p.c) return false; const r = x.getBoundingClientRect(); return e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom; }) || null;
     if (cible === p.cible) return;
     if (p.cible) p.cible.classList.remove('cible');
@@ -589,11 +593,23 @@ class RecettesCard extends HTMLElement {
     if (!p.actif) return;
     this._finPort = Date.now(); // le « clic » qui suit n'ouvre pas la recette
     if (p.cible) p.cible.classList.remove('cible');
-    if (valide && p.cible) { this._deplacer(p.c.dataset.cle, p.cible.dataset.jour, p.cible.dataset.cr); return; }
-    const de = p.c.style.transform;
+    const de = p.c.style.transform, depose = valide && p.cible;
+    const avant = depose && new Map([...this._root.querySelectorAll('.creneau[data-cle]')].map((x) => [x.dataset.cle, x.getBoundingClientRect()]));
     p.c.classList.remove('porte'); p.c.style.transform = ''; p.c.closest('.jour').style.zIndex = '';
+    if (depose) { this._deplacer(p.c.dataset.cle, p.cible.dataset.jour, p.cible.dataset.cr); this._rejoindre(avant, p.c.dataset.cle); return; }
     if (p.maj) this._majSemaine(); // le planning a été relu pendant le déplacement
     else if (p.c.animate && !sansMouvement()) p.c.animate([{ transform: de, offset: 0 }], { duration: 200, easing: 'cubic-bezier(.23,1,.32,1)' });
+  }
+
+  // Après la reconstruction : chaque carte déplacée part de son ancienne position.
+  _rejoindre(avant, portee) {
+    if (sansMouvement()) return;
+    this._root.querySelectorAll('.creneau[data-cle]').forEach((el) => {
+      const a = avant.get(el.dataset.cle); if (!a || !el.animate) return;
+      const r = el.getBoundingClientRect(), dx = a.left - r.left, dy = a.top - r.top; if (!dx && !dy) return;
+      const jour = el.closest('.jour'); el.style.zIndex = jour.style.zIndex = el.dataset.cle === portee ? 6 : 5;
+      el.animate([{ transform: `translate(${dx}px,${dy}px)`, offset: 0 }], { duration: 250, easing: 'cubic-bezier(.77,0,.175,1)' }).onfinish = () => { el.style.zIndex = jour.style.zIndex = ''; };
+    });
   }
 
   _modifier(e, jour, cr) {
@@ -857,7 +873,17 @@ class RecettesCard extends HTMLElement {
     this._calque.firstChild.animate([{ transform: 'scale(.96)', offset: 0 }], o);
   }
 
-  _fermerModal() { this._calque.innerHTML = ''; }
+  _fermerModal() {
+    const m = this._calque.firstChild;
+    if (m && m.animate && !sansMouvement()) {
+      const d = m.querySelector('.defile'), haut = d ? d.scrollTop : 0, f = this._calque.cloneNode(false);
+      f.classList.add('sortie'); f.appendChild(m); this._calque.after(f); if (d) d.scrollTop = haut;
+      const o = { duration: 150, easing: 'cubic-bezier(.23,1,.32,1)', fill: 'forwards' };
+      m.animate([{ transform: 'scale(.96)' }], o);
+      f.animate([{ opacity: 0 }], o).onfinish = () => f.remove();
+    }
+    this._calque.innerHTML = '';
+  }
 
   // ---- Importer une recette depuis un lien : le module lit la page, on corrige l'aperçu, puis on l'enregistre ----
   _importer() {
@@ -1056,6 +1082,33 @@ class RecettesCard extends HTMLElement {
   }
 
   // Pastilles des minuteurs en cours : seule partie mise à jour à chaque changement d'état et chaque seconde.
+  _proposerAnnulation(e, fini) {
+    const z = this._page.querySelector('.annulation');
+    this._retrait = { e, fini };
+    z.innerHTML = '<span>Repas retiré</span><button data-act="annuler-retrait">Annuler</button>'; z.classList.add('on');
+    clearTimeout(this._finRetrait); this._finRetrait = setTimeout(() => this._oublierRetrait(), 5000);
+  }
+
+  _oublierRetrait() {
+    clearTimeout(this._finRetrait); this._retrait = null;
+    this._page.querySelector('.annulation').classList.remove('on');
+  }
+
+  async _annulerRetrait() {
+    const r = this._retrait; if (!r) return;
+    this._oublierRetrait();
+    if (!(await r.fini)) return; // le retrait a échoué : rien à remettre
+    const e = r.e;
+    try {
+      await this._chargerSemaine();
+      if (this._repas.some((x) => x.jour === e.jour && x.creneau === e.creneau)) { this._majSemaine(); return this._message('La case est déjà prise : repas non remis.'); }
+      await this._creer(e.jour, e.creneau, e.titre, e.desc);
+      if (e.congele && this._c.congelateur) await this._hass.callService('todo', 'remove_item', { item: e.titre }, { entity_id: this._c.congelateur }).catch(() => this._message('Repas remis, mais encore sur la liste du congélateur.'));
+      await this._chargerSemaine();
+      this._majSemaine();
+    } catch (err) { this._message(`Impossible de remettre le repas : ${(err && err.message) || err}`); }
+  }
+
   _majChips() {
     const zone = this._root && this._root.querySelector('.chips'); if (!zone || !this._hass) { this._arreterTic(); return; }
     if (Date.now() < (this._messageJusqua || 0)) return;
@@ -1156,11 +1209,13 @@ class RecettesCard extends HTMLElement {
     else if (act === 'ecarter') { this._prop.splice(+b.dataset.n, 1); this._majIdees(); }
     else if (act === 'poser-idees') this._poserIdees();
     else if (act === 'poser-ici') { const d = jourDe(b.dataset.jour), quand = `${b.dataset.jour === cleJour(new Date()) ? "aujourd'hui" : i18nJour(d) + ' ' + d.getDate()} ${CRENEAUX[b.dataset.cr][2].toLowerCase()}`; this._poser(b.dataset.jour, b.dataset.cr, r.nom, 'recette:' + r.id + this._suffixe(this._n)).then((ok) => ok && this._message(`Ajouté au planning : ${quand}`)); }
+    else if (act === 'annuler-retrait') this._annulerRetrait();
     else if (act === 'retirer') {
       const cle = b.dataset.cle, e = this._repas.find((x) => x.cle === cle); if (!e) return;
-      if (this._aRetirer !== cle) { this._aRetirer = cle; this._majSemaine(); clearTimeout(this._finRetrait); this._finRetrait = setTimeout(() => { this._aRetirer = null; this._majSemaine(); }, 4000); return; }
-      this._aRetirer = null;
-      this._hass.callWS({ type: 'calendar/event/delete', entity_id: this._c.calendrier, uid: e.uid, ...(e.rid ? { recurrence_id: e.rid } : {}) }).then(() => e.congele && this._c.congelateur && this._hass.callService('todo', 'add_item', { item: e.titre, description: 'recette:' + e.recette }, { entity_id: this._c.congelateur }).catch(() => this._message('Repas retiré, mais pas remis dans la liste du congélateur.'))).then(() => this._chargerSemaine()).then(() => this._majSemaine(), (err) => this._message(`Impossible de retirer le repas : ${(err && err.message) || err}`));
+      this._repas = this._repas.filter((x) => x !== e); this._majSemaine();
+      const fini = this._hass.callWS({ type: 'calendar/event/delete', entity_id: this._c.calendrier, uid: e.uid, ...(e.rid ? { recurrence_id: e.rid } : {}) }).then(() => e.congele && this._c.congelateur && this._hass.callService('todo', 'add_item', { item: e.titre, description: 'recette:' + e.recette }, { entity_id: this._c.congelateur }).catch(() => this._message('Repas retiré, mais pas remis dans la liste du congélateur.'))).then(() => true, (err) => { this._oublierRetrait(); this._message(`Impossible de retirer le repas : ${(err && err.message) || err}`); return false; });
+      fini.then(() => this._chargerSemaine()).then(() => this._majSemaine(), () => {});
+      this._proposerAnnulation(e, fini);
     }
     else if (act === 'parts-moins' || act === 'parts-plus') this._changerParts(act === 'parts-plus' ? 1 : -1);
     else if (act === 'courses') this._courses([this._mise(r, this._n)], `Courses · ${r.nom}`);
