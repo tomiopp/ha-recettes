@@ -76,3 +76,20 @@ def test_fuseau_nouvelle_cuisson_et_idee_qui_double_une_recette():
                 [evt("2026-12-21T12:00:00+01:00", "restes:aa"), evt("2026-12-21T19:30:00+01:00", "recette:aa")])
     assert [p["id"] for p in r] == ["aa"]
     assert valider([x("2026-12-22", "soir", "idee", titre="Aa")], [evt("2026-12-21T19:30:00+01:00", "recette:aa")]) == []
+
+
+def test_en_semaine_pas_de_cuisson_de_plus_d_une_heure_mais_ses_restes_oui():
+    recettes = [{"id": "aa", "nom": "Osso", "parts": 6, "cuisson_min": 180, "ingredients": []},
+                {"id": "bb", "nom": "Udon", "parts": 2, "cuisson_min": 60, "ingredients": []}]
+    libres = P.creneaux_libres([], LUNDI, AVANT)
+    r = P.valider({"repas": [x("2026-12-21", "soir", recette="aa"), x("2026-12-22", "soir", recette="bb", alternatives=["aa"]),
+                             x("2026-12-27", "midi", recette="aa")]}, recettes, [], libres, LUNDI, 3)
+    assert [(p["jour"], p["id"]) for p in r] == [("2026-12-22", "bb"), ("2026-12-27", "aa")] and r[0]["alternatives"] == []
+    samedi = P.valider({"repas": [x("2026-12-26", "soir", recette="aa"), x("2026-12-28", "midi", "restes", "aa")]},
+                       recettes, [], P.creneaux_libres([], LUNDI, AVANT), LUNDI, 3)
+    assert [p["id"] for p in samedi] == ["aa"]
+    dimanche = P.repas_du_calendrier([evt("2026-12-20T19:30:00+01:00", "recette:aa")])
+    lundi_restes = P.valider({"repas": [x("2026-12-21", "midi", "restes", "aa")]}, recettes, dimanche, libres, LUNDI, 3)
+    assert lundi_restes[0]["id"] == "aa"
+    texte = P.consigne(recettes, [], libres, LUNDI, AVANT.date(), 3, [], "")
+    assert texte.count(" | WEEK-END SEULEMENT") == 1 and "2026-12-21 midi (lundi)" in texte
