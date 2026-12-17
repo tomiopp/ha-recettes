@@ -23,6 +23,7 @@ function echelle(texte, f) {
 const pluriel = (n, mot) => `${n} ${mot}${n > 1 ? 's' : ''}`;
 const JOURS = ['dimanche', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi'];
 const MOIS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
+const TYPES = { entree: 'Entrée', plat: 'Plat', dessert: 'Dessert' }; // étiquettes de la recette
 const CRENEAUX = { midi: [12, 0, 'Midi'], soir: [19, 30, 'Soir'] };
 const MAISON = ['sel', 'poivre', 'huile', "huile d'olive", 'sucre', 'farine', 'eau']; // « toujours à la maison » : décochés par défaut
 const cleJour = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
@@ -60,6 +61,7 @@ const libelleDuree = (s) => (s >= 3600 ? minutes(Math.round(s / 60)) : s >= 60 ?
 const source = (url) => { try { const h = new URL(url).hostname.replace(/^www\./, ''); return /instagram/.test(h) ? 'Reel Instagram' : /tiktok/.test(h) ? 'TikTok' : /youtu/.test(h) ? 'YouTube' : h; } catch (e) { return ''; } };
 const svg = (d, w = 20, sw = 2) => `<svg width="${w}" height="${w}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
 const VITESSES = [1, 1.5, 2];
+const sansMouvement = () => !!window.matchMedia && window.matchMedia('(prefers-reduced-motion:reduce)').matches;
 const I = {
   retour: '<path d="M15 18l-6-6 6-6"/>', suivant: '<path d="M9 18l6-6-6-6"/>', fermer: '<path d="M6 6l12 12M18 6L6 18"/>',
   muet: '<path d="M11 5L6 9H3v6h3l5 4V5z"/><path d="M22 9l-6 6M16 9l6 6"/>', son: '<path d="M11 5L6 9H3v6h3l5 4V5z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/>',
@@ -100,10 +102,11 @@ h1{margin:0;font-size:46px;line-height:1.05;font-weight:800;letter-spacing:-.02e
 .cherche input{flex:1;min-width:0;height:100%;border:0;background:transparent;font:inherit;font-size:16px;font-weight:500;color:var(--t);outline:none}
 .cherche input::placeholder{color:var(--t3)}.cherche input::-webkit-search-cancel-button{display:none}
 .cherche button{width:44px;height:44px;flex:none;display:inline-flex;align-items:center;justify-content:center;background:transparent}.cherche button span{width:30px;height:30px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;background:rgba(0,0,0,.07)}.cherche button[hidden]{display:none}
-.rangs{display:flex;flex-wrap:wrap;gap:10px 16px;margin:0 0 24px}
-.filtres{display:flex;gap:4px;width:max-content;max-width:100%;padding:4px;margin:0;border-radius:24px;background:rgba(0,0,0,.06)}
-.filtres button{height:44px;padding:0 20px;border-radius:22px;display:inline-flex;align-items:center;gap:8px;background:transparent;font-size:15px;font-weight:600;color:#4a5059}
-.filtres button[aria-pressed="true"]{background:#fff;box-shadow:0 1px 4px rgba(0,0,0,.08);color:var(--t);font-weight:700}
+.rangs{position:relative;z-index:3;display:flex;flex-wrap:wrap;gap:10px;margin:0 0 24px}
+.deroule{position:relative}.deroule>button b{font-weight:700}.deroule>button svg{transform:rotate(90deg);transition:transform .2s}.deroule>button[aria-expanded="true"] svg{transform:rotate(-90deg)}
+.filtres{position:absolute;top:calc(100% + 8px);left:0;min-width:100%;display:flex;flex-direction:column;gap:2px;padding:6px;border-radius:22px;background:#fff;box-shadow:0 10px 32px rgba(0,0,0,.18);transform-origin:top}.filtres[hidden]{display:none}
+.filtres button{height:44px;flex:none;padding:0 16px;border-radius:16px;display:flex;align-items:center;justify-content:space-between;gap:16px;white-space:nowrap;background:transparent;font-size:15px;font-weight:600;color:#4a5059}
+.filtres button[aria-pressed="true"]{background:rgba(0,0,0,.07);color:var(--t);font-weight:700}
 .filtres .ici{font-size:12px;font-weight:700;color:#8a4f00}
 .conge-liste{display:flex;flex-direction:column;gap:10px}.conge-ligne{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:14px 20px;border-radius:20px;background:rgba(255,255,255,.7)}.conge-ligne b{display:block;font-size:18px;color:var(--t)}.conge-ligne span{font-size:15px;color:var(--t2)}
 .vide{grid-column:1/-1;padding:64px 0;display:flex;flex-direction:column;align-items:center;gap:16px;font-size:18px;color:var(--t2)}
@@ -166,8 +169,9 @@ h1{margin:0;font-size:46px;line-height:1.05;font-weight:800;letter-spacing:-.02e
 .tete{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-bottom:24px}.tete h1{margin:0}.tete .chips,.droite .chips{margin-top:0}
 .quitter{flex:none;width:52px;height:52px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;background:#FF3B30;color:#fff;box-shadow:0 2px 8px rgba(255,59,48,.35)}
 .chip{font-variant-numeric:tabular-nums;font-weight:700}.chip.annuler{background:rgba(255,105,97,.2);color:#8a1f18}
-.pages{display:flex;gap:4px;padding:4px;border-radius:24px;background:rgba(0,0,0,.06)}
-.pages button{background:transparent;height:44px;padding:0 18px;border-radius:22px;font-size:15px;font-weight:600;color:#4a5059}.pages button[aria-pressed="true"]{background:#fff;box-shadow:0 1px 4px rgba(0,0,0,.08);color:var(--t);font-weight:700}
+.compte:empty::before{content:"\\a0"}
+.pages{isolation:isolate;display:flex;gap:4px;padding:4px;border-radius:24px;background:rgba(0,0,0,.06)}
+.pages button{background:transparent;height:44px;padding:0 18px;border-radius:22px;font-size:15px;font-weight:600;color:#4a5059}.pages button{position:relative}.pages button[aria-pressed="true"]{color:var(--t);font-weight:700}.pages i{position:absolute;left:0;top:0;width:100%;height:100%;z-index:-1;border-radius:22px;background:#fff;box-shadow:0 1px 4px rgba(0,0,0,.08)}
 .semaine{position:absolute;inset:0;padding:40px 48px 32px;display:flex;flex-direction:column}
 .semaine h1{font-size:40px}
 .jours{flex:1;min-height:0;display:flex;flex-direction:column;overflow-y:auto}
@@ -277,7 +281,8 @@ class RecettesCard extends HTMLElement {
     this._recherche = '';
     let f = null; try { f = JSON.parse(sessionStorage.getItem(CLE_FILTRE)); } catch (e) { /* stockage indisponible ou ancien format */ }
     const ici = saisonDuMois(new Date().getMonth()); // la saison a changé depuis le choix : retour sur la saison en cours
-    this._filtre = f && f.saison === ici && (ORDRE_SAISONS.includes(f.f) || f.f === 'tout') ? f.f : ici;
+    this._filtre = f && f.saison === ici && ORDRE_SAISONS.includes(f.f) ? f.f : 'tout';
+    this._typeF = f && Object.hasOwn(TYPES, f.t) ? f.t : 'tout';
     this._cuisineF = f && typeof f.c === 'string' ? f.c : 'tout'; // vérifié à l'usage : la cuisine peut ne plus exister
     this._page.addEventListener('click', (e) => this._clic(e));
     // Taper ne reconstruit que la grille : le champ garde le focus et le clavier reste ouvert.
@@ -288,6 +293,7 @@ class RecettesCard extends HTMLElement {
     });
     this._page.addEventListener('change', (e) => { if (e.target.matches && e.target.matches('.article input')) { if (this._choixC) this._choixC[e.target.value] = e.target.checked; this._majPied(); } });
     this._page.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.matches && e.target.matches('.libre input:not(.cherche-m)')) this._poserLibre(); });
+    this._page.addEventListener('keydown', (e) => { if (e.key === 'Escape') this._derouler(null); });
     this._page.addEventListener('pointerdown', (e) => {
       if (this._vue === 'cuisine') this._eveil(true);
       const b = e.target.closest('.barre'); if (!b) return;
@@ -331,7 +337,27 @@ class RecettesCard extends HTMLElement {
   _afficher(html, fond) {
     this._fond.style.backgroundImage = fond ? `url("${fond}")` : '';
     this._root.innerHTML = `<div class="ecran">${html}</div>`;
+    this._glisserOnglet();
     this._majChips(); // minuteurs en cours visibles sur tous les écrans
+  }
+
+  // Le menu est reconstruit à chaque page : la pastille repart de l'ancien onglet et glisse jusqu'au nouveau.
+  _glisserOnglet() {
+    const b = this._root.querySelector('.pages [aria-pressed="true"]'); if (!b) return;
+    const de = this._onglet; this._onglet = b.dataset.act;
+    b.insertAdjacentHTML('afterbegin', '<i></i>');
+    const avant = de && de !== this._onglet && this._root.querySelector(`.pages [data-act="${de}"]`), p = b.firstChild;
+    if (!avant) return;
+    this._root.firstChild.style.animation = 'none'; // le fondu d'écran ferait clignoter le menu pendant le glissement
+    if (!p.animate || sansMouvement()) return;
+    p.animate([{ transform: `translateX(${avant.offsetLeft - b.offsetLeft}px)`, width: `${avant.offsetWidth}px` }, { transform: 'none', width: `${b.offsetWidth}px` }], { duration: 250, easing: 'cubic-bezier(.3,.7,.3,1)' });
+  }
+
+  // Arrivée d'une page : les éléments montent en fondu, l'un après l'autre. Pas rejouée par une simple mise à jour (recherche, retrait).
+  _apparaitre(sel) {
+    if (sansMouvement()) return;
+    this._root.querySelectorAll(sel).forEach((el, i) => el.animate && el.animate([{ opacity: 0, transform: 'translateY(14px)', offset: 0 }], // pas d'arrivée imposée : les jours passés restent estompés
+      { duration: 420, delay: Math.min(i, 12) * 30, easing: 'cubic-bezier(.32,.72,0,1)', fill: 'backwards' }));
   }
 
   _saisons(r) {
@@ -349,7 +375,7 @@ class RecettesCard extends HTMLElement {
     return [...m].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], 'fr')).map((x) => x[0]);
   }
   _cuisineActive() { const cs = this._cuisines(); return this._recettes.length >= SEUIL_FILTRES && cs.length >= 2 && cs.includes(this._cuisineF) ? this._cuisineF : 'tout'; } // même condition que la rangée de pastilles
-  _memoFiltre() { try { sessionStorage.setItem(CLE_FILTRE, JSON.stringify({ f: this._filtre, c: this._cuisineF, saison: saisonDuMois(new Date().getMonth()) })); } catch (x) { /* mémoire seule */ } }
+  _memoFiltre() { try { sessionStorage.setItem(CLE_FILTRE, JSON.stringify({ f: this._filtre, c: this._cuisineF, t: this._typeF, saison: saisonDuMois(new Date().getMonth()) })); } catch (x) { /* mémoire seule */ } }
 
   _liste() {
     this._vue = 'liste'; this._origine = 'liste'; this._eveil(false);
@@ -357,31 +383,53 @@ class RecettesCard extends HTMLElement {
     if (!rs.length) return this._afficher(`<div class="centre"><b style="color:var(--t);font-size:22px">Aucune recette</b><span>Les recettes ajoutées apparaîtront ici.</span></div>`);
     const ici = saisonDuMois(new Date().getMonth());
     const cs = this._cuisines();
-    const filtres = rs.length < SEUIL_FILTRES ? '' : `<div class="rangs"><div class="filtres" role="group" aria-label="Saison">${ORDRE_SAISONS.concat('tout').map((f) => `
-      <button data-act="filtre" data-f="${f}">${f === 'tout' ? 'Tout' : SAISONS[f]}${f === ici ? '<span class="ici">de saison</span>' : ''}</button>`).join('')}</div>${cs.length < 2 ? '' : `
-      <div class="filtres" role="group" aria-label="Cuisine">${['tout', ...cs].map((c) => `<button data-act="cuisine" data-c="${esc(c)}">${c === 'tout' ? 'Toutes les cuisines' : esc(c)}</button>`).join('')}</div>`}</div>`;
+    const filtres = rs.length < SEUIL_FILTRES ? '' : `<div class="rangs">${this._liste1('Saison', 'filtre', 'f', [['tout', 'Tout'], ...ORDRE_SAISONS.map((f) => [f, SAISONS[f], f === ici])])}${cs.length < 2 ? '' : this._liste1('Cuisine', 'cuisine', 'c', [['tout', 'Toutes'], ...cs.map((c) => [c, c])])}${this._liste1('Type', 'type', 't', [['tout', 'Tout'], ...Object.entries(TYPES)])}</div>`;
     this._afficher(`<div class="liste">
       <div class="tete"><div><h1>Recettes</h1><p class="compte"></p></div>
         <div class="outils"><div class="chips"></div><button class="pastille" data-act="importer">Importer un lien</button>
           <div class="pastille cherche"><label>${svg(I.loupe)}<input type="search" placeholder="Rechercher" aria-label="Rechercher une recette, un ingrédient" autocomplete="off" enterkeyhint="search" value="${esc(this._recherche)}"></label><button data-act="effacer" aria-label="Effacer la recherche" ${this._recherche ? '' : 'hidden'}><span>${svg(I.fermer, 16, 2.4)}</span></button></div>${this._nav('liste')}</div></div>
       ${filtres}<div class="grille"></div></div>`);
     this._majGrille();
+    this._apparaitre('.rangs, .tuile, .grille .vide');
+  }
+
+  // Une liste déroulante : un bouton (choix en cours) et ses options, masquées.
+  _liste1(titre, act, attr, options) {
+    return `<div class="deroule"><button class="pastille" data-act="menu" aria-expanded="false">${titre} : <b></b>${svg(I.suivant, 16, 2.4)}</button><div class="filtres" role="group" aria-label="${titre}" hidden>${options.map(([v, lib, deSaison]) => `<button data-act="${act}" data-${attr}="${esc(v)}"><span class="lib">${esc(lib)}</span>${deSaison ? '<span class="ici">de saison</span>' : ''}</button>`).join('')}</div></div>`;
+  }
+
+  // Ouvre la liste donnée (la referme si elle est ouverte) et ferme les autres ; `null` ferme tout.
+  _derouler(d) {
+    this._root.querySelectorAll('.deroule').forEach((x) => {
+      const [b, liste] = x.children, ouvrir = x === d && liste.hidden;
+      b.setAttribute('aria-expanded', String(ouvrir)); liste.hidden = !ouvrir;
+      if (!ouvrir || !b.animate || sansMouvement()) return;
+      const easing = 'cubic-bezier(.32,.72,0,1)', n = liste.children.length;
+      b.animate([{ transform: 'scale(.94)', offset: 0 }], { duration: 200, easing });
+      liste.animate([{ opacity: 0, transform: 'scaleY(.9)', offset: 0 }], { duration: 160, easing });
+      [...liste.children].forEach((o, i) => o.animate([{ opacity: 0, transform: 'translateY(-10px)', offset: 0 }], { duration: 120, delay: i * 130 / Math.max(1, n - 1), easing, fill: 'backwards' })); // 250 ms en tout
+    });
   }
 
   // Recherche : nom, ingrédients et étiquettes, tous les mots, sans accents ; elle ignore le filtre de saison.
   _visibles() {
     const mots = sansAccent(this._recherche).split(/\s+/).filter(Boolean), rs = this._recettes;
     if (mots.length) return rs.filter((r) => { const t = sansAccent([r.nom, r.cuisine || '', ...(r.tags || []), ...r.ingredients.map((i) => i.texte)].join(' ')); return mots.every((m) => t.includes(m)); });
-    const f = rs.length < SEUIL_FILTRES ? 'tout' : this._filtre, c = this._cuisineActive();
-    return rs.filter((r) => (f === 'tout' || !(r.saisons || []).length || r.saisons.includes(f)) && (c === 'tout' || r.cuisine === c)); // « toute l'année » va avec chaque saison
+    const f = rs.length < SEUIL_FILTRES ? 'tout' : this._filtre, c = this._cuisineActive(), t = rs.length < SEUIL_FILTRES ? 'tout' : this._typeF;
+    return rs.filter((r) => (t === 'tout' || (r.tags || []).some((x) => sansAccent(x) === t)) && (f === 'tout' || !(r.saisons || []).length || r.saisons.includes(f)) && (c === 'tout' || r.cuisine === c)); // « toute l'année » va avec chaque saison
   }
 
   _majGrille() {
     const g = this._root.querySelector('.grille'); if (!g) return;
-    const cherche = this._recherche.trim(), rs = this._visibles(), n = rs.length, f = this._recettes.length < SEUIL_FILTRES ? 'tout' : this._filtre, c = this._cuisineActive(), ici = saisonDuMois(new Date().getMonth());
-    this._root.querySelectorAll('.filtres button').forEach((b) => b.setAttribute('aria-pressed', String(!cherche && (b.dataset.act === 'cuisine' ? b.dataset.c === c : b.dataset.f === f))));
+    const cherche = this._recherche.trim(), rs = this._visibles(), n = rs.length, f = this._recettes.length < SEUIL_FILTRES ? 'tout' : this._filtre, c = this._cuisineActive(), ici = saisonDuMois(new Date().getMonth()), t = this._recettes.length < SEUIL_FILTRES ? 'tout' : this._typeF;
+    const choix = { filtre: f, cuisine: c, type: t };
+    this._root.querySelectorAll('.filtres button').forEach((b) => {
+      const d = b.dataset, ok = choix[d.act] === (d.f || d.c || d.t);
+      b.setAttribute('aria-pressed', String(!cherche && ok));
+      if (ok) b.closest('.deroule').querySelector('b').textContent = b.querySelector('.lib').textContent;
+    });
     this._root.querySelector('.compte').textContent = cherche ? pluriel(n, 'résultat')
-      : (f === 'tout' ? pluriel(n, 'recette') : `${pluriel(n, 'recette')} ${f === ici ? 'de saison' : 'pour ' + POUR_SAISON[f]}`) + (c === 'tout' ? '' : ` · ${c}`);
+      : (f === 'tout' ? pluriel(n, 'recette') : `${pluriel(n, 'recette')} ${f === ici ? 'de saison' : 'pour ' + POUR_SAISON[f]}`) + (c === 'tout' ? '' : ` · ${c}`) + (t === 'tout' ? '' : ` · ${TYPES[t]}`);
     this._root.querySelector('[data-act="effacer"]').hidden = !this._recherche;
     g.innerHTML = n ? rs.map((r) => `
       <button class="tuile verre" data-act="fiche" data-id="${esc(r.id)}">
@@ -409,6 +457,7 @@ class RecettesCard extends HTMLElement {
     z.innerHTML = !items ? '<div class="vide">Liste du congélateur indisponible</div>'
       : !items.length ? '<div class="vide">Le congélateur est vide</div>'
       : items.map((i) => `<div class="conge-ligne"><div><b>${esc(i.summary)}</b><span>${esc((i.description || '').split(' · ')[1] || '')}</span></div><button class="pastille" data-act="congel-sorti" data-uid="${esc(i.uid)}">Sorti</button></div>`).join('');
+    this._apparaitre('.conge-ligne, .conge-liste .vide');
   }
 
   // ---- Planning : calendrier local HA, un évènement par repas ----
@@ -433,18 +482,20 @@ class RecettesCard extends HTMLElement {
       <div class="tete"><div><h1 class="t-sem"></h1><p class="compte p-sem"></p></div>
         <div class="outils"><div class="chips"></div>${this._c.convives ? '<button class="pastille" data-act="idees">Idées</button>' : ''}<div class="fleches"><button class="pastille" data-act="sem-prec" aria-label="Semaine précédente">${svg(I.retour, 20, 2.2)}</button><button class="pastille" data-act="sem-suiv" aria-label="Semaine suivante">${svg(I.suivant, 20, 2.2)}</button></div>${this._c.liste_courses ? `<button class="pastille" data-act="courses-semaine" aria-label="Courses de la semaine">${svg(I.panier)}Courses</button>` : ''}${this._nav('semaine')}</div></div>
       <div class="jours"></div></div>`);
+    this._majEntete();
     this._relu = Date.now();
     try { await this._chargerSemaine(); } catch (err) {
       const j = this._root.querySelector('.jours'); if (j) j.outerHTML = `<div class="centre" style="position:static;flex:1"><b style="color:var(--t);font-size:20px">Planning indisponible</b><span>Le calendrier ${esc(this._c.calendrier)} ne répond pas.</span><button class="pastille verre" data-act="p-semaine">${svg(I.rafraichir)}Réessayer</button></div>`;
       return;
     }
     this._majSemaine();
+    this._apparaitre('.jour');
   }
 
   _majEntete() {
     const r = this._root, ecart = Math.round((this._lundi - lundiDe(new Date())) / 604800000);
     const t = r.querySelector('.t-sem'), p = r.querySelector('.p-sem'), pr = r.querySelector('[data-act="sem-prec"]');
-    if (t) t.textContent = ecart === 0 ? 'Cette semaine' : ecart === 1 ? 'Semaine prochaine' : `Semaine du ${this._lundi.getDate()} ${MOIS[this._lundi.getMonth()]}`;
+    if (t) t.textContent = ecart === 0 ? 'Cette semaine' : ecart === 1 ? 'Semaine prochaine' : `Semaine du ${this._lundi.getDate()}`;
     if (p) p.textContent = plage(this._lundi);
     if (pr) pr.disabled = ecart <= 0; // pas de retour avant la semaine en cours
   }
@@ -453,7 +504,7 @@ class RecettesCard extends HTMLElement {
     const l = new Date(this._lundi); l.setDate(l.getDate() + 7 * delta);
     if (l < lundiDe(new Date())) return;
     this._lundi = l; this._majEntete();
-    this._chargerSemaine().then(() => this._majSemaine(), () => this._message('Planning indisponible.'));
+    this._chargerSemaine().then(() => { this._majSemaine(); this._apparaitre('.jour'); }, () => this._message('Planning indisponible.'));
   }
 
   _majSemaine() {
@@ -968,13 +1019,16 @@ class RecettesCard extends HTMLElement {
       if (Date.now() - (this._finGlisse || 0) > 500) this._basculerLecture();
       return;
     }
+    if (!e.target.closest('.deroule')) this._derouler(null);
     const b = e.target.closest('[data-act]'); if (!b || b.disabled) return;
     const act = b.dataset.act, r = this._r;
     if (act === 'recharger') this._charger();
     else if (act === 'fiche') { const x = this._recettes.find((y) => y.id === b.dataset.id); if (x) this._fiche(x, +b.dataset.parts || undefined); }
     else if (act === 'liste') this._charger(); // recettes à jour (vidéo remplacée, nouvelle recette)
-    else if (act === 'filtre' || act === 'cuisine' || act === 'tout-filtres') {
-      if (act === 'filtre') this._filtre = b.dataset.f; else if (act === 'cuisine') this._cuisineF = b.dataset.c; else { this._filtre = 'tout'; this._cuisineF = 'tout'; }
+    else if (act === 'menu') this._derouler(b.parentElement);
+    else if (act === 'filtre' || act === 'cuisine' || act === 'type' || act === 'tout-filtres') {
+      if (act === 'filtre') this._filtre = b.dataset.f; else if (act === 'cuisine') this._cuisineF = b.dataset.c; else if (act === 'type') this._typeF = b.dataset.t; else { this._filtre = 'tout'; this._cuisineF = 'tout'; this._typeF = 'tout'; }
+      this._derouler(null);
       this._recherche = ''; const c = this._root.querySelector('.cherche input'); if (c) c.value = '';
       this._memoFiltre(); this._majGrille();
     }

@@ -187,8 +187,8 @@ test('bibliothèque : filtres de saison, toute l\'année incluse, recherche, ét
   await attendre();
   const sh = m.carte.shadowRoot, n = () => sh.querySelectorAll('.grille .tuile').length;
   const filtre = (f) => sh.querySelector(`.filtres [data-f="${f}"]`).click();
-  assert.strictEqual(sh.querySelectorAll('.filtres button').length, 5);
-  assert.strictEqual(sh.querySelectorAll('.filtres [aria-pressed="true"]').length, 1);
+  assert.strictEqual(sh.querySelectorAll('.filtres [data-f]').length, 5);
+  assert.strictEqual(sh.querySelector('.filtres [data-f][aria-pressed="true"]').dataset.f, 'tout'); // « Tout » par défaut
   assert.match(sh.querySelector('.filtres .ici').parentElement.dataset.f, /hiver|printemps|ete|automne/);
   filtre('tout'); assert.strictEqual(n(), 13); assert.strictEqual(sh.querySelector('.compte').textContent, '13 recettes');
   filtre('ete'); assert.strictEqual(n(), 9); // été + printemps-été + toute l'année
@@ -286,7 +286,7 @@ test('planning : flèches entre semaines, pas de retour avant la semaine en cour
   assert.strictEqual(sh.querySelector('.jour.auj').getAttribute('aria-current'), 'date');
   prec().click(); await attendre(); assert.strictEqual(titre(), 'Cette semaine'); // rien avant
   sh.querySelector('[data-act="sem-suiv"]').click(); sh.querySelector('[data-act="sem-suiv"]').click(); await attendre();
-  assert.match(titre(), /^Semaine du \d+ /); assert.ok(!prec().disabled);
+  assert.match(titre(), /^Semaine du \d+$/); assert.ok(!prec().disabled);
   assert.match(sh.querySelector('.p-sem').textContent, /\d+ .* – \d+ /);
   sh.querySelector('[data-act="p-semaine"]').click(); await attendre(); // l'onglet Planning revient sur la semaine prochaine
   assert.strictEqual(titre(), 'Semaine prochaine');
@@ -684,4 +684,31 @@ test('congélateur : page dédiée, vide puis avec ses repas, « Sorti » retire
   assert.match(sh.querySelector('.conge-liste').textContent, /Osso buco.*congelé le 3\/12/);
   sh.querySelector('[data-act="congel-sorti"]').click(); await attendre(); await attendre(); await attendre();
   assert.match(sh.querySelector('.conge-liste').textContent, /est vide/);
+});
+
+test('menu : en-tête du planning rempli avant la réponse du calendrier, pastille sur l\'onglet actif', async () => {
+  const m = monter(async () => ({ response: { recettes: [RECETTE] } }), { calendrier: 'calendar.repas' }, { callApi: () => new Promise(() => {}) });
+  await attendre();
+  const sh = m.carte.shadowRoot;
+  assert.match(sh.querySelector('.t-sem').textContent, /Semaine prochaine/);
+  assert.ok(sh.querySelector('[data-act="p-semaine"] i'));
+  sh.querySelector('[data-act="p-recettes"]').click();
+  assert.ok(sh.querySelector('[data-act="p-recettes"] i'));
+  assert.strictEqual(sh.querySelectorAll('.pages i').length, 1);
+});
+
+test('listes déroulantes : ouverture, fermeture, filtre par type', async () => {
+  const rs = BIBLIO.map((r, i) => ({ ...r, tags: [i < 2 ? 'Entrée' : i < 3 ? 'dessert' : 'plat'] }));
+  const m = monter(async () => ({ response: { recettes: rs } }));
+  await attendre();
+  const sh = m.carte.shadowRoot, boutons = sh.querySelectorAll('.deroule > button'), listes = sh.querySelectorAll('.deroule > .filtres');
+  const type = boutons[boutons.length - 1], liste = listes[listes.length - 1];
+  assert.ok(liste.hidden);
+  type.click(); assert.ok(!liste.hidden); assert.strictEqual(type.getAttribute('aria-expanded'), 'true');
+  boutons[0].click(); assert.ok(liste.hidden && !listes[0].hidden); // une seule ouverte
+  sh.querySelector('.compte').click(); assert.ok(listes[0].hidden); // toucher ailleurs ferme
+  type.click(); liste.querySelector('[data-t="entree"]').click();
+  assert.ok(liste.hidden);
+  assert.strictEqual(sh.querySelectorAll('.grille .tuile').length, 2);
+  assert.strictEqual(type.querySelector('b').textContent, 'Entrée');
 });

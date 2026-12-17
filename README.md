@@ -27,7 +27,7 @@ Base de recettes de cuisine stockée dans Home Assistant, avec photos et vidéos
 | `recettes.proposer` | Repas proposés par une IA (`ai_task`) pour les créneaux vides d'une semaine (du lundi au vendredi, pas plus d'une heure de cuisson) ; ne modifie rien | `{propositions: [...], libres: n}` |
 | `recettes.importer` | Lit la recette d'une page web (format JSON-LD des sites de cuisine) ; ne modifie rien : la carte montre un aperçu à corriger, puis appelle `ajouter` | `{recette: {...}}` |
 
-Champs d'une recette : `nom`, `ingredients` et `etapes` (obligatoires) ; `source`, `parts`, `preparation_min`, `cuisson_min`, `tags`, `saisons` (`hiver`, `printemps`, `ete`, `automne` ; vide = toute l'année), `cuisine`, `profil` (`leger`, `reconfortant`, `equilibre`), `effort` (`facile`, `moyen`, `long`), `notes`.
+Champs d'une recette : `nom`, `ingredients` et `etapes` (obligatoires) ; `source`, `parts`, `preparation_min`, `cuisson_min`, `tags`, `tags` `entrée`, `plat` ou `dessert` pour le filtre Type ; `saisons` (`hiver`, `printemps`, `ete`, `automne` ; vide = toute l'année), `cuisine`, `profil` (`leger`, `reconfortant`, `equilibre`), `effort` (`facile`, `moyen`, `long`), `notes`.
 Un ingrédient est une ligne de texte, ou `{texte, court}` : `court` est le nom envoyé à la liste de courses.
 
 ```yaml
