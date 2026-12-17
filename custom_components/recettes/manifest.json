@@ -3,6 +3,7 @@
   "name": "Recettes",
   "codeowners": ["@tomiopp"],
   "config_flow": true,
+  "after_dependencies": ["ai_task", "calendar"],
   "dependencies": ["http"],
   "documentation": "https://github.com/tomiopp/ha-recettes",
   "integration_type": "service",
@@ -10,5 +11,5 @@
   "issue_tracker": "https://github.com/tomiopp/ha-recettes/issues",
   "requirements": [],
   "single_config_entry": true,
-  "version": "0.7.3"
+  "version": "0.8.0"
 }

@@ -1,0 +1,78 @@
+from datetime import date, datetime
+
+import proposer as P
+
+LUNDI = date(2026, 12, 21)
+AVANT = datetime(2026, 12, 17, 8)
+RECETTES = [{"id": i, "nom": i.upper(), "parts": parts, "ingredients": [{"court": "sel"}]}
+            for i, parts in (("aa", 6), ("bb", 4), ("cc", 2), ("dd", 2))]
+
+
+def evt(debut, description=""):
+    return {"start": debut, "description": description, "summary": "Resto avec Paul"}
+
+
+def x(jour, creneau, genre="recette", recette="", **k):
+    return {"jour": jour, "creneau": creneau, "type": genre, "recette": recette, **k}
+
+
+def valider(lignes, evenements=()):
+    repas = P.repas_du_calendrier(list(evenements))
+    libres = P.creneaux_libres(repas, LUNDI, AVANT)
+    return P.valider({"repas": lignes}, RECETTES, repas, libres, LUNDI, 3)
+
+
+def test_ecarte_id_inconnu_creneau_pris_hors_semaine_et_doublons():
+    r = valider(
+        [x("2026-12-21", "soir", recette="zz"), x("2026-12-21", "midi", recette="bb"), x("2026-12-28", "soir", recette="bb"),
+         x("2026-12-22", "soir", recette="bb"), x("2026-12-23", "soir", recette="bb"), x("2026-12-22", "soir", recette="cc"),
+         x("2026-12-24", "soir", recette="aa"), x("pas une date", "soir", recette="cc"), "n'importe quoi"],
+        [evt("2026-12-21T12:00:00+01:00"), evt("2026-12-25T19:30:00+01:00", "recette:aa")])
+    assert [(p["jour"], p["id"]) for p in r] == [("2026-12-22", "bb")]
+
+
+def test_restes_seulement_apres_la_source_dans_les_3_jours_et_avec_assez_de_parts():
+    r = valider([
+        x("2026-12-21", "midi", "restes", "aa"),   # avant la source
+        x("2026-12-22", "midi", "restes", "aa"),   # ok (source lundi soir), dépend de la proposition
+        x("2026-12-21", "soir", recette="aa"),
+        x("2026-12-23", "midi", "restes", "aa"),   # déjà mangés une fois
+        x("2026-12-23", "soir", recette="bb"), x("2026-12-24", "midi", "restes", "bb"),  # 4 parts pour 3
+    ])
+    assert [(p["creneau"], p["type"], p["id"]) for p in r] == [("soir", "recette", "aa"), ("midi", "restes", "aa"), ("soir", "recette", "bb")]
+    assert r[1]["source"] == "2026-12-21 soir" and r[1]["titre"] == "Restes de AA"
+    deja = valider([x("2026-12-21", "soir", "restes", "aa")], [evt("2026-12-20T19:30:00+01:00", "recette:aa")])
+    assert deja[0]["id"] == "aa" and "source" not in deja[0]
+    assert valider([x("2026-12-25", "soir", "restes", "aa")], [evt("2026-12-20T19:30:00+01:00", "recette:aa")]) == []
+
+
+def test_deux_idees_au_plus_alternatives_filtrees_et_reponse_illisible():
+    idees = [x(f"2026-12-2{n}", "soir", "idee", titre=t) for n, t in ((1, " Soupe "), (2, "soupe"), (3, "Crêpes"), (4, "Wok"), (5, ""))]
+    assert [p["titre"] for p in valider(idees)] == ["Soupe", "Crêpes"]
+    [a, _] = valider([x("2026-12-21", "soir", recette="aa", alternatives=["aa", "bb", "zz", "cc", "cc", "dd"]),
+                      x("2026-12-22", "soir", recette="bb")])
+    assert a["alternatives"] == ["cc", "dd"]
+    repas, libres = [], P.creneaux_libres([], LUNDI, AVANT)
+    for mauvaise in (None, "texte", {}, {"repas": "x"}):
+        assert P.valider(mauvaise, RECETTES, repas, libres, LUNDI, 3) == []
+
+
+def test_consigne_sans_texte_des_repas_libres_et_creneaux_passes_exclus():
+    repas = P.repas_du_calendrier([evt("2026-12-10T19:30:00+01:00", "recette:aa"), evt("2026-12-21T12:00:00+01:00"), {"start": "2026-12-22"}])
+    libres = P.creneaux_libres(repas, date(2026, 12, 14), datetime(2026, 12, 17, 15))
+    assert libres[0] == (date(2026, 12, 17), "soir")
+    texte = P.consigne(RECETTES, repas, libres, LUNDI, AVANT.date(), 3, ["leger"], "")
+    assert "Paul" not in texte and "cuisinée il y a 7 j" in texte and "Saison : hiver" in texte
+
+
+def test_fuseau_nouvelle_cuisson_et_idee_qui_double_une_recette():
+    [r] = P.repas_du_calendrier([evt("2026-12-21T23:30:00+00:00")], datetime.fromisoformat("2026-12-21T00:00:00+01:00").tzinfo)
+    assert (r["jour"], r["creneau"]) == (date(2026, 12, 22), "midi")
+    # restes à midi d'une cuisson de la veille : la nouvelle cuisson du soir a droit aux siens
+    r = valider([x("2026-12-22", "midi", "restes", "aa")],
+                [evt("2026-12-20T19:30:00+01:00", "recette:aa"), evt("2026-12-21T12:00:00+01:00", "restes:aa")])
+    assert r == []
+    r = valider([x("2026-12-23", "midi", "restes", "aa")],
+                [evt("2026-12-21T12:00:00+01:00", "restes:aa"), evt("2026-12-21T19:30:00+01:00", "recette:aa")])
+    assert [p["id"] for p in r] == ["aa"]
+    assert valider([x("2026-12-22", "soir", "idee", titre="Aa")], [evt("2026-12-21T19:30:00+01:00", "recette:aa")]) == []

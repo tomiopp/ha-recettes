@@ -31,6 +31,12 @@
     },
     "son_sans_video": {
       "message": "Le son (audio_url) s'ajoute à une vidéo : fournir aussi video_url."
+    },
+    "calendrier": {
+      "message": "Calendar {calendrier} is not responding."
+    },
+    "ia": {
+      "message": "The AI did not answer."
     }
   },
   "selector": {
@@ -40,6 +46,28 @@
         "printemps": "Printemps",
         "ete": "Été",
         "automne": "Automne"
+      }
+    },
+    "profil": {
+      "options": {
+        "leger": "Light",
+        "reconfortant": "Comforting",
+        "equilibre": "Balanced"
+      }
+    },
+    "effort": {
+      "options": {
+        "facile": "Easy",
+        "moyen": "Medium",
+        "long": "Long"
+      }
+    },
+    "envies": {
+      "options": {
+        "rapide": "Quick",
+        "facile": "Easy",
+        "leger": "Light",
+        "reconfortant": "Comforting"
       }
     }
   },
@@ -91,6 +119,14 @@
         "saisons": {
           "name": "Saisons",
           "description": "Vide = toute l'année."
+        },
+        "profil": {
+          "name": "Profile",
+          "description": "Light, comforting or balanced."
+        },
+        "effort": {
+          "name": "Effort",
+          "description": "Easy, medium or long."
         },
         "notes": {
           "name": "Notes",
@@ -158,6 +194,14 @@
           "name": "Saisons",
           "description": "Vide = toute l'année."
         },
+        "profil": {
+          "name": "Profile",
+          "description": "Light, comforting or balanced."
+        },
+        "effort": {
+          "name": "Effort",
+          "description": "Easy, medium or long."
+        },
         "notes": {
           "name": "Notes",
           "description": "Remarques libres."
@@ -201,6 +245,36 @@
     "lister": {
       "name": "Lister les recettes",
       "description": "Renvoie toutes les recettes, triées par nom."
+    },
+    "proposer": {
+      "name": "Suggest meals",
+      "description": "Suggests a week for the empty slots (AI). Changes nothing.",
+      "fields": {
+        "calendrier": {
+          "name": "Calendar",
+          "description": "Meal calendar."
+        },
+        "semaine": {
+          "name": "Week",
+          "description": "Any day of the week to fill."
+        },
+        "convives": {
+          "name": "Diners",
+          "description": "Number of people."
+        },
+        "envies": {
+          "name": "Cravings",
+          "description": "Optional."
+        },
+        "texte": {
+          "name": "Request",
+          "description": "Free text, e.g. guests on Saturday evening."
+        },
+        "ia": {
+          "name": "AI engine",
+          "description": "AI Task entity; empty = the one preferred in Home Assistant."
+        }
+      }
     }
   }
 }

@@ -7,6 +7,8 @@ import re
 import voluptuous as vol
 
 SAISONS = ("hiver", "printemps", "ete", "automne")
+PROFILS = ("leger", "reconfortant", "equilibre")
+EFFORTS = ("facile", "moyen", "long")
 
 TEXTE = vol.All(str, vol.Strip, vol.Length(min=1, max=2000))
 NOM = vol.All(str, vol.Strip, vol.Length(min=1, max=120))
@@ -66,6 +68,8 @@ RECETTE = vol.Schema(
         # Liste vide = toute l'année.
         vol.Optional("saisons", default=list): vol.All([vol.In(SAISONS)], _sans_doublon),
         vol.Optional("cuisine"): vol.All(str, vol.Strip, vol.Length(min=1, max=40)),
+        vol.Optional("profil"): vol.In(PROFILS),
+        vol.Optional("effort"): vol.In(EFFORTS),
         vol.Optional("notes"): TEXTE,
     }
 )

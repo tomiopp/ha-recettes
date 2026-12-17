@@ -498,3 +498,56 @@ test('cuisine : filtre sans rangée visible ignoré, recherche par cuisine ; fin
   v.click(); assert.strictEqual(appels, 0); // clic de fin de glissement
   m1.carte._finGlisse = Date.now() - 1000; v.click(); assert.strictEqual(appels, 1); // un vrai toucher ensuite
 });
+
+test('idées : proposer, changer, retirer la source retire ses restes, poser sans écraser, idée notée', async () => {
+  const appels = [], evenements = [];
+  const A = { ...RECETTE, id: 'aaa', nom: 'Agneau' }, B = { ...RECETTE, id: 'bbb', nom: 'Curry' };
+  let panne = true, lundi;
+  const callService = async (d, s, data) => {
+    appels.push([d, s, data]);
+    if (d !== 'recettes') return {};
+    if (s === 'lister') return { response: { recettes: [A, B] } };
+    if (panne) { panne = false; throw new Error('ia'); }
+    lundi = data.semaine;
+    const p = (creneau, type, id, titre, extra) => ({ jour: lundi, creneau, type, ...(id ? { id } : {}), titre, raison: 'parce que', alternatives: [], ...extra });
+    return { response: { libres: 14, propositions: [p('midi', 'recette', 'aaa', 'Agneau', { alternatives: ['bbb'] }), p('soir', 'restes', 'aaa', 'Restes de Agneau', { source: `${lundi} midi` }), p('soir', 'idee', null, 'Soupe', { jour: '2099-01-02' }), p('midi', 'idee', null, 'Wok', { jour: '2099-01-03' })] } };
+  };
+  const extra = { callApi: async () => evenements, callWS: async (m) => { appels.push(['ws', m.type, m.event]); } };
+  const m = monter(callService, { calendrier: 'calendar.repas', convives: 3, boite: 'todo.boite' }, extra);
+  await attendre(); await attendre();
+  const sh = m.carte.shadowRoot, clic = async (sel) => { sh.querySelector(sel).click(); await attendre(); await attendre(); };
+  await clic('[data-act="idees"]');
+  await clic('[data-act="envie"][data-k="leger"]');
+  await clic('[data-act="proposer"]');
+  assert.match(sh.querySelector('.resultat').textContent, /n'a pas répondu/);
+  await clic('[data-act="proposer"]');
+  assert.strictEqual(String(appels.filter((a) => a[1] === 'proposer')[1][2].envies), 'leger');
+  assert.strictEqual(sh.querySelectorAll('.idee').length, 4);
+  await clic('[data-act="changer"]'); // Agneau -> Curry : les restes d'agneau tombent
+  assert.strictEqual(sh.querySelectorAll('.idee').length, 3);
+  await clic('[data-act="ecarter"][data-n="3"]'); // retire « Wok »
+  evenements.push({ uid: 'x', summary: 'Pizza', start: { dateTime: '2099-01-02T19:30:00' } }); // créneau pris entre-temps
+  await clic('[data-act="poser-idees"]');
+  const crees = appels.filter((a) => a[0] === 'ws').map((a) => [a[2].summary, a[2].description]);
+  assert.strictEqual(JSON.stringify(crees), JSON.stringify([['Curry', 'recette:bbb']]));
+  assert.ok(!appels.some((a) => a[0] === 'todo'), 'idée non posée : rien dans la boîte');
+  assert.match(sh.textContent, /1 repas ajouté · 1 créneau\(x\) déjà pris/);
+});
+
+test('idées : fenêtre verrouillée pendant l\'ajout, restes non posés si leur plat a disparu', async () => {
+  const appels = [];
+  let liberer;
+  const A = { ...RECETTE, id: 'aaa', nom: 'Agneau' };
+  const callService = async (d, s) => (s === 'lister' ? { response: { recettes: [A] } }
+    : { response: { libres: 14, propositions: [{ jour: '2099-01-02', creneau: 'midi', type: 'restes', id: 'aaa', titre: 'Restes de Agneau', raison: '', alternatives: [] }, { jour: '2099-01-02', creneau: 'soir', type: 'idee', titre: 'Wok', raison: '', alternatives: [] }] } });
+  const extra = { callApi: async () => [], callWS: (msg) => { appels.push(msg.event.summary); return new Promise((r) => { liberer = r; }); } };
+  const m = monter(callService, { calendrier: 'calendar.repas', convives: 3 }, extra);
+  await attendre(); await attendre();
+  const sh = m.carte.shadowRoot, clic = async (sel) => { sh.querySelector(sel).click(); await attendre(); await attendre(); };
+  await clic('[data-act="idees"]');
+  await clic('[data-act="proposer"]');
+  await clic('[data-act="poser-idees"]');
+  assert.ok([...sh.querySelectorAll('.modal button, .modal input')].every((x) => x.disabled));
+  liberer(); await attendre(); await attendre();
+  assert.strictEqual(appels.join(), 'Wok'); // aucun agneau au calendrier : pas de restes
+});

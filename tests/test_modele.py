@@ -94,3 +94,13 @@ def test_emoji_pas_du_texte():
 def test_message_etape_inexistante_dit_combien():
     with pytest.raises(vol.Invalid, match=r"étape 3 citée.*1 étape"):
         modele.valider({**MINIMALE, "ingredients": [{"texte": "x", "etapes": [3]}]})
+
+
+def test_profil_et_effort_valeurs_fermees_et_facultatives():
+    r = modele.valider({**MINIMALE, "profil": "leger", "effort": "long"})
+    assert (r["profil"], r["effort"]) == ("leger", "long")
+    assert "profil" not in modele.valider(MINIMALE) and "effort" not in modele.valider(MINIMALE)
+    assert "effort" not in modele.fusionner(r, {"effort": None})  # null retire le champ
+    for champ in ("profil", "effort"):
+        with pytest.raises(vol.Invalid):
+            modele.valider({**MINIMALE, champ: "autre"})

@@ -7,6 +7,7 @@ import logging
 import os
 import secrets
 from dataclasses import dataclass, field
+from datetime import timedelta
 
 import aiohttp
 import voluptuous as vol
@@ -23,7 +24,7 @@ from homeassistant.helpers.typing import ConfigType
 from homeassistant.util import dt as dt_util
 from homeassistant.util.file import write_utf8_file_atomic
 
-from . import modele, photo
+from . import modele, photo, proposer
 
 DOMAIN = "recettes"
 URL_CARTE = "/recettes_static"
@@ -31,6 +32,7 @@ MEDIAS = ("photo_url", "video_url", "audio_url", "couverture_s", "supprimer_phot
 
 CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
 _LOGGER = logging.getLogger(__name__)
+IA_DELAI_S = 90
 
 
 @dataclass
@@ -164,6 +166,47 @@ def _reponse(identifiant: str, avertissement: str | None) -> dict:
     return {"id": identifiant, **({"avertissement": avertissement} if avertissement else {})}
 
 
+async def _proposer(hass: HomeAssistant, call: ServiceCall) -> ServiceResponse:
+    """Propose des repas pour les créneaux vides ; ne modifie rien."""
+    data = call.data
+    recettes = list(_donnees(hass).recettes.values())
+    maintenant = dt_util.now()
+    lundi = data["semaine"] - timedelta(days=data["semaine"].weekday())
+    debut = min(maintenant.date(), lundi) - timedelta(days=proposer.HISTORIQUE_JOURS)
+    try:
+        lus = await hass.services.async_call(
+            "calendar", "get_events",
+            {"entity_id": data["calendrier"], "start_date_time": f"{debut} 00:00:00",
+             "end_date_time": f"{lundi + timedelta(days=7)} 00:00:00"},
+            blocking=True, context=call.context, return_response=True,
+        )
+        evenements = lus[data["calendrier"]]["events"]
+    except (HomeAssistantError, vol.Invalid, KeyError) as err:
+        raise _erreur("calendrier", calendrier=data["calendrier"]) from err
+    repas = proposer.repas_du_calendrier(evenements, maintenant.tzinfo)
+    libres = proposer.creneaux_libres(repas, lundi, maintenant)
+    if not libres:
+        return {"propositions": [], "libres": 0}
+    tache = {
+        "task_name": "Repas de la semaine",
+        "instructions": proposer.consigne(recettes, repas, libres, lundi, maintenant.date(),
+                                          data["convives"], data["envies"], data["texte"]),
+        "structure": proposer.STRUCTURE,
+    }
+    if ia := data.get("ia"):
+        tache["entity_id"] = ia
+    try:
+        async with asyncio.timeout(IA_DELAI_S):
+            reponse = await hass.services.async_call(
+                "ai_task", "generate_data", tache, blocking=True, context=call.context, return_response=True
+            )
+    except Exception as err:  # quota, réseau, clé, délai : un seul message pour la carte
+        _LOGGER.warning("Proposition de repas : %r", err)
+        raise HomeAssistantError(translation_domain=DOMAIN, translation_key="ia") from err
+    propositions = proposer.valider(reponse.get("data"), recettes, repas, libres, lundi, data["convives"])
+    return {"propositions": propositions, "libres": len(libres)}
+
+
 async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     """Enregistre les actions (disponibles même avant le chargement de l'entrée) et sert la carte."""
     await hass.http.async_register_static_paths(
@@ -268,6 +311,24 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
         DOMAIN, "supprimer", supprimer, schema=vol.Schema({vol.Required("id"): cv.string})
     )
     hass.services.async_register(DOMAIN, "lister", lister, supports_response=SupportsResponse.ONLY)
+
+    async def proposer_repas(call: ServiceCall) -> ServiceResponse:
+        return await _proposer(hass, call)
+
+    hass.services.async_register(
+        DOMAIN, "proposer", proposer_repas,
+        schema=vol.Schema(
+            {
+                vol.Required("calendrier"): cv.entity_domain("calendar"),
+                vol.Required("semaine"): cv.date,
+                vol.Required("convives"): vol.All(vol.Coerce(int), vol.Range(min=1, max=20)),
+                vol.Optional("envies", default=list): [vol.In(proposer.ENVIES)],
+                vol.Optional("texte", default=""): vol.All(str, vol.Strip, vol.Length(max=300)),
+                vol.Optional("ia"): cv.entity_domain("ai_task"),
+            }
+        ),
+        supports_response=SupportsResponse.ONLY,
+    )
     return True
 
 

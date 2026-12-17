@@ -24,8 +24,9 @@ Base de recettes de cuisine stockée dans Home Assistant, avec photos et vidéos
 | `recettes.modifier` | Change les champs donnés (`photo_url` remplace la photo, `supprimer_photo: true` la retire) | `{id}` (+ `avertissement`) |
 | `recettes.supprimer` | Supprime la recette et sa photo | — |
 | `recettes.lister` | Toutes les recettes, triées par nom | `{recettes: [...]}` |
+| `recettes.proposer` | Repas proposés par une IA (`ai_task`) pour les créneaux vides d'une semaine ; ne modifie rien | `{propositions: [...], libres: n}` |
 
-Champs d'une recette : `nom`, `ingredients` et `etapes` (obligatoires) ; `source`, `parts`, `preparation_min`, `cuisson_min`, `tags`, `saisons` (`hiver`, `printemps`, `ete`, `automne` ; vide = toute l'année), `notes`.
+Champs d'une recette : `nom`, `ingredients` et `etapes` (obligatoires) ; `source`, `parts`, `preparation_min`, `cuisson_min`, `tags`, `saisons` (`hiver`, `printemps`, `ete`, `automne` ; vide = toute l'année), `cuisine`, `profil` (`leger`, `reconfortant`, `equilibre`), `effort` (`facile`, `moyen`, `long`), `notes`.
 Un ingrédient est une ligne de texte, ou `{texte, court}` : `court` est le nom envoyé à la liste de courses.
 
 ```yaml

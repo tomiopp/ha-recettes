@@ -75,6 +75,22 @@ ajouter:
             - ete
             - automne
           translation_key: saisons
+    profil:
+      selector:
+        select:
+          options:
+            - leger
+            - reconfortant
+            - equilibre
+          translation_key: profil
+    effort:
+      selector:
+        select:
+          options:
+            - facile
+            - moyen
+            - long
+          translation_key: effort
     notes:
       selector:
         text:
@@ -162,6 +178,22 @@ modifier:
             - ete
             - automne
           translation_key: saisons
+    profil:
+      selector:
+        select:
+          options:
+            - leger
+            - reconfortant
+            - equilibre
+          translation_key: profil
+    effort:
+      selector:
+        select:
+          options:
+            - facile
+            - moyen
+            - long
+          translation_key: effort
     notes:
       selector:
         text:
@@ -175,3 +207,38 @@ supprimer:
         text:
 
 lister:
+
+proposer:
+  fields:
+    calendrier:
+      required: true
+      selector:
+        entity:
+          domain: calendar
+    semaine:
+      required: true
+      selector:
+        date:
+    convives:
+      required: true
+      selector:
+        number:
+          min: 1
+          max: 20
+    envies:
+      selector:
+        select:
+          multiple: true
+          options:
+            - rapide
+            - facile
+            - leger
+            - reconfortant
+          translation_key: envies
+    texte:
+      selector:
+        text:
+    ia:
+      selector:
+        entity:
+          domain: ai_task

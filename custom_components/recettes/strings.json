@@ -31,6 +31,12 @@
     },
     "son_sans_video": {
       "message": "Le son (audio_url) s'ajoute à une vidéo : fournir aussi video_url."
+    },
+    "calendrier": {
+      "message": "Le calendrier {calendrier} ne répond pas."
+    },
+    "ia": {
+      "message": "L'IA n'a pas répondu."
     }
   },
   "selector": {
@@ -40,6 +46,28 @@
         "printemps": "Printemps",
         "ete": "Été",
         "automne": "Automne"
+      }
+    },
+    "profil": {
+      "options": {
+        "leger": "Léger",
+        "reconfortant": "Réconfortant",
+        "equilibre": "Équilibré"
+      }
+    },
+    "effort": {
+      "options": {
+        "facile": "Facile",
+        "moyen": "Moyen",
+        "long": "Long"
+      }
+    },
+    "envies": {
+      "options": {
+        "rapide": "Rapide",
+        "facile": "Facile",
+        "leger": "Léger",
+        "reconfortant": "Réconfortant"
       }
     }
   },
@@ -91,6 +119,14 @@
         "saisons": {
           "name": "Saisons",
           "description": "Vide = toute l'année."
+        },
+        "profil": {
+          "name": "Profil",
+          "description": "Léger, réconfortant ou équilibré."
+        },
+        "effort": {
+          "name": "Effort",
+          "description": "Facile, moyen ou long."
         },
         "notes": {
           "name": "Notes",
@@ -158,6 +194,14 @@
           "name": "Saisons",
           "description": "Vide = toute l'année."
         },
+        "profil": {
+          "name": "Profil",
+          "description": "Léger, réconfortant ou équilibré."
+        },
+        "effort": {
+          "name": "Effort",
+          "description": "Facile, moyen ou long."
+        },
         "notes": {
           "name": "Notes",
           "description": "Remarques libres."
@@ -201,6 +245,36 @@
     "lister": {
       "name": "Lister les recettes",
       "description": "Renvoie toutes les recettes, triées par nom."
+    },
+    "proposer": {
+      "name": "Proposer des repas",
+      "description": "Propose une semaine pour les créneaux vides (IA). Ne modifie rien.",
+      "fields": {
+        "calendrier": {
+          "name": "Calendrier",
+          "description": "Calendrier des repas."
+        },
+        "semaine": {
+          "name": "Semaine",
+          "description": "Un jour de la semaine à remplir."
+        },
+        "convives": {
+          "name": "Convives",
+          "description": "Nombre de personnes."
+        },
+        "envies": {
+          "name": "Envies",
+          "description": "Facultatif."
+        },
+        "texte": {
+          "name": "Demande",
+          "description": "Phrase libre, par exemple « invités samedi soir »."
+        },
+        "ia": {
+          "name": "Moteur IA",
+          "description": "Entité AI Task ; vide = celle préférée dans Home Assistant."
+        }
+      }
     }
   }
 }

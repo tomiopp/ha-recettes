@@ -179,3 +179,47 @@ def test_ajouter_refuse_une_etape_inexistante(tmp_path, monkeypatch):
         assert r["id"]
 
     lancer(tmp_path, monkeypatch, scenario, {})
+
+
+def test_profil_et_effort_par_les_actions(tmp_path, monkeypatch):
+    async def scenario(hass, appel):
+        r = await appel("ajouter", {**BASE, "profil": "leger", "effort": "facile"})
+        await appel("modifier", {"id": r["id"], "profil": "equilibre", "effort": None})
+        recette = (await appel("lister", {}))["recettes"][0]
+        assert recette["profil"] == "equilibre" and "effort" not in recette
+
+    lancer(tmp_path, monkeypatch, scenario, {})
+
+
+def test_proposer_lit_le_calendrier_appelle_l_ia_et_filtre(tmp_path, monkeypatch):
+    from datetime import date, timedelta
+
+    from homeassistant.core import SupportsResponse
+
+    lundi = date.today() + timedelta(days=7 - date.today().weekday())
+    recu = {}
+
+    async def scenario(hass, appel):
+        rid = (await appel("ajouter", BASE))["id"]
+
+        async def evenements(call):
+            return {"calendar.repas": {"events": []}}
+
+        async def generer(call):
+            recu.update(call.data)
+            if call.data.get("entity_id") == "ai_task.panne":
+                raise HomeAssistantError("quota")
+            return {"data": {"repas": [{"jour": str(lundi), "creneau": "soir", "type": "recette", "recette": rid},
+                                       {"jour": str(lundi), "creneau": "midi", "type": "recette", "recette": "zz"}]}}
+
+        hass.services.async_register("calendar", "get_events", evenements, supports_response=SupportsResponse.ONLY)
+        hass.services.async_register("ai_task", "generate_data", generer, supports_response=SupportsResponse.ONLY)
+        data = {"calendrier": "calendar.repas", "semaine": str(lundi), "convives": 3}
+        r = await appel("proposer", data)
+        assert r["libres"] == 14 and [p["id"] for p in r["propositions"]] == [rid]
+        assert recu["task_name"] and rid in recu["instructions"] and "repas" in recu["structure"]
+        with pytest.raises(HomeAssistantError) as err:
+            await appel("proposer", {**data, "ia": "ai_task.panne"})
+        assert err.value.translation_key == "ia"
+
+    lancer(tmp_path, monkeypatch, scenario, {})

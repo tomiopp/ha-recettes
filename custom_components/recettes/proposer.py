@@ -1,0 +1,165 @@
+"""Repas de la semaine : ce qu'on envoie à l'IA et la vérification de sa réponse (sans Home Assistant)."""
+
+from __future__ import annotations
+
+import re
+from datetime import date, datetime, timedelta
+
+CRENEAUX = ("midi", "soir")
+ENVIES = ("rapide", "facile", "leger", "reconfortant")
+HISTORIQUE_JOURS = 56
+IDEES_MAX = 2
+RESTES_JOURS = 3
+RESTES_PORTIONS_MIN = 2  # parts - convives : en dessous, pas de quoi refaire un repas
+CATEGORIES_SAISON = ("hiver", "printemps", "ete", "automne")
+
+# Structure imposée à ai_task.generate_data.
+_TEXTE = {"selector": {"text": {}}}
+STRUCTURE = {
+    "repas": {
+        "required": True,
+        "selector": {"object": {"multiple": True, "fields": {
+            "jour": {**_TEXTE, "required": True},
+            "creneau": {"required": True, "selector": {"select": {"options": list(CRENEAUX)}}},
+            "type": {"required": True, "selector": {"select": {"options": ["recette", "restes", "idee"]}}},
+            "recette": _TEXTE,
+            "titre": _TEXTE,
+            "raison": {**_TEXTE, "required": True},
+            "alternatives": {"required": True, "selector": {"text": {"multiple": True}}},
+        }}},
+    }
+}
+
+
+def saison(jour: date) -> str:
+    return CATEGORIES_SAISON[jour.month % 12 // 3]  # à la française : déc.-fév. = hiver
+
+
+def repas_du_calendrier(evenements: list[dict], fuseau=None) -> list[dict]:
+    """Même lecture que la carte : avant 16 h = midi ; les journées entières ne sont pas des repas."""
+    repas = []
+    for e in evenements:
+        if "T" not in (debut := str(e.get("start", ""))):
+            continue
+        quand = datetime.fromisoformat(debut)
+        if fuseau and quand.tzinfo:
+            quand = quand.astimezone(fuseau)  # certains calendriers rendent un autre décalage
+        lien = re.search(r"(recette|restes):([0-9a-f]+)", e.get("description") or "")
+        repas.append({
+            "jour": quand.date(), "creneau": "midi" if quand.hour < 16 else "soir",
+            "type": lien[1] if lien else "libre", "id": lien[2] if lien else None,
+        })
+    return repas
+
+
+def creneaux_libres(repas: list[dict], lundi: date, maintenant: datetime) -> list[tuple[date, str]]:
+    pris = {(r["jour"], r["creneau"]) for r in repas}
+    jours = (lundi + timedelta(days=n) for n in range(7))
+    return [
+        (j, c) for j in jours for c in CRENEAUX
+        if (j, c) not in pris and j >= maintenant.date()
+        and not (j == maintenant.date() and c == "midi" and maintenant.hour >= 14)
+    ]
+
+
+def consigne(recettes: list[dict], repas: list[dict], libres, lundi: date, aujourdhui: date,
+             convives: int, envies: list[str], texte: str) -> str:
+    derniere = {}
+    for r in repas:
+        if r["id"] and r["jour"] < aujourdhui:
+            derniere[r["id"]] = max(r["jour"], derniere.get(r["id"], r["jour"]))
+    lignes = []
+    for r in recettes:
+        total = (r.get("preparation_min") or 0) + (r.get("cuisson_min") or 0)
+        lignes.append(" | ".join([
+            r["id"], r["nom"], r.get("cuisine", "?"), r.get("profil", "?"), r.get("effort", "?"),
+            f"{total} min" if total else "?", "/".join(r.get("saisons") or ["toute l'année"]),
+            f"{r.get('parts', '?')} parts",
+            f"cuisinée il y a {(aujourdhui - derniere[r['id']]).days} j" if r["id"] in derniere else "pas faite depuis longtemps",
+            ", ".join(i["court"] for i in r["ingredients"][:6]),
+        ]))
+    semaine = [f"{r['jour']} {r['creneau']} : {r['type']} {r['id'] or ''}".strip()
+               for r in repas if lundi - timedelta(days=RESTES_JOURS) <= r["jour"] < lundi + timedelta(days=7)]
+    return "\n".join([
+        "Tu composes les repas d'une famille. Remplis chaque créneau libre (recette, restes ou idée, jamais vide), en français.",
+        f"Convives : {convives}. Saison : {saison(lundi)}.",
+        "Règles :",
+        "- Privilégie les recettes de la liste, de saison, pas faites depuis longtemps ; jamais deux fois la même.",
+        "- Alterne léger et réconfortant. Midi : restes ou plat rapide et léger. Soir : plat principal.",
+        f"- Cuisiner une fois, manger deux fois : un créneau « restes » reprend une recette des {RESTES_JOURS} jours précédents "
+        f"qui a au moins {convives + RESTES_PORTIONS_MIN} parts.",
+        f"- Au plus {IDEES_MAX} idées hors liste (type « idee », avec un titre court).",
+        "- Pour recette et restes, « recette » = l'identifiant exact. « raison » : une phrase courte. "
+        "« alternatives » : 2 autres identifiants de la liste.",
+        "- jour au format AAAA-MM-JJ.",
+        f"Envies : {', '.join(envies) or 'aucune'}. Demande : {texte or 'aucune'}",
+        "Créneaux libres : " + ", ".join(f"{j} {c}" for j, c in libres),
+        "Déjà prévu : " + ("; ".join(semaine) or "rien"),
+        "Recettes (identifiant | nom | cuisine | profil | effort | temps | saisons | parts | historique | ingrédients) :",
+        *lignes,
+    ])
+
+
+def _rang(moment):
+    return moment[0], CRENEAUX.index(moment[1])
+
+
+def valider(reponse, recettes: list[dict], repas: list[dict], libres, lundi: date, convives: int) -> list[dict]:
+    """Ne garde que ce qui peut être posé tel quel ; tout le reste est écarté."""
+    if not isinstance(reponse, dict) or not isinstance(reponse.get("repas"), list):
+        return []
+    index = {r["id"]: r for r in recettes}
+    libres = set(libres)
+    semaine = {r["id"] for r in repas if r["type"] == "recette" and lundi <= r["jour"] < lundi + timedelta(days=7)}
+    cuisines = [(r["jour"], r["creneau"], r["id"]) for r in repas if r["type"] == "recette"]
+    restes_pris = [(r["jour"], r["creneau"], r["id"]) for r in repas if r["type"] == "restes"]
+    retenus, pris, idees = [], set(), 0
+    titres = {index[i]["nom"].casefold() for i in semaine if i in index}  # une idée ne double pas un plat déjà là
+
+    def moment(x):
+        try:
+            return date.fromisoformat(str(x.get("jour"))), str(x.get("creneau"))
+        except (ValueError, AttributeError):
+            return None
+
+    lignes = [(m, n, x) for n, x in enumerate(reponse["repas"]) if isinstance(x, dict) and (m := moment(x)) in libres]
+    lignes.sort(key=lambda t: (_rang(t[0]), t[1]))  # dans l'ordre : la source avant ses restes
+    for (jour, creneau), _, x in lignes:
+        if (jour, creneau) in pris:
+            continue
+        genre, rid = x.get("type"), str(x.get("recette") or "")
+        ligne = {"jour": jour.isoformat(), "creneau": creneau, "type": genre}
+        if genre == "recette" and rid in index and rid not in semaine:
+            semaine.add(rid)
+            cuisines.append((jour, creneau, rid))
+            ligne.update(id=rid, titre=index[rid]["nom"])
+        elif genre == "restes" and rid in index and (index[rid].get("parts") or 0) - convives >= RESTES_PORTIONS_MIN:
+            avant = [(j, c) for j, c, i in cuisines if i == rid and 0 <= (jour - j).days <= RESTES_JOURS
+                     and (j < jour or (c == "midi" and creneau == "soir"))]
+            if not avant:
+                continue
+            source = max(avant, key=_rang)
+            if any(i == rid and _rang((j, c)) > _rang(source) for j, c, i in restes_pris):
+                continue  # cette cuisson a déjà ses restes
+            restes_pris.append((jour, creneau, rid))
+            ligne.update(id=rid, titre=f"Restes de {index[rid]['nom']}")
+            if any(p["jour"] == source[0].isoformat() and p["creneau"] == source[1] for p in retenus):
+                ligne["source"] = f"{source[0]} {source[1]}"  # la carte retire les restes si la source est changée
+        elif genre == "idee" and idees < IDEES_MAX:
+            titre = " ".join(str(x.get("titre") or "").split())[:80]
+            if not titre or titre.casefold() in titres:
+                continue
+            titres.add(titre.casefold())
+            idees += 1
+            ligne["titre"] = titre
+        else:
+            continue
+        ligne["raison"] = " ".join(str(x.get("raison") or "").split())[:160]
+        alternatives = x.get("alternatives")
+        ligne["alternatives"] = alternatives if isinstance(alternatives, list) else []
+        pris.add((jour, creneau))
+        retenus.append(ligne)
+    for ligne in retenus:  # après coup : une alternative ne doit doubler aucun repas retenu
+        ligne["alternatives"] = list(dict.fromkeys(
+            a for a in ligne["alternatives"] if isinstance(a, str) and a in index and a not in semaine))[:2]
+    return retenus
