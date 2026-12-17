@@ -127,7 +127,7 @@ const CSS = `
 .fond{position:absolute;inset:-80px;background:center/cover no-repeat;filter:blur(70px) saturate(1.3);opacity:.55}
 .voile{position:absolute;inset:0;background:rgba(246,247,249,.62)}
 .page.soir .voile{background:rgba(232,234,238,.74)}
-.ecran{position:absolute;inset:0;animation:entree .2s steps(6) both}
+.ecran{position:absolute;inset:0;animation:entree .2s cubic-bezier(.23,1,.32,1) both}
 @keyframes entree{from{opacity:0}to{opacity:1}}
 .verre{position:relative;background:rgba(255,255,255,.55);-webkit-backdrop-filter:blur(24px) saturate(1.4);backdrop-filter:blur(24px) saturate(1.4);border-radius:20px}
 .verre::before{content:'';position:absolute;inset:0;border-radius:inherit;pointer-events:none;padding:1px;background:linear-gradient(135deg,rgba(255,255,255,.95),rgba(255,255,255,0) 38%);-webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask-composite:exclude}
@@ -229,7 +229,7 @@ h1{margin:0;font-size:46px;line-height:1.05;font-weight:800;letter-spacing:-.02e
 .quitter{flex:none;width:52px;height:52px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;background:#FF3B30;color:#fff;box-shadow:0 2px 8px rgba(255,59,48,.35)}
 .chip{font-variant-numeric:tabular-nums;font-weight:700}.chip.annuler{background:rgba(255,105,97,.2);color:#8a1f18}
 .compte:empty::before{content:"\\a0"}
-.pages{isolation:isolate;display:flex;gap:4px;padding:4px;border-radius:24px;background:rgba(0,0,0,.06)}
+.pages{isolation:isolate;display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:4px;padding:4px;border-radius:24px;background:rgba(0,0,0,.06)}
 .pages button{background:transparent;height:44px;padding:0 18px;border-radius:22px;font-size:15px;font-weight:600;color:#4a5059}.pages button{position:relative}.pages button[aria-pressed="true"]{color:var(--t);font-weight:700}.pages i{position:absolute;left:0;top:0;width:100%;height:100%;z-index:-1;border-radius:22px;background:#fff;box-shadow:0 1px 4px rgba(0,0,0,.08)}
 .semaine{position:absolute;inset:0;padding:40px 48px 32px;display:flex;flex-direction:column}
 .semaine h1{font-size:40px}
@@ -310,7 +310,7 @@ input.presse,textarea.presse{background-image:radial-gradient(circle 220px at va
 .cherche{transition:transform 160ms cubic-bezier(.23,1,.32,1)}
 .presse,.presse:active{transform:scale(1.05)}.go.presse,.go.presse:active,.nav button.presse:active{transform:scale(1.02)}input.presse,textarea.presse{transform:none}
 .pages{touch-action:none}.pages.tire button{transform:none!important}
-.envol{position:absolute;z-index:4;pointer-events:none;background:#dfe3e8 center/cover no-repeat}
+.envol{position:absolute;z-index:4;pointer-events:none;background:#dfe3e8 center/cover no-repeat;transform-origin:0 0}
 .succes{position:absolute;left:50%;top:50%;width:120px;height:120px;margin:-60px;z-index:7;display:flex;align-items:center;justify-content:center;border-radius:34px;color:#1f8f47;background:rgba(255,255,255,.82);-webkit-backdrop-filter:blur(30px) saturate(1.8);backdrop-filter:blur(30px) saturate(1.8);box-shadow:0 20px 60px rgba(31,38,68,.22);pointer-events:none;animation:succes 1.3s both}
 .succes path{stroke-dasharray:22;stroke-dashoffset:22;animation:trace .35s .18s cubic-bezier(.23,1,.32,1) forwards}
 @keyframes succes{0%{opacity:0;transform:scale(.8)}18%,80%{opacity:1;transform:none}100%{opacity:0}}
@@ -465,7 +465,7 @@ class RecettesCard extends HTMLElement {
     if (!p.animate || sansMouvement()) return;
     const z = b.getBoundingClientRect();
     if (lache != null) return void p.animate([{ transform: `translateX(${lache - z.left - z.width / 2}px) scale(1.06)` }, { transform: 'none' }], { duration: 250, easing: 'cubic-bezier(.32,.72,0,1)' });
-    p.animate([{ transform: `translateX(${avant.offsetLeft - b.offsetLeft}px)`, width: `${avant.offsetWidth}px` }, { transform: 'none', width: `${b.offsetWidth}px` }], { duration: 250, easing: 'cubic-bezier(.77,0,.175,1)' });
+    p.animate([{ transform: `translateX(${avant.offsetLeft - b.offsetLeft}px)` }, { transform: 'none' }], { duration: 250, easing: 'cubic-bezier(.77,0,.175,1)' });
   }
 
   _eclairer(e) {
@@ -521,27 +521,47 @@ class RecettesCard extends HTMLElement {
   }
 
   // ---- La photo passe de la tuile à la fiche, et retour ----
+  // Zone occupée par une photo ; `py` : hauteur du cadrage (la grande photo est calée à 35 %).
   _zone(el) {
     const z = el.getBoundingClientRect(), p = this._page.getBoundingClientRect();
-    return { left: `${z.left - p.left}px`, top: `${z.top - p.top}px`, width: `${z.width}px`, height: `${z.height}px`, borderRadius: `${parseFloat(getComputedStyle(el).borderRadius) || 18}px` };
+    return { x: z.left - p.left, y: z.top - p.top, w: z.width, h: z.height, r: parseFloat(getComputedStyle(el).borderRadius) || 18, py: el.classList.contains('media') && !el.querySelector('video') ? 0.35 : 0.5 };
+  }
+
+  // Trajet d'une photo entre deux zones, sans mise en page ni étirement : la photo entière change d'échelle, clip-path la recadre.
+  _trajet(de, vers, iw, ih) {
+    const max = Math.max(de.w / iw, de.h / ih, vers.w / iw, vers.h / ih), W = iw * max, H = ih * max;
+    const images = Array.from({ length: 11 }, (_, i) => {
+      const m = (c) => de[c] + ((vers[c] - de[c]) * i) / 10;
+      const w = m('w'), h = m('h'), k = Math.max(w / iw, h / ih), s = k / max;
+      const x = m('x') + (w - iw * k) / 2, y = m('y') + (h - ih * k) * m('py'), g = (m('x') - x) / s, t = (m('y') - y) / s;
+      const n = (v) => Math.round(v * 1000) / 1000; // sans notation 1e-13 dans le CSS
+      return { transform: `translate(${n(x)}px,${n(y)}px) scale(${n(s * 1000) / 1000})`, clipPath: `inset(${n(t)}px ${n(W - g - w / s)}px ${n(H - t - h / s)}px ${n(g)}px round ${n(m('r') / s)}px)` };
+    });
+    return { W, H, images };
   }
 
   _fantome(photo, zone) {
     const f = document.createElement('div');
     if (!f.animate || sansMouvement()) return null;
-    f.className = 'envol'; f.style.backgroundImage = `url("${photo}")`; Object.assign(f.style, zone);
+    f.className = 'envol'; f.style.backgroundImage = `url("${photo}")`; f._photo = photo; f._de = zone;
+    Object.assign(f.style, { left: `${zone.x}px`, top: `${zone.y}px`, width: `${zone.w}px`, height: `${zone.h}px`, borderRadius: `${zone.r}px` });
     this._page.appendChild(f);
     return f;
   }
 
   // La photo vole jusqu'à `cible` (masquée le temps du vol), puis se fond dedans.
   _voler(f, cible) {
-    const arrivee = this._zone(cible);
-    cible.style.opacity = '0';
-    f.animate([arrivee], { duration: 380, easing: 'cubic-bezier(.32,.72,0,1)', fill: 'forwards' }).onfinish = () => {
+    const vers = this._zone(cible), fini = () => {
       cible.style.opacity = '';
       f.animate([{ opacity: 0 }], { duration: 140, fill: 'forwards' }).onfinish = () => f.remove();
     };
+    cible.style.opacity = '0';
+    const im = new Image(); im.src = f._photo; // ses proportions, pour la recadrer sans l'étirer
+    Promise.resolve().then(() => im.decode()).then(() => {
+      const t = this._trajet(f._de, vers, im.naturalWidth, im.naturalHeight);
+      Object.assign(f.style, { left: '0', top: '0', width: `${t.W}px`, height: `${t.H}px`, borderRadius: '0', backgroundSize: '100% 100%' });
+      f.animate(t.images, { duration: 380, easing: 'cubic-bezier(.32,.72,0,1)', fill: 'both' }).onfinish = fini;
+    }).catch(fini);
   }
 
   _ouvrirFiche(b, x) {
@@ -550,7 +570,9 @@ class RecettesCard extends HTMLElement {
     this._rang = [...this._root.querySelectorAll(`[data-act="fiche"][data-id="${x.id}"]`)].indexOf(b);
     this._fiche(x, +b.dataset.parts || undefined);
     const f = de && this._fantome(x.photo, de), media = this._root.querySelector('.media');
-    if (f) this._voler(f, media);
+    if (!f) return;
+    this._root.firstChild.style.animation = 'none'; // la photo assure la continuité
+    this._voler(f, media);
   }
 
   async _retour() {
@@ -578,7 +600,8 @@ class RecettesCard extends HTMLElement {
   // Arrivée d'une page : les éléments montent en fondu, l'un après l'autre. Pas rejouée par une simple mise à jour (recherche, retrait).
   _apparaitre(sel, depart = 'translateY(8px)') {
     if (sansMouvement()) return;
-    this._root.querySelectorAll(sel).forEach((el, i) => el.animate && el.animate([{ opacity: 0, transform: depart, offset: 0 }], // pas d'arrivée imposée : les jours passés restent estompés
+    this._root.querySelectorAll(sel).forEach((el, i) => i < 18 && el.animate && el.animate( // au-delà c'est hors écran
+      [{ opacity: 0, transform: depart, offset: 0 }], // pas d'arrivée imposée : les jours passés restent estompés
       { duration: 220, delay: Math.min(i, 6) * 25, easing: 'cubic-bezier(.23,1,.32,1)', fill: 'backwards' }));
   }
 

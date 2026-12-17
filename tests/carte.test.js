@@ -755,6 +755,8 @@ test('toucher façon iOS : lumière, onglet glissé, photo qui vole et revient, 
   const m = monter(async (d, s) => (s === 'lister' ? { response: { recettes: rs } } : {}), { calendrier: 'calendar.repas' }, { callApi: async () => [] });
   const vols = [];
   m.w.Element.prototype.animate = function (images) { const a = { images }; vols.push({ el: this, a }); return a; };
+  Object.assign(m.w.HTMLImageElement.prototype, { decode: async () => {} });
+  Object.defineProperties(m.w.HTMLImageElement.prototype, { naturalWidth: { get: () => 400 }, naturalHeight: { get: () => 300 } });
   await attendre(); await attendre();
   const s = m.carte.shadowRoot;
   const geste = (el, type, x) => el.dispatchEvent(new m.w.MouseEvent(type, { bubbles: true, composed: true, clientX: x, clientY: 0 }));
@@ -773,6 +775,11 @@ test('toucher façon iOS : lumière, onglet glissé, photo qui vole et revient, 
   // la photo vole vers la fiche puis revient sur la tuile
   s.querySelector('.tuile').click();
   assert.ok(s.querySelector('.envol') && s.querySelector('.media').style.opacity === '0');
+  await attendre();
+  // ni la photo ni la pastille du menu ne déclenchent de mise en page
+  const cles = (balise) => [...new Set(vols.filter((v) => balise(v.el)).flatMap((v) => v.a.images.flatMap(Object.keys)))].sort();
+  assert.deepStrictEqual(cles((el) => el.className === 'envol'), ['clipPath', 'transform']);
+  assert.deepStrictEqual(cles((el) => el.tagName === 'I'), ['transform']);
   const finir = () => vols.filter((v) => v.el.className === 'envol' && v.a.onfinish).forEach((v) => { const f = v.a.onfinish; v.a.onfinish = null; f(); });
   finir(); finir();
   assert.ok(!s.querySelector('.envol') && s.querySelector('.media').style.opacity === '');
@@ -786,6 +793,20 @@ test('toucher façon iOS : lumière, onglet glissé, photo qui vole et revient, 
   // envoi réussi : la coche apparaît
   m.carte._reussite();
   assert.ok(s.querySelector('.succes path'));
+});
+
+test('photo en vol : le recadrage tombe juste au départ et à l\'arrivée', async () => {
+  const m = monter(async (d, s) => (s === 'lister' ? { response: { recettes: [] } } : {}), {});
+  await attendre();
+  const de = { x: 40, y: 120, w: 220, h: 165, r: 18, py: 0.5 }, vers = { x: 24, y: 24, w: 480, h: 800, r: 28, py: 0.35 };
+  const { W, H, images } = m.carte._trajet(de, vers, 400, 300);
+  const visible = (k) => {
+    const [x, y, s] = k.transform.match(/-?[\d.]+/g).map(Number), [t, d, b, g] = k.clipPath.match(/-?[\d.]+/g).map(Number);
+    return [x + g * s, y + t * s, (W - g - d) * s, (H - t - b) * s].map(Math.round);
+  };
+  assert.deepStrictEqual(visible(images[0]), [40, 120, 220, 165]);
+  assert.deepStrictEqual(visible(images.at(-1)), [24, 24, 480, 800]);
+  assert.strictEqual(Math.round((W / H) * 100), 133); // proportions de la photo gardées
 });
 
 test('filtre par personne : noms donnés par la config, étiquettes des recettes', async () => {
