@@ -95,7 +95,7 @@ h1{margin:0;font-size:46px;line-height:1.05;font-weight:800;letter-spacing:-.02e
 .liste{position:absolute;inset:0;padding:40px 48px;overflow-y:auto}
 .liste h1{font-size:40px}
 .compte{margin:6px 0 0;font-size:17px;color:var(--t2)}
-.outils{display:flex;align-items:center;gap:12px}
+.outils{display:flex;align-items:center;gap:12px}.tete h1,.tete .pastille,.pages button{white-space:nowrap}
 .cherche{width:300px;padding:0 0 0 16px}.cherche label{flex:1;min-width:0;height:100%;display:flex;align-items:center;gap:8px;cursor:text}.cherche:focus-within{box-shadow:0 0 0 2px var(--acc)}
 .cherche input{flex:1;min-width:0;height:100%;border:0;background:transparent;font:inherit;font-size:16px;font-weight:500;color:var(--t);outline:none}
 .cherche input::placeholder{color:var(--t3)}.cherche input::-webkit-search-cancel-button{display:none}
@@ -107,11 +107,11 @@ h1{margin:0;font-size:46px;line-height:1.05;font-weight:800;letter-spacing:-.02e
 .filtres .ici{font-size:12px;font-weight:700;color:#8a4f00}
 .conge-liste{display:flex;flex-direction:column;gap:10px}.conge-ligne{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:14px 20px;border-radius:20px;background:rgba(255,255,255,.7)}.conge-ligne b{display:block;font-size:18px;color:var(--t)}.conge-ligne span{font-size:15px;color:var(--t2)}
 .vide{grid-column:1/-1;padding:64px 0;display:flex;flex-direction:column;align-items:center;gap:16px;font-size:18px;color:var(--t2)}
-.grille{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:20px}
+.grille{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:16px}
 .tuile{display:flex;flex-direction:column;text-align:left;padding:0;overflow:hidden}
-.tuile .img{aspect-ratio:4/5;background:#dfe3e8 center/cover no-repeat}
-.tuile .txt{padding:14px 16px 16px;display:flex;flex-direction:column;gap:8px}
-.tuile .nom{font-size:18px;font-weight:700;line-height:1.2}
+.tuile .img{aspect-ratio:4/3;background:#dfe3e8 center/cover no-repeat}
+.tuile .txt{flex:1;padding:10px 14px 12px;display:flex;flex-direction:column;justify-content:space-between;gap:6px}
+.tuile .nom{font-size:17px;font-weight:700;line-height:1.2;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
 .tuile .meta{font-size:14px;color:var(--t3)}
 /* fiche */
 .media{position:absolute;left:24px;top:24px;bottom:24px;width:480px;border-radius:28px;overflow:hidden;background:#dfe3e8}
@@ -171,21 +171,22 @@ h1{margin:0;font-size:46px;line-height:1.05;font-weight:800;letter-spacing:-.02e
 .semaine{position:absolute;inset:0;padding:40px 48px 32px;display:flex;flex-direction:column}
 .semaine h1{font-size:40px}
 .jours{flex:1;min-height:0;display:flex;flex-direction:column;overflow-y:auto}
-.autres{flex:none;display:grid;grid-template-columns:repeat(7,minmax(0,1fr));grid-template-rows:auto auto auto;column-gap:10px}
+.autres{flex:1 0 auto;display:grid;grid-template-columns:repeat(7,minmax(0,1fr));grid-template-rows:auto minmax(180px,1fr) minmax(180px,1fr);column-gap:10px}
 .jour{display:grid;grid-row:span 3;grid-template-rows:subgrid;row-gap:8px;padding:10px}
 .fleches{display:flex;gap:8px}.fleches .pastille{width:44px;padding:0;justify-content:center}.pastille:disabled{opacity:.35}
 .jour.passe{opacity:.55}.jour.auj{outline:2px solid rgba(214,120,0,.55);outline-offset:-2px}.auj .nomjour b{color:#8a4f00}.auj .nomjour span::before{content:"Aujourd'hui";display:block;font-weight:700;color:#8a4f00}
 .nomjour{display:flex;flex-direction:column;align-items:center;text-align:center;padding:6px 0 2px}.nomjour b{font-size:19px}.nomjour span{font-size:14px;color:var(--t3)}
-.creneau{position:relative;min-height:112px;border-radius:16px;display:flex;flex-direction:column;align-items:stretch;background:rgba(255,255,255,.7);overflow:hidden}
+.creneau{position:relative;min-height:0;border-radius:16px;display:flex;flex-direction:column;align-items:stretch;background:rgba(255,255,255,.7);overflow:hidden}
 .creneau.ajout{border:1.5px dashed rgba(0,0,0,.12);background:transparent;align-items:center;justify-content:center;gap:6px;padding:0 8px;text-align:center;flex-direction:column}
 .creneau.ajout .plus{color:var(--t3);font-size:15px;font-weight:600}
 .creneau .plat{flex:1;min-width:0;min-height:0;overflow:hidden;display:flex;flex-direction:column;align-items:stretch;gap:8px;padding:8px;text-align:left;background:transparent}
+.creneau .vign{flex:1 1 0;min-height:64px;aspect-ratio:auto}.creneau .plat.sans{justify-content:center;align-items:center;text-align:center}
 .vign{display:block;width:100%;aspect-ratio:4/3;flex:none;border-radius:12px;background:#dfe3e8 center/cover no-repeat}
-.creneau .txt{display:flex;flex-direction:column;gap:2px;min-width:0}
+.creneau .txt{flex:none;display:flex;flex-direction:column;gap:2px;min-width:0}
 .lib{font-size:14px;font-weight:600;color:var(--t3)}
 .creneau .nom{font-size:15px;font-weight:700;line-height:1.2;overflow:hidden;display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical}
-.retirer{width:100%;height:44px;flex:none;border-top:1px solid rgba(0,0,0,.06);display:flex;align-items:center;justify-content:center;color:var(--t3);background:transparent}
-.retirer.confirme{padding:0 14px;background:#FF3B30;color:#fff;font-weight:700;font-size:14px}
+.retirer{position:absolute;top:8px;right:8px;width:44px;height:44px;padding:0;border-radius:22px;display:flex;align-items:center;justify-content:center;color:var(--t);background:rgba(255,255,255,.85);box-shadow:0 1px 4px rgba(0,0,0,.18)}
+.retirer.confirme{left:8px;width:auto;background:#FF3B30;color:#fff;font-weight:700;font-size:14px}
 .calque{position:absolute;inset:0;z-index:5;display:flex;align-items:center;justify-content:center;background:rgba(30,34,40,.28)}.calque:empty{display:none}
 .modal{width:min(900px,92%);max-height:88%;display:flex;flex-direction:column;gap:16px;padding:26px 30px;border-radius:28px;background:rgba(250,251,252,.97);box-shadow:0 20px 60px rgba(0,0,0,.18)}
 .modal .tete-m{display:flex;align-items:center;justify-content:space-between;gap:16px}.modal h2{font-size:26px;margin:0}
@@ -385,8 +386,8 @@ class RecettesCard extends HTMLElement {
     g.innerHTML = n ? rs.map((r) => `
       <button class="tuile verre" data-act="fiche" data-id="${esc(r.id)}">
         <div class="img" style="${r.photo ? `background-image:url('${esc(r.photo)}')` : ''}"></div>
-        <div class="txt"><span class="nom">${esc(r.nom)}</span><span>${this._saisons(r)}</span>
-        <span class="meta">${[r.cuisson_min ? 'Cuisson ' + minutes(r.cuisson_min) : '', r.parts ? r.parts + ' parts' : ''].filter(Boolean).join(' · ')}</span></div>
+        <div class="txt"><span class="nom">${esc(r.nom)}</span>
+        <span class="meta">${[(r.preparation_min || 0) + (r.cuisson_min || 0) ? minutes((r.preparation_min || 0) + (r.cuisson_min || 0)) : '', esc(r.cuisine || '')].filter(Boolean).join(' · ')}</span></div>
       </button>`).join('')
       : cherche ? `<div class="vide">Aucune recette pour « ${esc(cherche)} »<button class="pastille" data-act="effacer">Effacer la recherche</button></div>`
         : `<div class="vide">Aucune recette avec ces filtres<button class="pastille" data-act="tout-filtres">Voir tout</button></div>`;
@@ -430,7 +431,7 @@ class RecettesCard extends HTMLElement {
     if (!garder || !this._lundi) { this._lundi = lundiDe(new Date()); this._lundi.setDate(this._lundi.getDate() + 7); }
     this._afficher(`<div class="semaine">
       <div class="tete"><div><h1 class="t-sem"></h1><p class="compte p-sem"></p></div>
-        <div class="outils"><div class="chips"></div>${this._c.convives ? '<button class="pastille" data-act="idees">Idées</button>' : ''}<div class="fleches"><button class="pastille" data-act="sem-prec" aria-label="Semaine précédente">${svg(I.retour, 20, 2.2)}</button><button class="pastille" data-act="sem-suiv" aria-label="Semaine suivante">${svg(I.suivant, 20, 2.2)}</button></div>${this._c.liste_courses ? `<button class="pastille" data-act="courses-semaine">${svg(I.panier)}Courses de la semaine</button>` : ''}${this._nav('semaine')}</div></div>
+        <div class="outils"><div class="chips"></div>${this._c.convives ? '<button class="pastille" data-act="idees">Idées</button>' : ''}<div class="fleches"><button class="pastille" data-act="sem-prec" aria-label="Semaine précédente">${svg(I.retour, 20, 2.2)}</button><button class="pastille" data-act="sem-suiv" aria-label="Semaine suivante">${svg(I.suivant, 20, 2.2)}</button></div>${this._c.liste_courses ? `<button class="pastille" data-act="courses-semaine" aria-label="Courses de la semaine">${svg(I.panier)}Courses</button>` : ''}${this._nav('semaine')}</div></div>
       <div class="jours"></div></div>`);
     this._relu = Date.now();
     try { await this._chargerSemaine(); } catch (err) {
@@ -467,7 +468,7 @@ class RecettesCard extends HTMLElement {
     if (!e) return `<button class="creneau ajout" data-act="choisir" data-jour="${jour}" data-cr="${cr}" aria-label="Ajouter un repas : ${lib}"><span class="lib">${lib}</span><span class="plus">+ Ajouter</span></button>`;
     const r = e.recette && this._recettes.find((x) => x.id === e.recette);
     const confirme = this._aRetirer === e.cle;
-    return `<div class="creneau"><button class="plat" ${r ? `data-act="fiche" data-id="${esc(r.id)}"${e.parts ? ` data-parts="${e.parts}"` : ''}` : 'disabled'}>${r && r.photo ? `<span class="vign" style="background-image:url('${r.photo}')"></span>` : ''}<span class="txt"><span class="lib">${lib}</span><span class="nom">${esc(e.titre)}</span></span></button>`
+    return `<div class="creneau"><button class="plat${r && r.photo ? '' : ' sans'}" ${r ? `data-act="fiche" data-id="${esc(r.id)}"${e.parts ? ` data-parts="${e.parts}"` : ''}` : 'disabled'}>${r && r.photo ? `<span class="vign" style="background-image:url('${r.photo}')"></span>` : ''}<span class="txt"><span class="lib">${lib}</span><span class="nom">${esc(e.titre)}</span></span></button>`
       + `<button class="retirer${confirme ? ' confirme' : ''}" data-act="retirer" data-cle="${esc(e.cle)}" aria-label="Retirer ${lib} : ${esc(e.titre)}">${confirme ? 'Retirer ?' : svg(I.fermer, 18, 2.4)}</button></div>`;
   }
 
