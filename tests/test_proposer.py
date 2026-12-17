@@ -101,3 +101,12 @@ def test_restes_seulement_des_plats_mijotes_gratins_ou_en_sauce():
     r = valider([x("2026-12-21", "soir", recette="dd"), x("2026-12-22", "midi", "restes", "dd")])  # dd : ni mijoté ni gratin ni sauce
     assert [(p["type"], p["id"]) for p in r] == [("recette", "dd")]
     assert P.consigne(RECETTES, [], [], LUNDI, AVANT.date(), 3, [], "").count(" | BON EN RESTES") == 1
+
+
+def test_ni_dessert_ni_petit_dejeuner_aux_repas():
+    rs = [{"id": i, "nom": i, "tags": [t], "ingredients": []} for i, t in (("a1", "Dessert"), ("b2", "petit-déjeuner"), ("c3", "plat"))]
+    assert [r["id"] for r in P.pour_un_repas(rs)] == ["c3"]
+    libres = P.creneaux_libres([], LUNDI, AVANT)
+    texte = P.consigne(rs, [], libres, LUNDI, AVANT.date(), 3, [], "")
+    assert "c3 |" in texte and "a1 |" not in texte and "b2 |" not in texte
+    assert P.valider({"repas": [x("2026-12-21", "soir", recette="a1")]}, rs, [], libres, LUNDI, 3) == []

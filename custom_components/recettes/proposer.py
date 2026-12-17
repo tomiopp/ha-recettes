@@ -13,6 +13,7 @@ RESTES_JOURS = 3
 PATES = ("pâtes", "pates")  # étiquettes des plats qui ne se réchauffent pas ; tout le reste se réchauffe
 # étiquettes des plats bons en restes (viande grillée ou poêlée : non) ; une recette sans l'une d'elles n'en a pas
 BONS_RESTES = ("mijoté", "mijote", "gratin", "sauce", "curry", "soupe", "ragoût", "ragout")
+HORS_REPAS = ("dessert", "petit-déjeuner")  # étiquettes jamais proposées au déjeuner ni au dîner
 CUISSON_SEMAINE_MAX = 60  # minutes, du lundi au vendredi
 JOURS = ("lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi", "dimanche")
 CATEGORIES_SAISON = ("hiver", "printemps", "ete", "automne")
@@ -51,6 +52,10 @@ def mijote(recette: dict) -> bool:
     return (recette.get("cuisson_min") or 0) > CUISSON_SEMAINE_MAX
 
 
+def pour_un_repas(recettes: list[dict]) -> list[dict]:
+    return [r for r in recettes if not any(t.casefold() in HORS_REPAS for t in r.get("tags") or [])]
+
+
 def repas_du_calendrier(evenements: list[dict], fuseau=None) -> list[dict]:
     """Même lecture que la carte : avant 16 h = midi ; les journées entières ne sont pas des repas."""
     repas = []
@@ -85,7 +90,7 @@ def consigne(recettes: list[dict], repas: list[dict], libres, lundi: date, aujou
         if r["id"] and r["jour"] < aujourdhui:
             derniere[r["id"]] = max(r["jour"], derniere.get(r["id"], r["jour"]))
     lignes = []
-    for r in recettes:
+    for r in pour_un_repas(recettes):
         total = (r.get("preparation_min") or 0) + (r.get("cuisson_min") or 0)
         lignes.append(" | ".join([
             r["id"], r["nom"], r.get("cuisine", "?"), r.get("profil", "?"), r.get("effort", "?"),
@@ -128,7 +133,7 @@ def valider(reponse, recettes: list[dict], repas: list[dict], libres, lundi: dat
     """Ne garde que ce qui peut être posé tel quel ; tout le reste est écarté."""
     if not isinstance(reponse, dict) or not isinstance(reponse.get("repas"), list):
         return []
-    index = {r["id"]: r for r in recettes}
+    index = {r["id"]: r for r in pour_un_repas(recettes)}
     libres = set(libres)
     semaine = {r["id"] for r in repas if r["type"] == "recette" and lundi <= r["jour"] < lundi + timedelta(days=7)}
     cuisines = [(r["jour"], r["creneau"], r["id"]) for r in repas if r["type"] == "recette"]
