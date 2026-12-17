@@ -283,6 +283,7 @@ class RecettesCard extends HTMLElement {
     const ici = saisonDuMois(new Date().getMonth()); // la saison a changé depuis le choix : retour sur la saison en cours
     this._filtre = f && f.saison === ici && ORDRE_SAISONS.includes(f.f) ? f.f : 'tout';
     this._typeF = f && Object.hasOwn(TYPES, f.t) ? f.t : 'tout';
+    this._persF = f && typeof f.p === 'string' ? f.p : 'tout'; // vérifié à l'usage : la config peut avoir changé
     this._cuisineF = f && typeof f.c === 'string' ? f.c : 'tout'; // vérifié à l'usage : la cuisine peut ne plus exister
     this._page.addEventListener('click', (e) => this._clic(e));
     // Taper ne reconstruit que la grille : le champ garde le focus et le clavier reste ouvert.
@@ -375,7 +376,9 @@ class RecettesCard extends HTMLElement {
     return [...m].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], 'fr')).map((x) => x[0]);
   }
   _cuisineActive() { const cs = this._cuisines(); return this._recettes.length >= SEUIL_FILTRES && cs.length >= 2 && cs.includes(this._cuisineF) ? this._cuisineF : 'tout'; } // même condition que la rangée de pastilles
-  _memoFiltre() { try { sessionStorage.setItem(CLE_FILTRE, JSON.stringify({ f: this._filtre, c: this._cuisineF, t: this._typeF, saison: saisonDuMois(new Date().getMonth()) })); } catch (x) { /* mémoire seule */ } }
+  _personnes() { return this._c.personnes || []; }
+  _persActive() { return this._recettes.length >= SEUIL_FILTRES && this._personnes().includes(this._persF) ? this._persF : 'tout'; }
+  _memoFiltre() { try { sessionStorage.setItem(CLE_FILTRE, JSON.stringify({ f: this._filtre, c: this._cuisineF, t: this._typeF, p: this._persF, saison: saisonDuMois(new Date().getMonth()) })); } catch (x) { /* mémoire seule */ } }
 
   _liste() {
     this._vue = 'liste'; this._origine = 'liste'; this._eveil(false);
@@ -383,7 +386,7 @@ class RecettesCard extends HTMLElement {
     if (!rs.length) return this._afficher(`<div class="centre"><b style="color:var(--t);font-size:22px">Aucune recette</b><span>Les recettes ajoutées apparaîtront ici.</span></div>`);
     const ici = saisonDuMois(new Date().getMonth());
     const cs = this._cuisines();
-    const filtres = rs.length < SEUIL_FILTRES ? '' : `<div class="rangs">${this._liste1('Saison', 'filtre', 'f', [['tout', 'Tout'], ...ORDRE_SAISONS.map((f) => [f, SAISONS[f], f === ici])])}${cs.length < 2 ? '' : this._liste1('Cuisine', 'cuisine', 'c', [['tout', 'Toutes'], ...cs.map((c) => [c, c])])}${this._liste1('Type', 'type', 't', [['tout', 'Tout'], ...Object.entries(TYPES)])}</div>`;
+    const filtres = rs.length < SEUIL_FILTRES ? '' : `<div class="rangs">${this._liste1('Saison', 'filtre', 'f', [['tout', 'Tout'], ...ORDRE_SAISONS.map((f) => [f, SAISONS[f], f === ici])])}${cs.length < 2 ? '' : this._liste1('Cuisine', 'cuisine', 'c', [['tout', 'Toutes'], ...cs.map((c) => [c, c])])}${this._liste1('Type', 'type', 't', [['tout', 'Tout'], ...Object.entries(TYPES)])}${this._personnes().length ? this._liste1('Personnes', 'personne', 'p', [['tout', 'Toutes'], ...this._personnes().map((p) => [p, p])]) : ''}</div>`;
     this._afficher(`<div class="liste">
       <div class="tete"><div><h1>Recettes</h1><p class="compte"></p></div>
         <div class="outils"><div class="chips"></div><button class="pastille" data-act="importer">Importer un lien</button>
@@ -416,20 +419,21 @@ class RecettesCard extends HTMLElement {
     const mots = sansAccent(this._recherche).split(/\s+/).filter(Boolean), rs = this._recettes;
     if (mots.length) return rs.filter((r) => { const t = sansAccent([r.nom, r.cuisine || '', ...(r.tags || []), ...r.ingredients.map((i) => i.texte)].join(' ')); return mots.every((m) => t.includes(m)); });
     const f = rs.length < SEUIL_FILTRES ? 'tout' : this._filtre, c = this._cuisineActive(), t = rs.length < SEUIL_FILTRES ? 'tout' : this._typeF;
-    return rs.filter((r) => (t === 'tout' || (r.tags || []).some((x) => sansAccent(x) === t)) && (f === 'tout' || !(r.saisons || []).length || r.saisons.includes(f)) && (c === 'tout' || r.cuisine === c)); // « toute l'année » va avec chaque saison
+    const p = this._persActive();
+    return rs.filter((r) => (p === 'tout' || (r.tags || []).some((x) => sansAccent(x) === sansAccent(p))) && (t === 'tout' || (r.tags || []).some((x) => sansAccent(x) === t)) && (f === 'tout' || !(r.saisons || []).length || r.saisons.includes(f)) && (c === 'tout' || r.cuisine === c)); // « toute l'année » va avec chaque saison
   }
 
   _majGrille() {
     const g = this._root.querySelector('.grille'); if (!g) return;
     const cherche = this._recherche.trim(), rs = this._visibles(), n = rs.length, f = this._recettes.length < SEUIL_FILTRES ? 'tout' : this._filtre, c = this._cuisineActive(), ici = saisonDuMois(new Date().getMonth()), t = this._recettes.length < SEUIL_FILTRES ? 'tout' : this._typeF;
-    const choix = { filtre: f, cuisine: c, type: t };
+    const p = this._persActive(), choix = { filtre: f, cuisine: c, type: t, personne: p };
     this._root.querySelectorAll('.filtres button').forEach((b) => {
-      const d = b.dataset, ok = choix[d.act] === (d.f || d.c || d.t);
+      const d = b.dataset, ok = choix[d.act] === (d.f || d.c || d.t || d.p);
       b.setAttribute('aria-pressed', String(!cherche && ok));
       if (ok) b.closest('.deroule').querySelector('b').textContent = b.querySelector('.lib').textContent;
     });
     this._root.querySelector('.compte').textContent = cherche ? pluriel(n, 'résultat')
-      : (f === 'tout' ? pluriel(n, 'recette') : `${pluriel(n, 'recette')} ${f === ici ? 'de saison' : 'pour ' + POUR_SAISON[f]}`) + (c === 'tout' ? '' : ` · ${c}`) + (t === 'tout' ? '' : ` · ${TYPES[t]}`);
+      : (f === 'tout' ? pluriel(n, 'recette') : `${pluriel(n, 'recette')} ${f === ici ? 'de saison' : 'pour ' + POUR_SAISON[f]}`) + (c === 'tout' ? '' : ` · ${c}`) + (t === 'tout' ? '' : ` · ${TYPES[t]}`) + (p === 'tout' ? '' : ` · ${p}`);
     this._root.querySelector('[data-act="effacer"]').hidden = !this._recherche;
     g.innerHTML = n ? rs.map((r) => `
       <button class="tuile verre" data-act="fiche" data-id="${esc(r.id)}">
@@ -1026,8 +1030,8 @@ class RecettesCard extends HTMLElement {
     else if (act === 'fiche') { const x = this._recettes.find((y) => y.id === b.dataset.id); if (x) this._fiche(x, +b.dataset.parts || undefined); }
     else if (act === 'liste') this._charger(); // recettes à jour (vidéo remplacée, nouvelle recette)
     else if (act === 'menu') this._derouler(b.parentElement);
-    else if (act === 'filtre' || act === 'cuisine' || act === 'type' || act === 'tout-filtres') {
-      if (act === 'filtre') this._filtre = b.dataset.f; else if (act === 'cuisine') this._cuisineF = b.dataset.c; else if (act === 'type') this._typeF = b.dataset.t; else { this._filtre = 'tout'; this._cuisineF = 'tout'; this._typeF = 'tout'; }
+    else if (act === 'filtre' || act === 'cuisine' || act === 'type' || act === 'personne' || act === 'tout-filtres') {
+      if (act === 'filtre') this._filtre = b.dataset.f; else if (act === 'cuisine') this._cuisineF = b.dataset.c; else if (act === 'type') this._typeF = b.dataset.t; else if (act === 'personne') this._persF = b.dataset.p; else { this._filtre = 'tout'; this._cuisineF = 'tout'; this._typeF = 'tout'; this._persF = 'tout'; }
       this._derouler(null);
       this._recherche = ''; const c = this._root.querySelector('.cherche input'); if (c) c.value = '';
       this._memoFiltre(); this._majGrille();

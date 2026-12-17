@@ -712,3 +712,15 @@ test('listes déroulantes : ouverture, fermeture, filtre par type', async () => 
   assert.strictEqual(sh.querySelectorAll('.grille .tuile').length, 2);
   assert.strictEqual(type.querySelector('b').textContent, 'Entrée');
 });
+
+test('filtre par personne : noms donnés par la config, étiquettes des recettes', async () => {
+  const rs = Array.from({ length: 12 }, (_, i) => ({ ...RECETTE, id: 'r' + i, nom: 'R' + i, saisons: [], tags: ['plat', i < 2 ? 'Elodie' : 'Thomas'] }));
+  const m = monter(async () => ({ response: { recettes: rs } }), { personnes: ['Thomas', 'Elodie'] });
+  await attendre();
+  const s = m.carte.shadowRoot;
+  s.querySelector('[data-p="Elodie"]').click();
+  assert.strictEqual(s.querySelectorAll('.tuile').length, 2);
+  assert.match(s.querySelector('.compte').textContent, /Elodie/);
+  s.querySelector('[data-p="tout"]').click();
+  assert.strictEqual(s.querySelectorAll('.tuile').length, 12);
+});
