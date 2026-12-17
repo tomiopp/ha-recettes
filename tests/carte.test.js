@@ -780,6 +780,9 @@ test('toucher façon iOS : lumière, onglet glissé, photo qui vole et revient, 
   assert.ok(s.querySelector('.envol') && s.querySelector('.media')); // pas d'écran d'attente entre les deux
   await attendre(); finir(); finir();
   assert.ok(s.querySelector('.tuile') && !s.querySelector('.envol'));
+  // ouverture d'une fenêtre : seul son contenu est animé, sinon le flou n'arrive qu'à la fin
+  s.querySelector('[data-act="importer"]').click();
+  assert.ok(vols.some((v) => v.el.className === 'modal') && !vols.some((v) => v.el.className.startsWith('calque')));
   // envoi réussi : la coche apparaît
   m.carte._reussite();
   assert.ok(s.querySelector('.succes path'));

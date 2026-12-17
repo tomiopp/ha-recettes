@@ -303,10 +303,10 @@ h1{margin:0;font-size:46px;line-height:1.05;font-weight:800;letter-spacing:-.02e
 .puces .pastille[aria-pressed="false"]{background:var(--verre-fort)}.filtres button{background:transparent}.filtres button[aria-pressed="true"]{background:rgba(29,33,39,.09)}.grille-creneaux button[disabled]{background:rgba(0,0,0,.04);box-shadow:none}
 /* Toucher façon iOS : une lumière naît sous le doigt, l'élément grossit un peu au lieu de rétrécir. */
 :where(.eclaire){position:relative;isolation:isolate}
-lum-halo{position:absolute;inset:0;z-index:-1;border-radius:inherit;pointer-events:none;background:radial-gradient(circle 110px at var(--x) var(--y),rgba(255,190,90,.8),rgba(255,190,90,.28) 45%,transparent);transition:opacity .45s}
+lum-halo{position:absolute;inset:0;z-index:-1;border-radius:inherit;pointer-events:none;background:radial-gradient(circle 110px at var(--x) var(--y),#fff,rgba(255,255,255,.75) 30%,rgba(110,120,150,.16));transition:opacity .45s}
 lum-halo.fin{opacity:0}
-.go>lum-halo,.suiv>lum-halo,.actif>lum-halo,.puces [aria-pressed="true"]>lum-halo{background:radial-gradient(circle 110px at var(--x) var(--y),rgba(255,255,255,.75),rgba(255,255,255,.2) 45%,transparent)}
-input.presse,textarea.presse{background-image:radial-gradient(circle 130px at var(--x) var(--y),rgba(255,190,90,.45),transparent)}
+.go>lum-halo,.suiv>lum-halo,.actif>lum-halo,.puces [aria-pressed="true"]>lum-halo{background:radial-gradient(circle 110px at var(--x) var(--y),rgba(255,255,255,.6),rgba(255,255,255,.18) 45%,transparent)}
+input.presse,textarea.presse{background-image:radial-gradient(circle 130px at var(--x) var(--y),#fff,rgba(255,255,255,.7) 35%,rgba(110,120,150,.14))}
 .cherche{transition:transform 160ms cubic-bezier(.23,1,.32,1)}
 .presse,.presse:active{transform:scale(1.05)}.go.presse,.go.presse:active,.nav button.presse:active{transform:scale(1.02)}input.presse,textarea.presse{transform:none}
 .pages{touch-action:none}.pages.tire button{transform:none!important}
@@ -315,6 +315,10 @@ input.presse,textarea.presse{background-image:radial-gradient(circle 130px at va
 .succes path{stroke-dasharray:22;stroke-dashoffset:22;animation:trace .35s .18s cubic-bezier(.23,1,.32,1) forwards}
 @keyframes succes{0%{opacity:0;transform:scale(.8)}18%,80%{opacity:1;transform:none}100%{opacity:0}}
 @keyframes trace{to{stroke-dashoffset:0}}
+/* Fond des fenêtres à part : un fondu sur .calque lui-même couperait le flou de la fenêtre jusqu'à la fin de l'animation. */
+.calque{background:none}.calque::before{content:'';position:absolute;inset:0;z-index:-1;background:rgba(30,34,48,.22);animation:assombrir .32s cubic-bezier(.32,.72,0,1)}
+.calque.sortie::before{animation:assombrir .22s cubic-bezier(.32,.72,0,1) reverse forwards}
+@keyframes assombrir{from{opacity:0}}
 @media (prefers-reduced-motion:reduce){.presse,.presse:active{transform:none!important}}
 @media (prefers-reduced-motion:reduce){.ecran{animation:none}button:active,.tuile:active{transform:none}.creneau{transition:none}.annulation{transform:none!important}}
 @media (prefers-reduced-transparency:reduce){.verre,.pastille,.filtres,.modal,.pages,.nav button,.fermer-m,.retirer,.src{background:rgba(255,255,255,.94);-webkit-backdrop-filter:none;backdrop-filter:none}}
@@ -1105,8 +1109,8 @@ class RecettesCard extends HTMLElement {
     const m = this._calque.firstChild, z = m.getBoundingClientRect();
     m._de = this._touche ? `translate(${this._touche[0] - z.left - z.width / 2}px,${this._touche[1] - z.top - z.height / 2}px) scale(.2)` : 'scale(.96)';
     const o = { duration: 320, easing: 'cubic-bezier(.32,.72,0,1)' };
-    this._calque.animate([{ opacity: 0, offset: 0 }], o);
-    m.animate([{ transform: m._de, opacity: 0, offset: 0 }], o);
+    m.animate([{ transform: m._de, offset: 0 }], o);
+    m.animate([{ opacity: 0, offset: 0 }], { duration: 90 }); // opaque presque aussitôt : un long fondu laisse la page se lire à travers
   }
 
   _fermerModal() {
@@ -1115,8 +1119,7 @@ class RecettesCard extends HTMLElement {
       const d = m.querySelector('.defile'), haut = d ? d.scrollTop : 0, f = this._calque.cloneNode(false);
       f.classList.add('sortie'); f.appendChild(m); this._calque.after(f); if (d) d.scrollTop = haut;
       const o = { duration: 220, easing: 'cubic-bezier(.32,.72,0,1)', fill: 'forwards' };
-      m.animate([{ transform: m._de || 'scale(.96)', opacity: 0 }], o);
-      f.animate([{ opacity: 0 }], o).onfinish = () => f.remove();
+      m.animate([{ transform: m._de || 'scale(.96)', opacity: 0 }], o).onfinish = () => f.remove();
     }
     this._calque.innerHTML = '';
   }
