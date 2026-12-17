@@ -236,7 +236,7 @@ h1{margin:0;font-size:46px;line-height:1.05;font-weight:800;letter-spacing:-.02e
 .jours{flex:1;min-height:0;display:flex;flex-direction:column;overflow-y:auto}
 .autres{flex:1 0 auto;display:grid;grid-template-columns:repeat(7,minmax(0,1fr));grid-template-rows:auto minmax(180px,1fr) minmax(180px,1fr);column-gap:10px}
 .jour{display:grid;grid-row:span 3;grid-template-rows:subgrid;row-gap:8px;padding:10px}
-.fleches{display:flex;gap:8px}.fleches .pastille{width:44px;padding:0;justify-content:center}.pastille:disabled{opacity:.35}
+.fleches{display:flex;align-items:center;gap:8px;margin-top:8px}.fleches .compte{margin:0;min-width:220px;text-align:center}.fleches .pastille{width:44px;padding:0;justify-content:center}.pastille:disabled{opacity:.35}
 .jour.passe{opacity:.55}.jour.auj{outline:2px solid rgba(214,120,0,.55);outline-offset:-2px}.auj .nomjour b{color:#8a4f00}.auj .nomjour span::before{content:"Aujourd'hui";display:block;font-weight:700;color:#8a4f00}
 .nomjour{display:flex;flex-direction:column;align-items:center;text-align:center;padding:6px 0 2px}.nomjour b{font-size:19px}.nomjour span{font-size:14px;color:var(--t3)}
 .creneau{position:relative;min-height:0;border-radius:16px;display:flex;flex-direction:column;align-items:stretch;background:rgba(255,255,255,.7);overflow:hidden}
@@ -303,10 +303,10 @@ h1{margin:0;font-size:46px;line-height:1.05;font-weight:800;letter-spacing:-.02e
 .puces .pastille[aria-pressed="false"]{background:var(--verre-fort)}.filtres button{background:transparent}.filtres button[aria-pressed="true"]{background:rgba(29,33,39,.09)}.grille-creneaux button[disabled]{background:rgba(0,0,0,.04);box-shadow:none}
 /* Toucher façon iOS : une lumière naît sous le doigt, l'élément grossit un peu au lieu de rétrécir. */
 :where(.eclaire){position:relative;isolation:isolate}
-lum-halo{position:absolute;inset:0;z-index:-1;border-radius:inherit;pointer-events:none;background:radial-gradient(circle 110px at var(--x) var(--y),#fff,rgba(255,255,255,.75) 30%,rgba(110,120,150,.16));transition:opacity .45s}
+lum-halo{position:absolute;inset:0;z-index:-1;border-radius:inherit;pointer-events:none;background:radial-gradient(circle 180px at var(--x) var(--y),rgba(255,255,255,.7),rgba(255,255,255,.32) 45%,rgba(110,120,150,.06));transition:opacity .45s}
 lum-halo.fin{opacity:0}
-.go>lum-halo,.suiv>lum-halo,.actif>lum-halo,.puces [aria-pressed="true"]>lum-halo{background:radial-gradient(circle 110px at var(--x) var(--y),rgba(255,255,255,.6),rgba(255,255,255,.18) 45%,transparent)}
-input.presse,textarea.presse{background-image:radial-gradient(circle 130px at var(--x) var(--y),#fff,rgba(255,255,255,.7) 35%,rgba(110,120,150,.14))}
+.go>lum-halo,.suiv>lum-halo,.actif>lum-halo,.puces [aria-pressed="true"]>lum-halo{background:radial-gradient(circle 180px at var(--x) var(--y),rgba(255,255,255,.34),rgba(255,255,255,.12) 50%,transparent)}
+input.presse,textarea.presse{background-image:radial-gradient(circle 220px at var(--x) var(--y),rgba(255,255,255,.7),rgba(255,255,255,.32) 45%,rgba(110,120,150,.06))}
 .cherche{transition:transform 160ms cubic-bezier(.23,1,.32,1)}
 .presse,.presse:active{transform:scale(1.05)}.go.presse,.go.presse:active,.nav button.presse:active{transform:scale(1.02)}input.presse,textarea.presse{transform:none}
 .pages{touch-action:none}.pages.tire button{transform:none!important}
@@ -740,8 +740,8 @@ class RecettesCard extends HTMLElement {
     this._vue = 'semaine'; this._origine = 'semaine'; this._eveil(false);
     if (!garder || !this._lundi) { this._lundi = lundiDe(new Date()); this._lundi.setDate(this._lundi.getDate() + 7); }
     this._afficher(`<div class="semaine">
-      <div class="tete"><div><h1 class="t-sem"></h1><p class="compte p-sem"></p></div>
-        <div class="outils"><div class="chips"></div>${this._c.convives ? '<button class="pastille" data-act="idees">Idées</button>' : ''}<div class="fleches"><button class="pastille" data-act="sem-prec" aria-label="Semaine précédente">${svg(I.retour, 20, 2.2)}</button><button class="pastille" data-act="sem-suiv" aria-label="Semaine suivante">${svg(I.suivant, 20, 2.2)}</button></div>${this._c.liste_courses ? `<button class="pastille" data-act="courses-semaine" aria-label="Courses de la semaine">${svg(I.panier)}Courses</button>` : ''}${this._nav('semaine')}</div></div>
+      <div class="tete"><div><h1 class="t-sem"></h1><div class="fleches"><button class="pastille" data-act="sem-prec" aria-label="Semaine précédente">${svg(I.retour, 20, 2.2)}</button><p class="compte p-sem"></p><button class="pastille" data-act="sem-suiv" aria-label="Semaine suivante">${svg(I.suivant, 20, 2.2)}</button></div></div>
+        <div class="outils"><div class="chips"></div>${this._c.convives ? '<button class="pastille" data-act="idees">Idées</button>' : ''}${this._c.liste_courses ? `<button class="pastille" data-act="courses-semaine" aria-label="Courses de la semaine">${svg(I.panier)}Courses</button>` : ''}${this._nav('semaine')}</div></div>
       <div class="jours"></div></div>`);
     this._majEntete();
     this._relu = Date.now();
