@@ -708,6 +708,8 @@ test('listes déroulantes : ouverture, fermeture, filtre par type', async () => 
   assert.ok(liste.hidden);
   assert.strictEqual(sh.querySelectorAll('.grille .tuile').length, 2);
   assert.strictEqual(type.querySelector('b').textContent, 'Entrée');
+  assert.strictEqual(type.querySelector('.ic').textContent, '🥗');
+  assert.ok(type.classList.contains('actif') && !boutons[0].classList.contains('actif'));
 });
 
 test('filtre par personne : noms donnés par la config, étiquettes des recettes', async () => {
@@ -716,6 +718,7 @@ test('filtre par personne : noms donnés par la config, étiquettes des recettes
   await attendre();
   const s = m.carte.shadowRoot;
   s.querySelector('[data-p="Elodie"]').click();
+  assert.ok(s.querySelector('.deroule>button.actif .ic img'));
   assert.strictEqual(s.querySelectorAll('.tuile').length, 2);
   assert.match(s.querySelector('.compte').textContent, /Elodie/);
   s.querySelector('[data-p="tout"]').click();

@@ -24,6 +24,47 @@ const pluriel = (n, mot) => `${n} ${mot}${n > 1 ? 's' : ''}`;
 const JOURS = ['dimanche', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi'];
 const MOIS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
 const TYPES = { entree: 'Entrée', plat: 'Plat', dessert: 'Dessert' }; // étiquettes de la recette
+// Visuels des filtres. Clés des cuisines et des personnes : en minuscules sans accents.
+const ICONES_SAISON = { hiver: '❄️', printemps: '🌸', ete: '☀️', automne: '🍂' };
+const ICONES_TYPE = { entree: '🥗', plat: '🍲', dessert: '🍰' };
+const ICONES_CUISINE = { francaise: '🇫🇷', italienne: '🇮🇹', espagnole: '🇪🇸', portugaise: '🇵🇹', grecque: '🇬🇷', indienne: '🇮🇳', chinoise: '🇨🇳', japonaise: '🇯🇵', coreenne: '🇰🇷', thai: '🇹🇭', thailandaise: '🇹🇭', vietnamienne: '🇻🇳', asiatique: '🥢', mexicaine: '🇲🇽', americaine: '🇺🇸', britannique: '🇬🇧', allemande: '🇩🇪', belge: '🇧🇪', suisse: '🇨🇭', marocaine: '🇲🇦', libanaise: '🇱🇧', orientale: '🧆', antillaise: '🌴', creole: '🌴' };
+// Avatars en relief : dégradés éclairés d'en haut à gauche. En image « data: » pour que leurs identifiants ne se mélangent pas.
+const boule = (id, clair, moyen, fonce) => `<radialGradient id="${id}" cx=".36" cy=".3" r=".8"><stop offset="0" stop-color="${clair}"/><stop offset=".55" stop-color="${moyen}"/><stop offset="1" stop-color="${fonce}"/></radialGradient>`;
+const yeux = (iris, h, cil) => [[25.5, -1], [38.5, 1]].map(([x, c]) => { // h : ouverture ; cil : trait de paupière
+  const bord = `M${x - 3.3} ${31 - c * .2}q3.3 ${-h} 6.6 ${c * .4}`;
+  return `<path d="${bord}q-3.3 ${h} -6.6 ${-c * .4}z" fill="#fff"/><circle cx="${x}" cy="31" r="${Math.min(1.7, h * .55)}" fill="${iris}"/><circle cx="${x + .6}" cy="30.5" r=".55" fill="#fff"/><path d="${bord}" fill="none" stroke="${cil}" stroke-width="1" stroke-linecap="round"/>`;
+}).join('');
+const visage = (defs, corps) => 'data:image/svg+xml,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><defs>${boule('fond', '#ffffff', '#e6ecf4', '#c6d1df')}${defs}<clipPath id="rond"><circle cx="32" cy="32" r="32"/></clipPath></defs><g clip-path="url(#rond)"><circle cx="32" cy="32" r="32" fill="url(#fond)"/>${corps}</g></svg>`);
+const AVATARS = {
+  // casquette, blond très dégarni sur les côtés, sweat à capuche
+  thomas: visage(boule('peau', '#ffe3cb', '#f2c29c', '#d4946a') + boule('haut', '#8fb0d4', '#54779f', '#2f4a6b') + boule('casq', '#ffffff', '#eef1f5', '#b9c3d1'),
+    `<path d="M8 66c1-14 11-19 24-19s23 5 24 19z" fill="url(#haut)"/><path d="M21 49c2 8 20 8 22 0" fill="none" stroke="#2f4a6b" stroke-width="3" stroke-linecap="round"/><path d="M28 54v7M36 54v7" stroke="#e8eef6" stroke-width="1.2" stroke-linecap="round"/>
+    <path d="M27 40h10v9c-2 3-8 3-10 0z" fill="#d9a077"/>
+    <ellipse cx="18.300" cy="33" rx="2.100" ry="3" fill="url(#peau)"/><ellipse cx="45.700" cy="33" rx="2.100" ry="3" fill="url(#peau)"/>
+    <ellipse cx="32" cy="30" rx="14.5" ry="16" fill="url(#peau)"/>
+    <path d="M18 24c-1.5 4-.8 9 .8 11 .5-3 1.200-7 2.700-10zM46 24c1.500 4 .8 9-.8 11-.5-3-1.200-7-2.700-10z" fill="#e2b552"/>
+    <path d="M17.500 23C17 11 24 6 32 6s15 5 14.500 17c-9-3-20-3-29 0z" fill="url(#casq)" stroke="#9aa6b8" stroke-width=".6"/>
+    <path d="M17 22.500c9-4 21-4 30 0 1 2.500-1 4-3 3.200-7-2.500-17-2.500-24 0-2 .8-4-.7-3-3.200z" fill="#e3e8ef" stroke="#8f9cb0" stroke-width=".6"/>
+    <circle cx="32" cy="6.500" r="1.800" fill="#dfe4ec" stroke="#9aa6b8" stroke-width=".5"/><path d="M32 8v11" stroke="#b9c3d1" stroke-width=".8"/>
+    <path d="M22.500 27.200q3-1.600 6-.2M35.500 27q3-1.400 6 .2" fill="none" stroke="#b9893c" stroke-width="1.300" stroke-linecap="round"/>
+    ${yeux('#4f7fae', 2.8, '#9a7240')}
+    <path d="M31.500 33.500q-2 3.500.8 4" fill="none" stroke="#c98660" stroke-width="1.200" stroke-linecap="round"/>
+    <circle cx="22.500" cy="37" r="3" fill="#ee8d7d" opacity=".3"/><circle cx="41.500" cy="37" r="3" fill="#ee8d7d" opacity=".3"/>
+    <path d="M27.500 40.500q4.500 3 9 0" fill="none" stroke="#a8604a" stroke-width="1.500" stroke-linecap="round"/>`),
+  // brune aux cheveux longs, peau mate
+  elodie: visage(boule('peau', '#e6b488', '#c68a5e', '#9d6641') + boule('haut', '#e58577', '#c4574b', '#8d352d') + boule('poil', '#4a4a55', '#1c1b21', '#08080a'),
+    `<path d="M32 5C17 5 12 17 12 31c0 12-1 19-6 24 6 5 15 3 18-2h16c3 5 12 7 18 2-5-5-6-12-6-24C52 17 47 5 32 5z" fill="url(#poil)"/>
+    <path d="M10 66c2-13 11-18 22-18s20 5 22 18z" fill="url(#haut)"/>
+    <path d="M27 40h10v9c-2 4-8 4-10 0z" fill="#ab744d"/>
+    <ellipse cx="32" cy="30" rx="13.500" ry="15.500" fill="url(#peau)"/>
+    <path d="M18 29c-1-13 6-19 14-19s15 6 14 19c-6-1-12-6-14-11-3 5-8 9-14 11z" fill="url(#poil)"/>
+    <path d="M20 17c3-6 9-8 14-7M45 36c.5 7 2 12 5 15M19 36c-.5 7-2 12-5 15" fill="none" stroke="#5d5d6e" stroke-width="1.200" stroke-linecap="round" opacity=".7"/>
+    <path d="M22.500 27q3-1.800 6-.4M35.500 26.600q3-1.400 6 .4" fill="none" stroke="#17151a" stroke-width="1.100" stroke-linecap="round"/>
+    ${yeux('#3b2314', 3.3, '#111014')}
+    <path d="M31.500 33.500q-1.600 3 .9 3.600" fill="none" stroke="#98603c" stroke-width="1.100" stroke-linecap="round"/>
+    <circle cx="23" cy="36.500" r="3" fill="#d2604f" opacity=".3"/><circle cx="41" cy="36.500" r="3" fill="#d2604f" opacity=".3"/>
+    <path d="M26.500 39q3 .200 5.500 1 2.500-.800 5.500-1-1.500 4.500-5.500 4.500t-5.500-4.500z" fill="#a9443f"/>`),
+};
 const CRENEAUX = { midi: [12, 0, 'Midi'], soir: [19, 30, 'Soir'] };
 const MAISON = ['sel', 'poivre', 'huile', "huile d'olive", 'sucre', 'farine', 'eau']; // « toujours à la maison » : décochés par défaut
 const cleJour = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
@@ -114,7 +155,9 @@ h1{margin:0;font-size:46px;line-height:1.05;font-weight:800;letter-spacing:-.02e
 .rangs{position:relative;z-index:3;display:flex;flex-wrap:wrap;gap:10px;margin:0 0 24px}
 .deroule{position:relative}.deroule>button b{font-weight:700}.deroule>button svg{transform:rotate(90deg);transition:transform .2s}.deroule>button[aria-expanded="true"] svg{transform:rotate(-90deg)}
 .filtres{position:absolute;top:calc(100% + 8px);left:0;min-width:100%;display:flex;flex-direction:column;gap:2px;padding:6px;border-radius:22px;background:#fff;box-shadow:0 10px 32px rgba(0,0,0,.18);transform-origin:top left}.filtres[hidden]{display:none}
-.filtres button{height:44px;flex:none;padding:0 16px;border-radius:16px;display:flex;align-items:center;justify-content:space-between;gap:16px;white-space:nowrap;background:transparent;font-size:15px;font-weight:600;color:#4a5059}
+.deroule>button .ic,.filtres .ic{display:inline-flex;align-items:center;justify-content:center;width:30px;font-size:22px;line-height:1;flex:none}.deroule>button.actif{background:var(--t);color:#fff}
+.filtres .lib{flex:1;text-align:left}
+.filtres button{height:44px;flex:none;padding:0 16px;border-radius:16px;display:flex;align-items:center;justify-content:space-between;gap:12px;white-space:nowrap;background:transparent;font-size:15px;font-weight:600;color:#4a5059}
 .filtres button[aria-pressed="true"]{background:rgba(0,0,0,.07);color:var(--t);font-weight:700}
 .filtres .ici{font-size:12px;font-weight:700;color:#8a4f00}
 .conge-liste{display:flex;flex-direction:column;gap:10px}.conge-ligne{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:14px 20px;border-radius:20px;background:rgba(255,255,255,.7)}.conge-ligne b{display:block;font-size:18px;color:var(--t)}.conge-ligne span{font-size:15px;color:var(--t2)}
@@ -402,7 +445,7 @@ class RecettesCard extends HTMLElement {
     if (!rs.length) return this._afficher(`<div class="centre"><b style="color:var(--t);font-size:22px">Aucune recette</b><span>Les recettes ajoutées apparaîtront ici.</span></div>`);
     const ici = saisonDuMois(new Date().getMonth());
     const cs = this._cuisines();
-    const filtres = rs.length < SEUIL_FILTRES ? '' : `<div class="rangs">${this._liste1('Saison', 'filtre', 'f', [['tout', 'Tout'], ...ORDRE_SAISONS.map((f) => [f, SAISONS[f], f === ici])])}${cs.length < 2 ? '' : this._liste1('Cuisine', 'cuisine', 'c', [['tout', 'Toutes'], ...cs.map((c) => [c, c])])}${this._liste1('Type', 'type', 't', [['tout', 'Tout'], ...Object.entries(TYPES)])}${this._personnes().length ? this._liste1('Personnes', 'personne', 'p', [['tout', 'Toutes'], ...this._personnes().map((p) => [p, p])]) : ''}</div>`;
+    const filtres = rs.length < SEUIL_FILTRES ? '' : `<div class="rangs">${this._liste1('Saison', 'filtre', 'f', [['tout', 'Tout', '🗓️'], ...ORDRE_SAISONS.map((f) => [f, SAISONS[f], ICONES_SAISON[f], f === ici])])}${cs.length < 2 ? '' : this._liste1('Cuisine', 'cuisine', 'c', [['tout', 'Toutes', '🌍'], ...cs.map((c) => [c, c, ICONES_CUISINE[sansAccent(c)] || '🍴'])])}${this._liste1('Type de plat', 'type', 't', [['tout', 'Tout', '🍽️'], ...Object.entries(TYPES).map(([v, lib]) => [v, lib, ICONES_TYPE[v]])])}${this._personnes().length ? this._liste1('Personnes', 'personne', 'p', [['tout', 'Toutes', '👥'], ...this._personnes().map((p) => [p, p, AVATARS[sansAccent(p)] ? `<img src="${AVATARS[sansAccent(p)]}" width="30" height="30" alt="">` : '🙂'])]) : ''}</div>`;
     this._afficher(`<div class="liste">
       <div class="tete"><div><h1>Recettes</h1><p class="compte"></p></div>
         <div class="outils"><div class="chips"></div><button class="pastille" data-act="importer">Importer un lien</button>
@@ -414,7 +457,7 @@ class RecettesCard extends HTMLElement {
 
   // Une liste déroulante : un bouton (choix en cours) et ses options, masquées.
   _liste1(titre, act, attr, options) {
-    return `<div class="deroule"><button class="pastille" data-act="menu" aria-expanded="false">${titre} : <b></b>${svg(I.suivant, 16, 2.4)}</button><div class="filtres" role="group" aria-label="${titre}" hidden>${options.map(([v, lib, deSaison]) => `<button data-act="${act}" data-${attr}="${esc(v)}"><span class="lib">${esc(lib)}</span>${deSaison ? '<span class="ici">de saison</span>' : ''}</button>`).join('')}</div></div>`;
+    return `<div class="deroule"><button class="pastille" data-act="menu" aria-expanded="false"><span class="ic" aria-hidden="true"></span>${titre} : <b></b>${svg(I.suivant, 16, 2.4)}</button><div class="filtres" role="group" aria-label="${titre}" hidden>${options.map(([v, lib, icone, deSaison]) => `<button data-act="${act}" data-${attr}="${esc(v)}"><span class="ic" aria-hidden="true">${icone}</span><span class="lib">${esc(lib)}</span>${deSaison ? '<span class="ici">de saison</span>' : ''}</button>`).join('')}</div></div>`;
   }
 
   // Ouvre la liste donnée (la referme si elle est ouverte) et ferme les autres ; `null` ferme tout.
@@ -451,7 +494,11 @@ class RecettesCard extends HTMLElement {
     this._root.querySelectorAll('.filtres button').forEach((b) => {
       const d = b.dataset, ok = choix[d.act] === (d.f || d.c || d.t || d.p);
       b.setAttribute('aria-pressed', String(!cherche && ok));
-      if (ok) b.closest('.deroule').querySelector('b').textContent = b.querySelector('.lib').textContent;
+      if (!ok) return;
+      const bouton = b.closest('.deroule').firstElementChild;
+      bouton.querySelector('b').textContent = b.querySelector('.lib').textContent;
+      bouton.querySelector('.ic').innerHTML = b.querySelector('.ic').innerHTML;
+      bouton.classList.toggle('actif', !cherche && choix[d.act] !== 'tout');
     });
     this._root.querySelector('.compte').textContent = cherche ? pluriel(n, 'résultat')
       : (f === 'tout' ? pluriel(n, 'recette') : `${pluriel(n, 'recette')} ${f === ici ? 'de saison' : 'pour ' + POUR_SAISON[f]}`) + (c === 'tout' ? '' : ` · ${c}`) + (t === 'tout' ? '' : ` · ${TYPES[t]}`) + (p === 'tout' ? '' : ` · ${p}`);
