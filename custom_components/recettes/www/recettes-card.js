@@ -279,8 +279,28 @@ h1{margin:0;font-size:46px;line-height:1.05;font-weight:800;letter-spacing:-.02e
 .attente{margin:0;padding:48px 0;text-align:center;font-size:18px;color:var(--t2)}
 .pied{display:flex;align-items:center;gap:12px}.pied .go{flex:none;padding:0 28px}.pied .info{flex:1;font-size:15px;color:var(--t2)}
 .cases,.ingr ul,.liste,.texte,.jours{scrollbar-width:none}.cases::-webkit-scrollbar,.ingr ul::-webkit-scrollbar,.liste::-webkit-scrollbar,.texte::-webkit-scrollbar{display:none}
+/* Verre façon Apple. Le flou est réservé à ce qui flotte (boutons, menus, fenêtres, panneaux) : les tuiles et les cases,
+   nombreuses, ne sont que translucides, et rien de flou n'est posé sur du flou (tablette). */
+.page{--verre:rgba(255,255,255,.48);--verre-fort:rgba(255,255,255,.68);--flou:blur(24px) saturate(1.8);--bord:inset 0 1px 0 rgba(255,255,255,.95),inset 0 0 0 1px rgba(255,255,255,.55);--ombre:0 8px 24px rgba(31,38,68,.12)}
+.voile,.page.soir .voile{background:radial-gradient(45% 55% at 8% 12%,rgba(255,159,10,.30),transparent 70%),radial-gradient(40% 55% at 92% 8%,rgba(94,152,255,.28),transparent 70%),radial-gradient(50% 60% at 78% 96%,rgba(255,105,140,.24),transparent 70%),radial-gradient(45% 55% at 16% 92%,rgba(72,199,142,.24),transparent 70%),rgba(244,246,250,.5)}
+.page.soir .voile{background-color:rgba(226,229,238,.62)}
+.verre{background:var(--verre);-webkit-backdrop-filter:var(--flou);backdrop-filter:var(--flou);box-shadow:var(--bord),var(--ombre)}
+.pastille,.fermer-m,.retirer,.src,.pages,.nav button{background:var(--verre);-webkit-backdrop-filter:var(--flou);backdrop-filter:var(--flou);box-shadow:var(--bord),0 4px 14px rgba(31,38,68,.10)}
+.pages i,.onglets button[aria-selected="true"]{background:var(--verre-fort);box-shadow:var(--bord),0 2px 8px rgba(31,38,68,.12)}
+.deroule>button.actif,.puces .pastille[aria-pressed="true"]{background:rgba(29,33,39,.82);box-shadow:inset 0 1px 0 rgba(255,255,255,.25),var(--ombre)}
+.go,.nav .suiv{background:linear-gradient(180deg,rgba(255,184,72,.95),rgba(255,149,0,.88));box-shadow:inset 0 1px 0 rgba(255,255,255,.65),0 8px 20px rgba(255,149,0,.30)}
+.quitter{background:linear-gradient(180deg,#ff6b62,#ff3b30);box-shadow:inset 0 1px 0 rgba(255,255,255,.5),0 4px 14px rgba(255,59,48,.35)}
+.filtres,.modal{background:var(--verre-fort);-webkit-backdrop-filter:blur(40px) saturate(1.8);backdrop-filter:blur(40px) saturate(1.8);box-shadow:var(--bord),0 20px 60px rgba(31,38,68,.22)}
+.calque{background:rgba(30,34,48,.22)}
+.annulation{background:rgba(29,33,39,.72);-webkit-backdrop-filter:var(--flou);backdrop-filter:var(--flou);box-shadow:inset 0 1px 0 rgba(255,255,255,.2),var(--ombre)}
+.creneau,.conge-ligne,.mini,.grille-creneaux button,.article,.idee,.libre input,.m-champ{background:var(--verre);box-shadow:var(--bord)}
+.libre input,.m-champ{background:var(--verre-fort)}
+.modal .pastille,.filtres button,.idee .pastille{-webkit-backdrop-filter:none;backdrop-filter:none}
+.cherche:focus-within,.libre input:focus,.m-champ:focus{box-shadow:inset 0 0 0 2px var(--acc)}
+.creneau.porte{background:rgba(255,255,255,.92);box-shadow:0 14px 32px rgba(0,0,0,.25)}.creneau.ajout{background:rgba(255,255,255,.18);box-shadow:none}.creneau.cible{background:rgba(255,159,10,.18)}
+.puces .pastille[aria-pressed="false"]{background:var(--verre-fort)}.filtres button{background:transparent}.filtres button[aria-pressed="true"]{background:rgba(29,33,39,.09)}.grille-creneaux button[disabled]{background:rgba(0,0,0,.04);box-shadow:none}
 @media (prefers-reduced-motion:reduce){.ecran{animation:none}button:active,.tuile:active{transform:none}.creneau{transition:none}.annulation{transform:none!important}}
-@media (prefers-reduced-transparency:reduce){.verre,.pastille{background:rgba(255,255,255,.94);-webkit-backdrop-filter:none;backdrop-filter:none}}
+@media (prefers-reduced-transparency:reduce){.verre,.pastille,.filtres,.modal,.pages,.nav button,.fermer-m,.retirer,.src{background:rgba(255,255,255,.94);-webkit-backdrop-filter:none;backdrop-filter:none}}
 `;
 
 // État du mode cuisine, gardé si la page est quittée par un glissement (même WebView).
