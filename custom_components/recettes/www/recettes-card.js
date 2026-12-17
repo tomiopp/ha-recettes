@@ -225,7 +225,7 @@ h1{margin:0;font-size:46px;line-height:1.05;font-weight:800;letter-spacing:-.02e
 .nav .suiv{background:var(--acc);color:#231400;font-weight:800}
 .nav button[disabled]{opacity:.45}
 .chips{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}.chips:empty{display:none}
-.tete{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-bottom:24px}.tete h1{margin:0}.tete .chips,.droite .chips{margin-top:0}
+.tete{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;margin-bottom:24px}.tete h1{margin:0}.tete .chips,.droite .chips{margin-top:0}
 .quitter{flex:none;width:52px;height:52px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;background:#FF3B30;color:#fff;box-shadow:0 2px 8px rgba(255,59,48,.35)}
 .chip{font-variant-numeric:tabular-nums;font-weight:700}.chip.annuler{background:rgba(255,105,97,.2);color:#8a1f18}
 .compte:empty::before{content:"\\a0"}
