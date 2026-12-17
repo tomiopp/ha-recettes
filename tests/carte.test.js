@@ -666,3 +666,22 @@ test('import depuis un lien : aperçu corrigeable, enregistrement par ajouter, e
   assert.deepStrictEqual([a.nom, a.parts, a.cuisson_min, a.source, a.photo_url, a.etapes], ['Gratin', 4, 40, 'https://exemple.fr/g', 'https://exemple.fr/g.jpg', ['Couper.', 'Cuire.']]);
   assert.strictEqual(sh.querySelector('.modal'), null);
 });
+
+test('congélateur : page dédiée, vide puis avec ses repas, « Sorti » retire l\'article', async () => {
+  const appels = []; let items = [];
+  const m = monter(async (d, s, data, cible) => {
+    appels.push([d, s, data, cible]);
+    if (s === 'get_items') return { response: { 'todo.congel': { items } } };
+    if (s === 'remove_item') { items = items.filter((i) => i.uid !== data.item); return {}; }
+    return { response: { recettes: [PLAT] } };
+  }, { calendrier: 'calendar.repas', congelateur: 'todo.congel' }, { callApi: async () => [], callWS: async () => ({}) });
+  await attendre(); await attendre();
+  const sh = m.carte.shadowRoot;
+  sh.querySelector('[data-act="p-congel"]').click(); await attendre(); await attendre();
+  assert.match(sh.querySelector('.conge-liste').textContent, /Le congélateur est vide/);
+  items = [{ uid: 'i1', summary: 'Osso buco', description: 'recette:abc · congelé le 3/12' }];
+  sh.querySelector('[data-act="p-congel"]').click(); await attendre(); await attendre();
+  assert.match(sh.querySelector('.conge-liste').textContent, /Osso buco.*congelé le 3\/12/);
+  sh.querySelector('[data-act="congel-sorti"]').click(); await attendre(); await attendre(); await attendre();
+  assert.match(sh.querySelector('.conge-liste').textContent, /est vide/);
+});

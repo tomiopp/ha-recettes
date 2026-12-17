@@ -65,6 +65,8 @@ congelateur: todo.congelateur      # facultatif : liste HA « un article = un re
 
 **Parts** : la fiche recalcule les quantités (`+` / `−`). Un repas posé dans le planning garde ses parts dans la description de l'évènement : `recette:<id> parts:6`. Seul le nombre en tête de ligne est multiplié ; les quantités écrites dans les étapes ne le sont pas.
 
+**Congélateur** : si `congelateur` est donné, une page « Congélateur » à côté de Planning et Recettes liste les repas congelés (« Sorti » retire l'article).
+
 **Restes** (écran Idées) : seulement pour les plats portant l'une des étiquettes `mijoté`, `gratin`, `sauce`, `curry`, `soupe` ou `ragoût` (viande grillée ou poêlée : non), et jamais pour `pâtes`. Une cuisson qui a ses restes est proposée pour 2 × `convives`.
 
 **Congélateur** : en fin de mode cuisine, on choisit combien de repas congeler ; un créneau vide propose « Du congélateur » (`recette:<id> congele` dans l'évènement ; retirer le repas du planning le remet dans la liste).

@@ -105,6 +105,7 @@ h1{margin:0;font-size:46px;line-height:1.05;font-weight:800;letter-spacing:-.02e
 .filtres button{height:44px;padding:0 20px;border-radius:22px;display:inline-flex;align-items:center;gap:8px;background:transparent;font-size:15px;font-weight:600;color:#4a5059}
 .filtres button[aria-pressed="true"]{background:#fff;box-shadow:0 1px 4px rgba(0,0,0,.08);color:var(--t);font-weight:700}
 .filtres .ici{font-size:12px;font-weight:700;color:#8a4f00}
+.conge-liste{display:flex;flex-direction:column;gap:10px}.conge-ligne{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:14px 20px;border-radius:20px;background:rgba(255,255,255,.7)}.conge-ligne b{display:block;font-size:18px;color:var(--t)}.conge-ligne span{font-size:15px;color:var(--t2)}
 .vide{grid-column:1/-1;padding:64px 0;display:flex;flex-direction:column;align-items:center;gap:16px;font-size:18px;color:var(--t2)}
 .grille{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:20px}
 .tuile{display:flex;flex-direction:column;text-align:left;padding:0;overflow:hidden}
@@ -393,7 +394,20 @@ class RecettesCard extends HTMLElement {
 
   _nav(actif) {
     if (!this._c.calendrier) return '';
-    return `<div class="pages" role="group" aria-label="Page"><button data-act="p-semaine" aria-pressed="${actif === 'semaine'}">Planning</button><button data-act="p-recettes" aria-pressed="${actif === 'liste'}">Recettes</button></div>`;
+    return `<div class="pages" role="group" aria-label="Page"><button data-act="p-semaine" aria-pressed="${actif === 'semaine'}">Planning</button><button data-act="p-recettes" aria-pressed="${actif === 'liste'}">Recettes</button>${this._c.congelateur ? `<button data-act="p-congel" aria-pressed="${actif === 'congel'}">Congélateur</button>` : ''}</div>`;
+  }
+
+  // Page Congélateur : la liste HA, un article = un repas pour la famille.
+  async _congelo() {
+    this._vue = 'congel'; this._eveil(false);
+    this._afficher(`<div class="liste"><div class="tete"><div><h1>Congélateur</h1><p class="compte"></p></div><div class="outils">${this._nav('congel')}</div></div><div class="conge-liste"></div></div>`);
+    let items;
+    try { items = (await this._hass.callService('todo', 'get_items', { status: ['needs_action'] }, { entity_id: this._c.congelateur }, false, true)).response[this._c.congelateur].items; } catch (err) { items = null; }
+    const z = this._root.querySelector('.conge-liste'); if (!z || this._vue !== 'congel') return;
+    this._root.querySelector('.compte').textContent = !items ? '' : items.length ? `${items.length} repas` : 'Vide';
+    z.innerHTML = !items ? '<div class="vide">Liste du congélateur indisponible</div>'
+      : !items.length ? '<div class="vide">Le congélateur est vide</div>'
+      : items.map((i) => `<div class="conge-ligne"><div><b>${esc(i.summary)}</b><span>${esc((i.description || '').split(' · ')[1] || '')}</span></div><button class="pastille" data-act="congel-sorti" data-uid="${esc(i.uid)}">Sorti</button></div>`).join('');
   }
 
   // ---- Planning : calendrier local HA, un évènement par repas ----
@@ -970,6 +984,8 @@ class RecettesCard extends HTMLElement {
     else if (act === 'p-semaine') this._semaine();
     else if (act === 'sem-prec' || act === 'sem-suiv') this._changerSemaine(act === 'sem-suiv' ? 1 : -1);
     else if (act === 'p-recettes') this._liste();
+    else if (act === 'p-congel') this._congelo();
+    else if (act === 'congel-sorti') this._hass.callService('todo', 'remove_item', { item: b.dataset.uid }, { entity_id: this._c.congelateur }).then(() => this._congelo(), () => this._message('Impossible de retirer ce repas de la liste.'));
     else if (act === 'choisir') this._choisir(b.dataset.jour, b.dataset.cr);
     else if (act === 'fermer-modal') this._fermerModal();
     else if (act === 'poser-recette') { const x = this._recettes.find((y) => y.id === b.dataset.id); if (x) this._poser(this._cible.jour, this._cible.cr, x.nom, 'recette:' + x.id + this._suffixe(this._defaut(x))); }
