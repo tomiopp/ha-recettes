@@ -750,6 +750,41 @@ test('fenêtres : toucher à côté ferme, pas dedans ni après un glissé parti
   appui(calque); clic(calque); assert.ok(!calque.firstChild);
 });
 
+test('toucher façon iOS : lumière, onglet glissé, photo qui vole et revient, coche des courses', async () => {
+  const rs = [{ ...RECETTE, photo: '/local/recettes/0123456789abcdef.webp' }];
+  const m = monter(async (d, s) => (s === 'lister' ? { response: { recettes: rs } } : {}), { calendrier: 'calendar.repas' }, { callApi: async () => [] });
+  const vols = [];
+  m.w.Element.prototype.animate = function (images) { const a = { images }; vols.push({ el: this, a }); return a; };
+  await attendre(); await attendre();
+  const s = m.carte.shadowRoot;
+  const geste = (el, type, x) => el.dispatchEvent(new m.w.MouseEvent(type, { bubbles: true, composed: true, clientX: x, clientY: 0 }));
+  // lumière : présente sous le doigt, éteinte au lâcher, texte du bouton inchangé
+  const onglet = () => s.querySelector('[data-act="p-recettes"]');
+  geste(onglet(), 'pointerdown', 5);
+  assert.ok(onglet().classList.contains('presse') && onglet().querySelector('lum-halo'));
+  geste(onglet(), 'pointerup', 5);
+  assert.ok(!onglet().classList.contains('presse') && onglet().querySelector('lum-halo.fin'));
+  // glisser la pastille de Planning jusqu'à Recettes ouvre la page
+  const boutons = [...s.querySelectorAll('.pages button')];
+  boutons.forEach((b, i) => { b.getBoundingClientRect = () => ({ left: i * 100, width: 100, top: 0, height: 44 }); });
+  geste(boutons[0], 'pointerdown', 50); geste(boutons[0], 'pointermove', 150); geste(boutons[0], 'pointerup', 150);
+  await attendre();
+  assert.ok(s.querySelector('.liste'));
+  // la photo vole vers la fiche puis revient sur la tuile
+  s.querySelector('.tuile').click();
+  assert.ok(s.querySelector('.envol') && s.querySelector('.media').style.opacity === '0');
+  const finir = () => vols.filter((v) => v.el.className === 'envol' && v.a.onfinish).forEach((v) => { const f = v.a.onfinish; v.a.onfinish = null; f(); });
+  finir(); finir();
+  assert.ok(!s.querySelector('.envol') && s.querySelector('.media').style.opacity === '');
+  s.querySelector('.media [data-act="liste"]').click();
+  assert.ok(s.querySelector('.envol') && s.querySelector('.media')); // pas d'écran d'attente entre les deux
+  await attendre(); finir(); finir();
+  assert.ok(s.querySelector('.tuile') && !s.querySelector('.envol'));
+  // envoi réussi : la coche apparaît
+  m.carte._reussite();
+  assert.ok(s.querySelector('.succes path'));
+});
+
 test('filtre par personne : noms donnés par la config, étiquettes des recettes', async () => {
   const rs = Array.from({ length: 12 }, (_, i) => ({ ...RECETTE, id: 'r' + i, nom: 'R' + i, saisons: [], tags: ['plat', i < 2 ? 'Elodie' : 'Thomas'] }));
   const m = monter(async () => ({ response: { recettes: rs } }), { personnes: ['Thomas', 'Elodie'] });

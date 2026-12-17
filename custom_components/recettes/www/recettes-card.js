@@ -67,6 +67,8 @@ const AVATARS = {
 };
 const TRIS = { az: ['A → Z', '🔤'], recent: ['Récentes', '🆕'], rapide: ['Plus rapides', '⚡'], oublie: ['Pas faites depuis longtemps', '🕰️', 'Oubliées'] }; // 3e : libellé court du bouton
 const tempsTotal = (r) => (r.preparation_min || 0) + (r.cuisson_min || 0);
+// Éléments qui s'éclairent sous le doigt.
+const ECLAIRES = '.pastille:not(span), .pages button, .filtres button, .go, .fermer-m, .nav button, .onglets button, .retirer, .grille-creneaux button, .libre input, .m-champ, .parts button';
 const CRENEAUX = { midi: [12, 0, 'Midi'], soir: [19, 30, 'Soir'] };
 const MAISON = ['sel', 'poivre', 'huile', "huile d'olive", 'sucre', 'farine', 'eau']; // « toujours à la maison » : décochés par défaut
 const cleJour = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
@@ -299,6 +301,21 @@ h1{margin:0;font-size:46px;line-height:1.05;font-weight:800;letter-spacing:-.02e
 .cherche:focus-within,.libre input:focus,.m-champ:focus{box-shadow:inset 0 0 0 2px var(--acc)}
 .creneau.porte{background:rgba(255,255,255,.92);box-shadow:0 14px 32px rgba(0,0,0,.25)}.creneau.ajout{background:rgba(255,255,255,.18);box-shadow:none}.creneau.cible{background:rgba(255,159,10,.18)}
 .puces .pastille[aria-pressed="false"]{background:var(--verre-fort)}.filtres button{background:transparent}.filtres button[aria-pressed="true"]{background:rgba(29,33,39,.09)}.grille-creneaux button[disabled]{background:rgba(0,0,0,.04);box-shadow:none}
+/* Toucher façon iOS : une lumière naît sous le doigt, l'élément grossit un peu au lieu de rétrécir. */
+:where(.eclaire){position:relative;isolation:isolate}
+lum-halo{position:absolute;inset:0;z-index:-1;border-radius:inherit;pointer-events:none;background:radial-gradient(circle 110px at var(--x) var(--y),rgba(255,190,90,.8),rgba(255,190,90,.28) 45%,transparent);transition:opacity .45s}
+lum-halo.fin{opacity:0}
+.go>lum-halo,.suiv>lum-halo,.actif>lum-halo,.puces [aria-pressed="true"]>lum-halo{background:radial-gradient(circle 110px at var(--x) var(--y),rgba(255,255,255,.75),rgba(255,255,255,.2) 45%,transparent)}
+input.presse,textarea.presse{background-image:radial-gradient(circle 130px at var(--x) var(--y),rgba(255,190,90,.45),transparent)}
+.cherche{transition:transform 160ms cubic-bezier(.23,1,.32,1)}
+.presse,.presse:active{transform:scale(1.05)}.go.presse,.go.presse:active,.nav button.presse:active{transform:scale(1.02)}input.presse,textarea.presse{transform:none}
+.pages{touch-action:none}.pages.tire button{transform:none!important}
+.envol{position:absolute;z-index:4;pointer-events:none;background:#dfe3e8 center/cover no-repeat}
+.succes{position:absolute;left:50%;top:50%;width:120px;height:120px;margin:-60px;z-index:7;display:flex;align-items:center;justify-content:center;border-radius:34px;color:#1f8f47;background:rgba(255,255,255,.82);-webkit-backdrop-filter:blur(30px) saturate(1.8);backdrop-filter:blur(30px) saturate(1.8);box-shadow:0 20px 60px rgba(31,38,68,.22);pointer-events:none;animation:succes 1.3s both}
+.succes path{stroke-dasharray:22;stroke-dashoffset:22;animation:trace .35s .18s cubic-bezier(.23,1,.32,1) forwards}
+@keyframes succes{0%{opacity:0;transform:scale(.8)}18%,80%{opacity:1;transform:none}100%{opacity:0}}
+@keyframes trace{to{stroke-dashoffset:0}}
+@media (prefers-reduced-motion:reduce){.presse,.presse:active{transform:none!important}}
 @media (prefers-reduced-motion:reduce){.ecran{animation:none}button:active,.tuile:active{transform:none}.creneau{transition:none}.annulation{transform:none!important}}
 @media (prefers-reduced-transparency:reduce){.verre,.pastille,.filtres,.modal,.pages,.nav button,.fermer-m,.retirer,.src{background:rgba(255,255,255,.94);-webkit-backdrop-filter:none;backdrop-filter:none}}
 `;
@@ -365,6 +382,10 @@ class RecettesCard extends HTMLElement {
     this._tri = f && Object.hasOwn(TRIS, f.o) ? f.o : 'az';
     this._page.addEventListener('pointerdown', (e) => { this._basSur = e.target; });
     this._page.addEventListener('click', (e) => this._clic(e));
+    this._page.addEventListener('pointerdown', (e) => { this._eclairer(e); this._prendreOnglet(e); });
+    this._page.addEventListener('pointermove', (e) => { this._suivreLueur(e); this._tirerOnglet(e); });
+    this._page.addEventListener('pointerup', (e) => { this._eteindre(); this._lacherOnglet(e, true); });
+    this._page.addEventListener('pointercancel', (e) => { this._eteindre(); this._lacherOnglet(e, false); });
     // Taper ne reconstruit que la grille : le champ garde le focus et le clavier reste ouvert.
     this._page.addEventListener('input', (e) => {
       if (!e.target.matches) return;
@@ -395,7 +416,7 @@ class RecettesCard extends HTMLElement {
     this._page.addEventListener('pointercancel', (e) => this._lacher(e, false));
     this._page.addEventListener('contextmenu', (e) => { if (e.target.closest && e.target.closest('.creneau')) e.preventDefault(); }); // menu de l'appui long
     // Repas soulevé : ni défilement ni changement de page pendant qu'on le déplace.
-    for (const t of ['touchmove', 'touchend']) this._page.addEventListener(t, (e) => { if (this._port && this._port.actif) { if (e.cancelable) e.preventDefault(); e.stopPropagation(); } }, { passive: false });
+    for (const t of ['touchmove', 'touchend']) this._page.addEventListener(t, (e) => { if ((this._port && this._port.actif) || (this._tab && this._tab.actif)) { if (e.cancelable) e.preventDefault(); e.stopPropagation(); } }, { passive: false });
     this._majSoir();
     this._charger();
   }
@@ -406,7 +427,7 @@ class RecettesCard extends HTMLElement {
   }
 
   async _charger() {
-    this._afficher(`<div class="centre">Chargement des recettes…</div>`);
+    if (!this._recettes) this._afficher(`<div class="centre">Chargement des recettes…</div>`);
     try {
       const rep = await this._hass.callService('recettes', 'lister', {}, undefined, false, true);
       const sur = (u) => (/^\/local\/recettes\/[0-9a-f]{16}\.(webp|jpg|mp4)$/.test(u || '') ? u : undefined); // adresses du module seulement
@@ -418,7 +439,7 @@ class RecettesCard extends HTMLElement {
     }
     const s = lireSession();
     const r = s && this._recettes.find((x) => x.id === s.id);
-    if (r) this._cuisine(r, s); else if (this._origine === 'liste' || !this._c.calendrier) this._liste(); else this._semaine(true);
+    if (r) this._cuisine(r, s); else if (this._origine === 'liste' || !this._c.calendrier) this._liste(); else return this._semaine(true);
   }
 
   _afficher(html, fond) {
@@ -435,9 +456,119 @@ class RecettesCard extends HTMLElement {
     const de = this._onglet; this._onglet = b.dataset.act;
     b.insertAdjacentHTML('afterbegin', '<i></i>');
     const avant = de && de !== this._onglet && this._root.querySelector(`.pages [data-act="${de}"]`), p = b.firstChild;
+    const lache = this._lacheA; this._lacheA = null;
     if (!avant) return;
     if (!p.animate || sansMouvement()) return;
+    const z = b.getBoundingClientRect();
+    if (lache != null) return void p.animate([{ transform: `translateX(${lache - z.left - z.width / 2}px) scale(1.06)` }, { transform: 'none' }], { duration: 250, easing: 'cubic-bezier(.32,.72,0,1)' });
     p.animate([{ transform: `translateX(${avant.offsetLeft - b.offsetLeft}px)`, width: `${avant.offsetWidth}px` }, { transform: 'none', width: `${b.offsetWidth}px` }], { duration: 250, easing: 'cubic-bezier(.77,0,.175,1)' });
+  }
+
+  _eclairer(e) {
+    const el = e.target.closest && e.target.closest(ECLAIRES); if (!el || el.disabled) return;
+    this._eteindre();
+    let halo = null;
+    el.classList.add('presse', 'eclaire');
+    if (!el.matches('input,textarea')) { halo = document.createElement('lum-halo'); el.appendChild(halo); }
+    this._lum = { el, halo, id: e.pointerId }; this._suivreLueur(e);
+  }
+
+  _suivreLueur(e) {
+    const l = this._lum; if (!l || e.pointerId !== l.id) return;
+    const z = l.el.getBoundingClientRect();
+    l.el.style.setProperty('--x', `${e.clientX - z.left}px`); l.el.style.setProperty('--y', `${e.clientY - z.top}px`);
+  }
+
+  _eteindre() {
+    const l = this._lum; if (!l) return; this._lum = null;
+    l.el.classList.remove('presse');
+    if (l.halo) { l.halo.classList.add('fin'); setTimeout(() => l.halo.remove(), 450); }
+  }
+
+  // La pastille du menu se saisit et se glisse ; l'onglet sous le doigt au lâcher est ouvert.
+  _prendreOnglet(e) {
+    const nav = e.target.closest && e.target.closest('.pages'), p = nav && nav.querySelector('i');
+    this._tab = p ? { nav, p, id: e.pointerId, x: e.clientX, actif: false } : null;
+  }
+
+  _tirerOnglet(e) {
+    const o = this._tab; if (!o || e.pointerId !== o.id) return;
+    if (!o.actif) {
+      if (Math.abs(e.clientX - o.x) < 8) return;
+      o.actif = true; o.de = o.p.parentElement; o.boutons = [...o.nav.querySelectorAll('button')];
+      if (o.nav.setPointerCapture) try { o.nav.setPointerCapture(e.pointerId); } catch (x) { /* pointeur déjà relâché */ }
+      this._eteindre(); o.boutons.forEach((b) => b.classList.remove('eclaire')); o.nav.classList.add('tire');
+    }
+    const milieux = o.boutons.map((b) => { const z = b.getBoundingClientRect(); return z.left + z.width / 2; });
+    o.centre = Math.min(milieux[milieux.length - 1], Math.max(milieux[0], e.clientX));
+    o.vise = o.boutons[milieux.reduce((m, x, i) => (Math.abs(x - o.centre) < Math.abs(milieux[m] - o.centre) ? i : m), 0)];
+    o.p.style.transform = `translateX(${o.centre - milieux[o.boutons.indexOf(o.de)]}px) scale(1.06)`;
+  }
+
+  _lacherOnglet(e, valide) {
+    const o = this._tab; if (!o || e.pointerId !== o.id) return; this._tab = null;
+    if (!o.actif) return;
+    o.nav.classList.remove('tire');
+    if (valide && o.vise !== o.de) { this._lacheA = o.centre; o.vise.click(); } else {
+      const depuis = o.p.style.transform; o.p.style.transform = '';
+      if (o.p.animate && !sansMouvement()) o.p.animate([{ transform: depuis, offset: 0 }], { duration: 250, easing: 'cubic-bezier(.32,.72,0,1)' });
+    }
+    this._finOnglet = Date.now(); // après le clic ci-dessus : seul celui du navigateur est ignoré
+  }
+
+  // ---- La photo passe de la tuile à la fiche, et retour ----
+  _zone(el) {
+    const z = el.getBoundingClientRect(), p = this._page.getBoundingClientRect();
+    return { left: `${z.left - p.left}px`, top: `${z.top - p.top}px`, width: `${z.width}px`, height: `${z.height}px`, borderRadius: `${parseFloat(getComputedStyle(el).borderRadius) || 18}px` };
+  }
+
+  _fantome(photo, zone) {
+    const f = document.createElement('div');
+    if (!f.animate || sansMouvement()) return null;
+    f.className = 'envol'; f.style.backgroundImage = `url("${photo}")`; Object.assign(f.style, zone);
+    this._page.appendChild(f);
+    return f;
+  }
+
+  // La photo vole jusqu'à `cible` (masquée le temps du vol), puis se fond dedans.
+  _voler(f, cible) {
+    const arrivee = this._zone(cible);
+    cible.style.opacity = '0';
+    f.animate([arrivee], { duration: 380, easing: 'cubic-bezier(.32,.72,0,1)', fill: 'forwards' }).onfinish = () => {
+      cible.style.opacity = '';
+      f.animate([{ opacity: 0 }], { duration: 140, fill: 'forwards' }).onfinish = () => f.remove();
+    };
+  }
+
+  _ouvrirFiche(b, x) {
+    const img = b.querySelector('.img, .vign'), de = x.photo && img && this._zone(img);
+    const liste = this._root.querySelector('.liste'); this._defil = liste ? liste.scrollTop : 0;
+    this._rang = [...this._root.querySelectorAll(`[data-act="fiche"][data-id="${x.id}"]`)].indexOf(b);
+    this._fiche(x, +b.dataset.parts || undefined);
+    const f = de && this._fantome(x.photo, de), media = this._root.querySelector('.media');
+    if (f) this._voler(f, media);
+  }
+
+  async _retour() {
+    const r = this._r, media = this._root.querySelector('.media');
+    const f = r && r.photo && media && this._fantome(r.photo, this._zone(media));
+    try { await this._charger(); } catch (err) { if (f) f.remove(); throw err; }
+    const liste = this._root.querySelector('.liste'); if (liste) liste.scrollTop = this._defil || 0; // la tuile revient sous le doigt
+    if (!f) return;
+    const tuile = r && this._root.querySelectorAll(`[data-act="fiche"][data-id="${r.id}"]`)[Math.max(0, this._rang)];
+    const cible = tuile && tuile.querySelector('.img, .vign');
+    if (cible) { const bloc = tuile.closest('.jour') || tuile; if (bloc.getAnimations) bloc.getAnimations().forEach((a) => a.cancel()); }
+    const z = cible && cible.getBoundingClientRect(), p = this._page.getBoundingClientRect();
+    if (z && z.bottom > p.top && z.top < p.bottom) this._voler(f, cible);
+    else f.animate([{ opacity: 0 }], { duration: 200, fill: 'forwards' }).onfinish = () => f.remove();
+  }
+
+  // Grande coche qui se dessine au centre : l'envoi a réussi.
+  _reussite() {
+    const d = document.createElement('div'); d.className = 'succes'; d.setAttribute('aria-hidden', 'true');
+    d.innerHTML = svg(I.coche, 68, 2.6);
+    this._page.appendChild(d);
+    setTimeout(() => d.remove(), 1300);
   }
 
   // Arrivée d'une page : les éléments montent en fondu, l'un après l'autre. Pas rejouée par une simple mise à jour (recherche, retrait).
@@ -951,6 +1082,7 @@ class RecettesCard extends HTMLElement {
     let ok = 0;
     for (const nom of noms) { try { await this._hass.callService('todo', 'add_item', { item: nom }, { entity_id: this._c.liste_courses }); ok++; } catch (err) { /* compté ci-dessous */ } }
     this._fermerModal();
+    if (ok === noms.length) this._reussite();
     this._message(ok === noms.length ? `${ok} article${ok > 1 ? 's' : ''} ajouté${ok > 1 ? 's' : ''} à la liste de courses` : `${ok} sur ${noms.length} articles ajoutés : la liste de courses ne répond pas.`);
   }
 
@@ -1089,6 +1221,8 @@ class RecettesCard extends HTMLElement {
     this._n = n;
     const i = this._root.querySelector('.infos .cp'), l = this._root.querySelector('.ingr ul');
     if (i) i.outerHTML = this._parts(this._r);
+    const chiffre = this._root.querySelector('.infos .parts span');
+    if (chiffre && chiffre.animate && !sansMouvement()) chiffre.animate([{ transform: `translateY(${delta > 0 ? 100 : -100}%)`, opacity: 0, offset: 0 }], { duration: 220, easing: 'cubic-bezier(.23,1,.32,1)' });
     if (l) l.innerHTML = this._mise(this._r, n).ingredients.map((x) => `<li>${emoji(x)}<span>${esc(x.texte)}</span></li>`).join('');
   }
 
@@ -1264,6 +1398,7 @@ class RecettesCard extends HTMLElement {
   }
 
   _clic(e) {
+    if (this._finOnglet && Date.now() - this._finOnglet < 400 && e.target.closest('.pages')) return;
     if (this._lecteur && e.target === this._lecteur) { // toucher n'importe où sur la vidéo, sauf le « clic » qui termine un glissement de la barre
       if (Date.now() - (this._finGlisse || 0) > 500) this._basculerLecture();
       return;
@@ -1280,8 +1415,8 @@ class RecettesCard extends HTMLElement {
     this._touche = e.clientX || e.clientY ? [e.clientX, e.clientY] : [zone.left + zone.width / 2, zone.top + zone.height / 2];
     const act = b.dataset.act, r = this._r;
     if (act === 'recharger') this._charger();
-    else if (act === 'fiche') { const x = this._recettes.find((y) => y.id === b.dataset.id); if (x) this._fiche(x, +b.dataset.parts || undefined); }
-    else if (act === 'liste') this._charger(); // recettes à jour (vidéo remplacée, nouvelle recette)
+    else if (act === 'fiche') { const x = this._recettes.find((y) => y.id === b.dataset.id); if (x) this._ouvrirFiche(b, x); }
+    else if (act === 'liste') this._retour(); // recettes à jour (vidéo remplacée, nouvelle recette)
     else if (act === 'menu') this._derouler(b.parentElement);
     else if (act === 'filtre' || act === 'cuisine' || act === 'type' || act === 'personne' || act === 'tout-filtres') {
       if (act === 'filtre') this._filtre = b.dataset.f; else if (act === 'cuisine') this._cuisineF = b.dataset.c; else if (act === 'type') this._typeF = b.dataset.t; else if (act === 'personne') this._persF = b.dataset.p; else { this._filtre = 'tout'; this._cuisineF = 'tout'; this._typeF = 'tout'; this._persF = 'tout'; }
