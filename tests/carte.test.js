@@ -592,3 +592,77 @@ test('parts : fiche pour les convives, + / −, quantités, rappel en cuisine, p
   sh.querySelector('[data-act="poser-ici"]').click(); await attendre();
   assert.strictEqual(ws.find((x) => x.type === 'calendar/event/create').event.description, 'recette:abc parts:5');
 });
+
+test('courses de la semaine : les habituels configurés sont proposés, décochés ; pas sur la fiche', async () => {
+  const lundi = new Date(); lundi.setHours(12, 0, 0, 0); lundi.setDate(lundi.getDate() - ((lundi.getDay() + 6) % 7) + 7);
+  const evs = [{ uid: 'u1', summary: 'Plat', description: 'recette:abc', start: { dateTime: lundi.toISOString() } }];
+  const m = monter(async (d, s) => (s === 'get_items' ? { response: { 'todo.courses': { items: [] } } } : { response: { recettes: [PLAT] } }),
+    { calendrier: 'calendar.repas', liste_courses: 'todo.courses', habituels: ['Lait'] }, { callApi: async () => evs, callWS: async () => ({}) });
+  await attendre(); await attendre();
+  const sh = m.carte.shadowRoot, box = (n) => [...sh.querySelectorAll('.article')].find((l) => l.querySelector('.n').textContent === n);
+  sh.querySelector('[data-act="courses-semaine"]').click(); await attendre(); await attendre();
+  assert.ok(box('Lait') && !box('Lait').querySelector('input').checked && /habituel/.test(box('Lait').textContent));
+  assert.ok(box('joues').querySelector('input').checked);
+  sh.querySelector('[data-act="fermer-modal"]').click();
+  sh.querySelector('[data-act="fiche"]').click(); sh.querySelector('[data-act="courses"]').click(); await attendre(); await attendre();
+  assert.strictEqual(box('Lait'), undefined);
+});
+
+test('congélateur : fin de cuisine, choix dans un créneau vide, retrait du planning = retour dans la liste', async () => {
+  const appels = [], ws = [], lundi = new Date(); lundi.setHours(12, 0, 0, 0); lundi.setDate(lundi.getDate() - ((lundi.getDay() + 6) % 7) + 7);
+  let evs = [];
+  const m = monter(async (d, s, data, cible) => {
+    appels.push([d, s, data, cible]);
+    if (s === 'get_items') return { response: { 'todo.congel': { items: [{ uid: 'i1', summary: 'Bœuf carottes', description: 'recette:abc · congelé le 3/12' }, { uid: 'i2', summary: 'Bœuf carottes', description: 'recette:abc' }] } } };
+    return { response: { recettes: [PLAT] } };
+  }, { calendrier: 'calendar.repas', congelateur: 'todo.congel' }, { callApi: async () => evs, callWS: async (msg) => { ws.push(msg); if (msg.type === 'calendar/event/create') evs = [{ uid: 'u1', summary: msg.event.summary, description: msg.event.description, start: { dateTime: msg.event.dtstart } }]; return {}; } });
+  await attendre(); await attendre();
+  const sh = m.carte.shadowRoot, ajouts = () => appels.filter((a) => a[1] === 'add_item').map((a) => a[2].item);
+  // fin du mode cuisine : 2 repas
+  sh.querySelector('[data-act="fiche"]') || sh.querySelector('[data-act="p-recettes"]').click();
+  await attendre();
+  const fiche = sh.querySelector('[data-act="fiche"]'); if (fiche) fiche.click(); else m.carte._fiche(PLAT);
+  sh.querySelector('[data-act="cuisiner"]').click();
+  for (let i = 0; i < PLAT.etapes.length; i++) sh.querySelector('[data-act="suiv"]').click();
+  assert.ok(sh.querySelector('[data-act="congel-ok"]'));
+  sh.querySelector('[data-act="congel-plus"]').click(); sh.querySelector('[data-act="congel-ok"]').click(); await attendre(); await attendre();
+  assert.deepStrictEqual(ajouts(), ['Bœuf carottes', 'Bœuf carottes']);
+  assert.match(appels.find((a) => a[1] === 'add_item')[2].description, /^recette:abc · congelé le \d+\/\d+$/);
+  // créneau vide : le repas congelé est proposé avec son nombre, le poser le sort de la liste
+  m.carte._lundi = lundi; await m.carte._semaine(); await attendre(); await attendre();
+  sh.querySelector('[data-act="choisir"]').click(); await attendre(); await attendre();
+  const b = sh.querySelector('[data-act="poser-congel"]'); assert.match(b.textContent, /Bœuf carottes · 2/);
+  b.click(); await attendre(); await attendre();
+  assert.strictEqual(ws.find((x) => x.type === 'calendar/event/create').event.description, 'recette:abc congele');
+  assert.deepStrictEqual(appels.filter((a) => a[1] === 'remove_item').map((a) => a[2].item), ['i1']);
+  // retrait du planning (deux touchers) : le repas retourne dans la liste
+  const avant = ajouts().length;
+  sh.querySelector('[data-act="retirer"]').click(); sh.querySelector('[data-act="retirer"]').click(); await attendre(); await attendre();
+  assert.strictEqual(ajouts().length, avant + 1);
+  assert.strictEqual(appels.filter((a) => a[1] === 'add_item').pop()[2].description, 'recette:abc');
+});
+
+test('import depuis un lien : aperçu corrigeable, enregistrement par ajouter, erreur lisible', async () => {
+  const appels = [];
+  const lue = { nom: 'Gratin', source: 'https://exemple.fr/g', parts: 4, cuisson_min: 40, photo_url: 'https://exemple.fr/g.jpg',
+    ingredients: [{ texte: '600 g de pommes de terre', court: 'pommes de terre' }, { texte: 'sel', court: 'sel' }], etapes: ['Couper.', 'Cuire.'] };
+  const m = monter(async (d, s, data) => {
+    appels.push([d, s, data]);
+    if (s === 'importer') { if (data.url.includes('vide')) throw new Error('Aucune recette trouvée sur cette page.'); return { response: { recette: lue } }; }
+    if (s === 'ajouter') return { response: { id: 'n1' } };
+    return { response: { recettes: [PLAT] } };
+  });
+  await attendre();
+  const sh = m.carte.shadowRoot;
+  sh.querySelector('[data-act="importer"]').click();
+  sh.querySelector('.m-url').value = 'https://exemple.fr/vide'; sh.querySelector('[data-act="import-lire"]').click(); await attendre(); await attendre();
+  assert.match(sh.querySelector('.m-err').textContent, /Aucune recette trouvée/);
+  sh.querySelector('.m-url').value = 'https://exemple.fr/g'; sh.querySelector('[data-act="import-lire"]').click(); await attendre(); await attendre();
+  assert.strictEqual(sh.querySelector('.m-nom').value, 'Gratin');
+  sh.querySelector('.m-ing').value = '600 g de pommes de terre\n\n2 oignons'; // une ligne gardée, une ajoutée, une vide ignorée
+  sh.querySelector('[data-act="import-ok"]').click(); await attendre(); await attendre(); await attendre();
+  const a = JSON.parse(JSON.stringify(appels.find((x) => x[1] === 'ajouter')[2])); // objets d'une autre fenêtre : copie pour comparer
+  assert.deepStrictEqual(a.ingredients, [{ texte: '600 g de pommes de terre', court: 'pommes de terre' }, '2 oignons']);
+  assert.deepStrictEqual([a.nom, a.parts, a.cuisson_min, a.source, a.photo_url, a.etapes], ['Gratin', 4, 40, 'https://exemple.fr/g', 'https://exemple.fr/g.jpg', ['Couper.', 'Cuire.']]);
+  assert.strictEqual(sh.querySelector('.modal'), null);
+});

@@ -37,6 +37,12 @@
     },
     "ia": {
       "message": "L'IA n'a pas répondu."
+    },
+    "import_page": {
+      "message": "Impossible de lire la page : {detail}."
+    },
+    "import_vide": {
+      "message": "Aucune recette trouvée sur cette page."
     }
   },
   "selector": {
@@ -273,6 +279,16 @@
         "ia": {
           "name": "Moteur IA",
           "description": "Entité AI Task ; vide = celle préférée dans Home Assistant."
+        }
+      }
+    },
+    "importer": {
+      "name": "Importer une recette",
+      "description": "Lit la recette d'une page web (format standard des sites de cuisine) et la renvoie, sans rien enregistrer.",
+      "fields": {
+        "url": {
+          "name": "Adresse",
+          "description": "Adresse de la page de la recette."
         }
       }
     }

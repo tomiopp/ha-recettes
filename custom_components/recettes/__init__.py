@@ -24,7 +24,7 @@ from homeassistant.helpers.typing import ConfigType
 from homeassistant.util import dt as dt_util
 from homeassistant.util.file import write_utf8_file_atomic
 
-from . import modele, photo, proposer
+from . import lecture, modele, photo, proposer
 
 DOMAIN = "recettes"
 URL_CARTE = "/recettes_static"
@@ -33,6 +33,8 @@ MEDIAS = ("photo_url", "video_url", "audio_url", "couverture_s", "supprimer_phot
 CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
 _LOGGER = logging.getLogger(__name__)
 IA_DELAI_S = 90
+PAGE_OCTETS_MAX = 3 * 1024 * 1024
+PAGE_DELAI_S = 15
 
 
 @dataclass
@@ -311,6 +313,24 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
         DOMAIN, "supprimer", supprimer, schema=vol.Schema({vol.Required("id"): cv.string})
     )
     hass.services.async_register(DOMAIN, "lister", lister, supports_response=SupportsResponse.ONLY)
+
+    async def importer(call: ServiceCall) -> ServiceResponse:
+        """Lit la recette d'une page web ; ne modifie rien (la carte montre un aperçu, puis appelle ajouter)."""
+        adresse = call.data["url"]
+        try:
+            octets = await photo.telecharger(async_get_clientsession(hass), adresse, PAGE_OCTETS_MAX, PAGE_DELAI_S)
+        except photo.ErreurPhoto as err:
+            raise _erreur("import_page", detail=str(err)) from err
+        except (aiohttp.ClientError, asyncio.TimeoutError, OSError, ValueError) as err:
+            _LOGGER.warning("Import %s : %r", adresse, err)
+            raise _erreur("import_page", detail="téléchargement impossible") from err
+        if (recette := await hass.async_add_executor_job(lecture.lire, octets.decode("utf-8", "replace"), adresse)) is None:
+            raise _erreur("import_vide")
+        return {"recette": recette}
+
+    hass.services.async_register(
+        DOMAIN, "importer", importer, schema=vol.Schema({vol.Required("url"): modele.url}), supports_response=SupportsResponse.ONLY
+    )
 
     async def proposer_repas(call: ServiceCall) -> ServiceResponse:
         return await _proposer(hass, call)

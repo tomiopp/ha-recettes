@@ -208,6 +208,15 @@ supprimer:
 
 lister:
 
+importer:
+  fields:
+    url:
+      required: true
+      example: "https://www.marmiton.org/recettes/recette_boeuf-carottes_19219.aspx"
+      selector:
+        text:
+          type: url
+
 proposer:
   fields:
     calendrier:

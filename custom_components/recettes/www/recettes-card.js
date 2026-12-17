@@ -193,7 +193,7 @@ h1{margin:0;font-size:46px;line-height:1.05;font-weight:800;letter-spacing:-.02e
 .defile{flex:1;min-height:0;overflow-y:auto;display:flex;flex-direction:column;gap:18px;scrollbar-width:none}.defile::-webkit-scrollbar{display:none}
 .modal h3{font-size:15px;font-weight:700;color:var(--t2);margin:0 0 10px}
 .libre{display:flex;gap:10px}.libre input{flex:1;min-width:0;height:52px;border-radius:16px;border:1px solid rgba(0,0,0,.14);padding:0 16px;font:inherit;font-size:17px;color:var(--t);background:#fff;outline:none}.libre input:focus{box-shadow:0 0 0 2px var(--acc)}
-.libre .pastille{height:52px}
+.libre .pastille{height:52px}.m-champ{width:100%;box-sizing:border-box;border-radius:14px;border:1px solid rgba(0,0,0,.14);padding:12px 14px;font:inherit;font-size:16px;color:var(--t);background:#fff;outline:none;resize:vertical}.m-champ:focus{box-shadow:0 0 0 2px var(--acc)}.m-err{color:#c0392b;font-size:15px}
 .puces{display:flex;flex-wrap:wrap;gap:8px}.puces .pastille{background:#fff}.puces .pastille[aria-pressed="true"]{background:var(--t);color:#fff}
 .mini-grille{display:grid;grid-template-columns:repeat(auto-fill,minmax(148px,1fr));gap:12px}
 .mini{display:flex;flex-direction:column;text-align:left;padding:0;border-radius:16px;overflow:hidden;background:#fff}
@@ -228,7 +228,7 @@ const ecrireSession = (s) => { SESSION = s; try { s ? sessionStorage.setItem(CLE
 
 class RecettesCard extends HTMLElement {
   setConfig(config) {
-    this._c = Object.assign({ minuteurs: ['timer.minuteur_recette_1', 'timer.minuteur_recette_2', 'timer.minuteur_recette_3'], satellite: null, calendrier: null, liste_courses: null, convives: null, ia: null, boite: null }, config);
+    this._c = Object.assign({ minuteurs: ['timer.minuteur_recette_1', 'timer.minuteur_recette_2', 'timer.minuteur_recette_3'], satellite: null, calendrier: null, liste_courses: null, convives: null, ia: null, boite: null, congelateur: null }, config);
   }
   getCardSize() { return 12; }
 
@@ -360,7 +360,7 @@ class RecettesCard extends HTMLElement {
       <div class="filtres" role="group" aria-label="Cuisine">${['tout', ...cs].map((c) => `<button data-act="cuisine" data-c="${esc(c)}">${c === 'tout' ? 'Toutes les cuisines' : esc(c)}</button>`).join('')}</div>`}</div>`;
     this._afficher(`<div class="liste">
       <div class="tete"><div><h1>Recettes</h1><p class="compte"></p></div>
-        <div class="outils"><div class="chips"></div>
+        <div class="outils"><div class="chips"></div><button class="pastille" data-act="importer">Importer un lien</button>
           <div class="pastille cherche"><label>${svg(I.loupe)}<input type="search" placeholder="Rechercher" aria-label="Rechercher une recette, un ingrédient" autocomplete="off" enterkeyhint="search" value="${esc(this._recherche)}"></label><button data-act="effacer" aria-label="Effacer la recherche" ${this._recherche ? '' : 'hidden'}><span>${svg(I.fermer, 16, 2.4)}</span></button></div>${this._nav('liste')}</div></div>
       ${filtres}<div class="grille"></div></div>`);
     this._majGrille();
@@ -397,15 +397,15 @@ class RecettesCard extends HTMLElement {
   }
 
   // ---- Planning : calendrier local HA, un évènement par repas ----
-  // Description de l'évènement : « recette:<id> [parts:N] » ou « restes:<id> » ; sinon texte libre (Pizza, Resto).
+  // Description de l'évènement : « recette:<id> [parts:N] [congele] » (congele : le repas vient du congélateur) ou « restes:<id> » ; sinon texte libre (Pizza, Resto).
   async _chargerSemaine() {
     const auj = new Date(); auj.setHours(0, 0, 0, 0); const l = this._lundi || auj; // la semaine affichée et aujourd'hui
     const d = new Date(Math.min(auj, l)); d.setDate(d.getDate() - 3); // 3 jours avant : pour proposer les restes
     const f = new Date(Math.max(auj, l)); f.setDate(f.getDate() + 7);
     const evs = await this._hass.callApi('GET', `calendars/${this._c.calendrier}?start=${encodeURIComponent(d.toISOString())}&end=${encodeURIComponent(f.toISOString())}`);
     this._repas = (evs || []).filter((e) => e.start && e.start.dateTime).map((e) => { // une journée entière n'est pas un repas
-      const debut = new Date(e.start.dateTime), lien = /(recette|restes):([0-9a-f]+)(?: parts:(\d+))?/.exec(e.description || '');
-      return { uid: e.uid, rid: e.recurrence_id || null, cle: `${e.uid}|${e.recurrence_id || ''}`, jour: cleJour(debut), creneau: debut.getHours() < 16 ? 'midi' : 'soir', titre: e.summary || '', recette: lien ? lien[2] : null, restes: !!lien && lien[1] === 'restes', parts: lien && lien[3] ? +lien[3] : null };
+      const debut = new Date(e.start.dateTime), lien = /(recette|restes):([0-9a-f]+)(?: parts:(\d+))?( congele)?/.exec(e.description || '');
+      return { uid: e.uid, rid: e.recurrence_id || null, cle: `${e.uid}|${e.recurrence_id || ''}`, jour: cleJour(debut), creneau: debut.getHours() < 16 ? 'midi' : 'soir', titre: e.summary || '', recette: lien ? lien[2] : null, restes: !!lien && lien[1] === 'restes', parts: lien && lien[3] ? +lien[3] : null, congele: !!(lien && lien[4]) };
     });
     this._jourCharge = cleJour(new Date());
   }
@@ -487,9 +487,38 @@ class RecettesCard extends HTMLElement {
       .map((e) => [e.recette, e])).values()].map((e) => this._recettes.find((x) => x.id === e.recette)).filter(Boolean);
     this._modal(`${majuscule(i18nJour(d))} ${d.getDate()} · ${CRENEAUX[cr][2]}`, `
       <div><h3>Autre chose</h3><div class="libre"><input type="text" placeholder="Pizza, resto, sandwich…" aria-label="Repas libre" enterkeyhint="done"><button class="pastille" data-act="poser-libre">Ajouter</button></div></div>
+      <div class="congel"></div>
       ${restes.length ? `<div><h3>Restes</h3><div class="puces">${restes.map((r) => `<button class="pastille" data-act="poser-restes" data-id="${esc(r.id)}">Restes de ${esc(r.nom)}</button>`).join('')}</div></div>` : ''}
       <div><h3>Une recette</h3><div class="libre" style="margin-bottom:12px"><input class="cherche-m" type="search" placeholder="Rechercher" aria-label="Rechercher une recette" autocomplete="off"></div><div class="mini-grille"></div></div>`);
     this._majMini('');
+    if (this._c.congelateur) this._chargerCongel();
+  }
+
+  // Un article de la liste = un repas ; la description porte « recette:<id> ».
+  async _chargerCongel() {
+    const modal = this._calque.firstChild; let items = [];
+    try { items = (await this._hass.callService('todo', 'get_items', { status: ['needs_action'] }, { entity_id: this._c.congelateur }, false, true)).response[this._c.congelateur].items; } catch (err) { return; } // liste illisible : le choix n'apparaît pas
+    const z = this._calque.querySelector('.congel'); if (!z || this._calque.firstChild !== modal) return;
+    const par = new Map();
+    for (const i of items) { const m = /recette:([0-9a-f]+)/.exec(i.description || ''), r = m && this._recettes.find((x) => x.id === m[1]); if (r && !par.has(r.id)) par.set(r.id, { r, uid: i.uid, n: 0 }); if (r) par.get(r.id).n++; }
+    if (par.size) z.innerHTML = `<h3>Du congélateur</h3><div class="puces">${[...par.values()].map((c) => `<button class="pastille" data-act="poser-congel" data-id="${esc(c.r.id)}" data-uid="${esc(c.uid)}">${esc(c.r.nom)}${c.n > 1 ? ` · ${c.n}` : ''}</button>`).join('')}</div>`;
+  }
+
+  // Fin du mode cuisine : combien de repas partent au congélateur.
+  _congeler(r) {
+    this._k = 1;
+    this._modal('Au congélateur ?', `<p class="note" style="margin:0">Un repas = ce qu'il faut pour toute la famille.</p><div class="libre"><b class="parts"><button data-act="congel-moins" aria-label="Un repas de moins">−</button><span>1</span><button data-act="congel-plus" aria-label="Un repas de plus">+</button></b></div>`,
+      '<div class="pied"><span class="info"></span><button class="go" data-act="congel-ok">Ajouter</button></div>');
+    this._congelR = r;
+  }
+
+  async _congelOk() {
+    const r = this._congelR, k = this._k, d = new Date(); let ok = 0;
+    for (let i = 0; i < k; i++) {
+      try { await this._hass.callService('todo', 'add_item', { item: r.nom, description: `recette:${r.id} · congelé le ${d.getDate()}/${d.getMonth() + 1}` }, { entity_id: this._c.congelateur }); ok++; } catch (err) { break; }
+    }
+    this._fermerModal();
+    this._message(ok === k ? `${pluriel(ok, 'repas')} au congélateur` : `${ok} sur ${k} repas ajoutés : la liste du congélateur ne répond pas.`);
   }
 
   _majMini(q) {
@@ -630,11 +659,12 @@ class RecettesCard extends HTMLElement {
       if (!m.get(k).emoji && i.emoji) m.get(k).emoji = i.emoji;
       m.get(k).details.push(i.texte); m.get(k).recettes.add(r.nom);
     }
+    if (this._choixC) for (const h of this._c.habituels || []) { const k = sansAccent(h); if (k && !m.has(k)) m.set(k, { nom: h, k, details: [], recettes: new Set(), emoji: '', hab: true }); } // courses de la semaine seulement
     const z = this._calque.querySelector('.articles'); if (!z) return;
-    const as = [...m.values()].sort((a, b) => Number(this._maison(a.k)) - Number(this._maison(b.k)) || a.nom.localeCompare(b.nom, 'fr'));
+    const as = [...m.values()].sort((a, b) => Number(this._maison(a.k) || !!a.hab) - Number(this._maison(b.k) || !!b.hab) || a.nom.localeCompare(b.nom, 'fr'));
     const choix = this._choixC || {};
-    z.innerHTML = as.length ? as.map((a) => { const d = this._deja.has(a.k), coche = !d && (a.nom in choix ? choix[a.nom] : !this._maison(a.k));
-      return `<label class="article${d ? ' deja' : ''}"><input type="checkbox" value="${esc(a.nom)}" ${coche ? 'checked' : ''} ${d ? 'disabled' : ''}><span class="n">${a.emoji ? esc(a.emoji) + ' ' : ''}${esc(a.nom)}</span>${d ? '<em>déjà sur la liste</em>' : ''}<span class="d">${esc(a.recettes.size > 1 ? a.recettes.size + ' recettes' : a.details.join(' · '))}</span></label>`; }).join('')
+    z.innerHTML = as.length ? as.map((a) => { const d = this._deja.has(a.k), coche = !d && (a.nom in choix ? choix[a.nom] : !this._maison(a.k) && !a.hab);
+      return `<label class="article${d ? ' deja' : ''}"><input type="checkbox" value="${esc(a.nom)}" ${coche ? 'checked' : ''} ${d ? 'disabled' : ''}><span class="n">${a.emoji ? esc(a.emoji) + ' ' : ''}${esc(a.nom)}</span>${d ? '<em>déjà sur la liste</em>' : ''}<span class="d">${esc(a.hab ? 'habituel' : a.recettes.size > 1 ? a.recettes.size + ' recettes' : a.details.join(' · '))}</span></label>`; }).join('')
       : '<p class="note" style="margin:0">Aucun ingrédient pour ces jours.</p>';
     this._majPied();
   }
@@ -670,6 +700,42 @@ class RecettesCard extends HTMLElement {
   }
 
   _fermerModal() { this._calque.innerHTML = ''; }
+
+  // ---- Importer une recette depuis un lien : le module lit la page, on corrige l'aperçu, puis on l'enregistre ----
+  _importer() {
+    this._imp = null;
+    this._modal('Importer une recette', `<p class="note" style="margin:0">Colle l'adresse d'une recette (Marmiton, 750g, Cuisine AZ…).</p>
+      <div class="libre"><input class="m-url" type="url" placeholder="https://…" aria-label="Adresse de la recette" enterkeyhint="go"></div><p class="m-err" role="alert" style="margin:0"></p>`,
+      '<div class="pied"><span class="info"></span><button class="go" data-act="import-lire">Lire la page</button></div>');
+  }
+
+  async _importLire() {
+    const url = this._calque.querySelector('.m-url').value.trim(), b = this._calque.querySelector('.go'), err = this._calque.querySelector('.m-err');
+    if (!url) return;
+    b.disabled = true; b.textContent = 'Lecture…'; err.textContent = '';
+    let r;
+    try { r = (await this._hass.callService('recettes', 'importer', { url }, undefined, false, true)).response.recette; } catch (e) { b.disabled = false; b.textContent = 'Lire la page'; err.textContent = (e && e.message) || 'Lecture impossible.'; return; }
+    this._imp = r;
+    const champ = (cls, v, rows) => `<${rows ? 'textarea rows="' + rows + '"' : 'input'} class="m-champ ${cls}" ${rows ? '' : `value="${esc(v)}"`}>${rows ? esc(v) : ''}${rows ? '</textarea>' : ''}`;
+    this._modal('Vérifier la recette', `<div><h3>Nom</h3>${champ('m-nom', r.nom)}</div>
+      <div><h3>Parts</h3><input class="m-champ m-parts" type="number" min="1" max="50" value="${r.parts || ''}" style="width:120px"></div>
+      <div><h3>Ingrédients (un par ligne)</h3>${champ('m-ing', r.ingredients.map((i) => i.texte).join('\n'), 8)}</div>
+      <div><h3>Étapes (une par ligne)</h3>${champ('m-etp', r.etapes.join('\n'), 8)}</div><p class="m-err" role="alert" style="margin:0"></p>`,
+      '<div class="pied"><span class="info"></span><button class="go" data-act="import-ok">Enregistrer</button></div>');
+  }
+
+  async _importOk() {
+    const q = (s) => this._calque.querySelector(s), r = this._imp, b = q('.go'), err = q('.m-err');
+    const lignes = (s) => q(s).value.split('\n').map((x) => x.trim()).filter(Boolean), courts = new Map(r.ingredients.map((i) => [i.texte, i.court]));
+    const data = { nom: q('.m-nom').value.trim(), source: r.source, ingredients: lignes('.m-ing').map((t) => (courts.has(t) ? { texte: t, court: courts.get(t) } : t)), etapes: lignes('.m-etp') };
+    for (const [k, v] of [['parts', +q('.m-parts').value], ['preparation_min', r.preparation_min], ['cuisson_min', r.cuisson_min], ['photo_url', r.photo_url]]) if (v) data[k] = v;
+    b.disabled = true; b.textContent = 'Enregistrement…'; err.textContent = '';
+    let rep;
+    try { rep = (await this._hass.callService('recettes', 'ajouter', data, undefined, false, true)).response; } catch (e) { b.disabled = false; b.textContent = 'Enregistrer'; err.textContent = (e && e.message) || 'Enregistrement impossible.'; return; }
+    this._fermerModal(); this._imp = null;
+    await this._charger();
+    this._message(rep && rep.avertissement ? `Recette ajoutée. ${rep.avertissement}` : 'Recette ajoutée');
+  }
 
   _video(r) {
     if (!r.video) return r.photo ? `<div class="img" role="img" aria-label="${esc(r.nom)}" style="background-image:url('${esc(r.photo)}')"></div>` : '';
@@ -909,6 +975,15 @@ class RecettesCard extends HTMLElement {
     else if (act === 'poser-recette') { const x = this._recettes.find((y) => y.id === b.dataset.id); if (x) this._poser(this._cible.jour, this._cible.cr, x.nom, 'recette:' + x.id + this._suffixe(this._defaut(x))); }
     else if (act === 'poser-restes') { const x = this._recettes.find((y) => y.id === b.dataset.id); if (x) this._poser(this._cible.jour, this._cible.cr, 'Restes de ' + x.nom, 'restes:' + x.id); }
     else if (act === 'poser-libre') this._poserLibre();
+    else if (act === 'importer') this._importer();
+    else if (act === 'import-lire') this._importLire();
+    else if (act === 'import-ok') this._importOk();
+    else if (act === 'poser-congel') {
+      const x = this._recettes.find((y) => y.id === b.dataset.id);
+      if (x) this._poser(this._cible.jour, this._cible.cr, x.nom, 'recette:' + x.id + ' congele').then((ok) => ok && this._hass.callService('todo', 'remove_item', { item: b.dataset.uid }, { entity_id: this._c.congelateur }).catch(() => this._message('Repas posé, mais encore sur la liste du congélateur.')));
+    }
+    else if (act === 'congel-moins' || act === 'congel-plus') { this._k = Math.min(20, Math.max(1, this._k + (act === 'congel-plus' ? 1 : -1))); this._calque.querySelector('.parts span').textContent = this._k; }
+    else if (act === 'congel-ok') this._congelOk();
     else if (act === 'planning') this._planning(r);
     else if (act === 'idees') this._idees();
     else if (act === 'envie') { const k = b.dataset.k; this._envies.has(k) ? this._envies.delete(k) : this._envies.add(k); b.setAttribute('aria-pressed', String(this._envies.has(k))); }
@@ -921,7 +996,7 @@ class RecettesCard extends HTMLElement {
       const cle = b.dataset.cle, e = this._repas.find((x) => x.cle === cle); if (!e) return;
       if (this._aRetirer !== cle) { this._aRetirer = cle; this._majSemaine(); clearTimeout(this._finRetrait); this._finRetrait = setTimeout(() => { this._aRetirer = null; this._majSemaine(); }, 4000); return; }
       this._aRetirer = null;
-      this._hass.callWS({ type: 'calendar/event/delete', entity_id: this._c.calendrier, uid: e.uid, ...(e.rid ? { recurrence_id: e.rid } : {}) }).then(() => this._chargerSemaine()).then(() => this._majSemaine(), (err) => this._message(`Impossible de retirer le repas : ${(err && err.message) || err}`));
+      this._hass.callWS({ type: 'calendar/event/delete', entity_id: this._c.calendrier, uid: e.uid, ...(e.rid ? { recurrence_id: e.rid } : {}) }).then(() => e.congele && this._c.congelateur && this._hass.callService('todo', 'add_item', { item: e.titre, description: 'recette:' + e.recette }, { entity_id: this._c.congelateur }).catch(() => this._message('Repas retiré, mais pas remis dans la liste du congélateur.'))).then(() => this._chargerSemaine()).then(() => this._majSemaine(), (err) => this._message(`Impossible de retirer le repas : ${(err && err.message) || err}`));
     }
     else if (act === 'parts-moins' || act === 'parts-plus') this._changerParts(act === 'parts-plus' ? 1 : -1);
     else if (act === 'courses') this._courses([this._mise(r, this._n)], `Courses · ${r.nom}`);
@@ -933,7 +1008,7 @@ class RecettesCard extends HTMLElement {
     else if (act === 'onglet') { this._s.onglet = b.dataset.o; ecrireSession(this._s); this._majOnglet(); }
     else if (act === 'cocher') { const n = +b.dataset.n, c = this._s.coches; this._s.coches = c.includes(n) ? c.filter((x) => x !== n) : c.concat(n); ecrireSession(this._s); this._majCases(); }
     else if (act === 'prec' && this._s.etape > 0) { this._s.etape--; ecrireSession(this._s); this._majEtape(); }
-    else if (act === 'suiv') { if (this._s.etape < r.etapes.length - 1) { this._s.etape++; ecrireSession(this._s); this._majEtape(); } else { ecrireSession(null); this._fiche(r, this._n); } }
+    else if (act === 'suiv') { if (this._s.etape < r.etapes.length - 1) { this._s.etape++; ecrireSession(this._s); this._majEtape(); } else { ecrireSession(null); this._fiche(r, this._n); if (this._c.congelateur) this._congeler(r); } }
     else if (act === 'minuteur') this._lancerMinuteur(+b.dataset.s);
     else if (act === 'annuler') {
       const id = b.dataset.id;

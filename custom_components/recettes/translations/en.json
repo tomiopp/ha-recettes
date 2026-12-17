@@ -37,6 +37,12 @@
     },
     "ia": {
       "message": "The AI did not answer."
+    },
+    "import_page": {
+      "message": "Cannot read the page: {detail}."
+    },
+    "import_vide": {
+      "message": "No recipe found on this page."
     }
   },
   "selector": {
@@ -273,6 +279,16 @@
         "ia": {
           "name": "AI engine",
           "description": "AI Task entity; empty = the one preferred in Home Assistant."
+        }
+      }
+    },
+    "importer": {
+      "name": "Import a recipe",
+      "description": "Reads the recipe of a web page (standard format used by cooking sites) and returns it without saving anything.",
+      "fields": {
+        "url": {
+          "name": "Address",
+          "description": "Address of the recipe page."
         }
       }
     }

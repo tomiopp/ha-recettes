@@ -25,6 +25,7 @@ Base de recettes de cuisine stockée dans Home Assistant, avec photos et vidéos
 | `recettes.supprimer` | Supprime la recette et sa photo | — |
 | `recettes.lister` | Toutes les recettes, triées par nom | `{recettes: [...]}` |
 | `recettes.proposer` | Repas proposés par une IA (`ai_task`) pour les créneaux vides d'une semaine (du lundi au vendredi, pas plus d'une heure de cuisson) ; ne modifie rien | `{propositions: [...], libres: n}` |
+| `recettes.importer` | Lit la recette d'une page web (format JSON-LD des sites de cuisine) ; ne modifie rien : la carte montre un aperçu à corriger, puis appelle `ajouter` | `{recette: {...}}` |
 
 Champs d'une recette : `nom`, `ingredients` et `etapes` (obligatoires) ; `source`, `parts`, `preparation_min`, `cuisson_min`, `tags`, `saisons` (`hiver`, `printemps`, `ete`, `automne` ; vide = toute l'année), `cuisine`, `profil` (`leger`, `reconfortant`, `equilibre`), `effort` (`facile`, `moyen`, `long`), `notes`.
 Un ingrédient est une ligne de texte, ou `{texte, court}` : `court` est le nom envoyé à la liste de courses.
@@ -57,7 +58,16 @@ minuteurs: [timer.minuteur_recette_1, timer.minuteur_recette_2, timer.minuteur_r
 calendrier: calendar.repas          # facultatif : écran « Cette semaine » (midi / soir, 7 jours), calendrier local HA
 liste_courses: todo.liste_courses  # facultatif : bouton Courses (fiche et semaine), liste de tâches HA
 a_la_maison: [sel, poivre, huile]  # facultatif : ingrédients décochés par défaut
+convives: 3                        # facultatif : parts par défaut de la fiche, et écran Idées
+habituels: [lait, œufs, café]      # facultatif : proposés (décochés) dans les courses de la semaine
+congelateur: todo.congelateur      # facultatif : liste HA « un article = un repas congelé »
 ```
+
+**Parts** : la fiche recalcule les quantités (`+` / `−`). Un repas posé dans le planning garde ses parts dans la description de l'évènement : `recette:<id> parts:6`. Seul le nombre en tête de ligne est multiplié ; les quantités écrites dans les étapes ne le sont pas.
+
+**Restes** (écran Idées) : tout plat se réchauffe, sauf ceux qui portent l'étiquette `pâtes`. Une cuisson qui a ses restes est proposée pour 2 × `convives`.
+
+**Congélateur** : en fin de mode cuisine, on choisit combien de repas congeler ; un créneau vide propose « Du congélateur » (`recette:<id> congele` dans l'évènement ; retirer le repas du planning le remet dans la liste).
 
 Cette semaine (si `calendrier`) → liste des recettes → fiche (vidéo en boucle sans le son) → mode cuisine (étapes, ingrédients à cocher, minuteurs HA détectés dans le texte de l'étape). Sur Kiosk Satellite, l'écran reste allumé pendant le mode cuisine.
 
