@@ -10,7 +10,7 @@ ENVIES = ("rapide", "facile", "leger", "reconfortant")
 HISTORIQUE_JOURS = 56
 IDEES_MAX = 2
 RESTES_JOURS = 3
-RESTES_PORTIONS_MIN = 2  # parts - convives : en dessous, pas de quoi refaire un repas
+PATES = ("pâtes", "pates")  # étiquettes des plats qui ne se réchauffent pas ; tout le reste se réchauffe
 CUISSON_SEMAINE_MAX = 60  # minutes, du lundi au vendredi
 JOURS = ("lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi", "dimanche")
 CATEGORIES_SAISON = ("hiver", "printemps", "ete", "automne")
@@ -35,6 +35,10 @@ STRUCTURE = {
 
 def saison(jour: date) -> str:
     return CATEGORIES_SAISON[jour.month % 12 // 3]  # à la française : déc.-fév. = hiver
+
+
+def se_rechauffe(recette: dict) -> bool:
+    return not any(t.casefold() in PATES for t in recette.get("tags") or [])
 
 
 def mijote(recette: dict) -> bool:
@@ -80,10 +84,9 @@ def consigne(recettes: list[dict], repas: list[dict], libres, lundi: date, aujou
         lignes.append(" | ".join([
             r["id"], r["nom"], r.get("cuisine", "?"), r.get("profil", "?"), r.get("effort", "?"),
             f"{total} min" if total else "?", "/".join(r.get("saisons") or ["toute l'année"]),
-            f"{r.get('parts', '?')} parts",
             f"cuisinée il y a {(aujourdhui - derniere[r['id']]).days} j" if r["id"] in derniere else "pas faite depuis longtemps",
             ", ".join(i["court"] for i in r["ingredients"][:6]),
-        ]) + (" | WEEK-END SEULEMENT" if mijote(r) else ""))
+        ]) + (" | WEEK-END SEULEMENT" if mijote(r) else "") + ("" if se_rechauffe(r) else " | NE SE RÉCHAUFFE PAS"))
     semaine = [f"{r['jour']} {r['creneau']} : {r['type']} {r['id'] or ''}".strip()
                for r in repas if lundi - timedelta(days=RESTES_JOURS) <= r["jour"] < lundi + timedelta(days=7)]
     return "\n".join([
@@ -92,8 +95,9 @@ def consigne(recettes: list[dict], repas: list[dict], libres, lundi: date, aujou
         "Règles :",
         "- Privilégie les recettes de la liste, de saison, pas faites depuis longtemps ; jamais deux fois la même.",
         "- Alterne léger et réconfortant. Midi : restes ou plat rapide et léger. Soir : plat principal.",
-        f"- Cuisiner une fois, manger deux fois : un créneau « restes » reprend une recette des {RESTES_JOURS} jours précédents "
-        f"qui a au moins {convives + RESTES_PORTIONS_MIN} parts.",
+        f"- Cuisiner une fois, manger deux fois : un créneau « restes » reprend une recette des {RESTES_JOURS} jours précédents ; "
+        "elle sera cuisinée en double. Jamais de restes d'une recette marquée NE SE RÉCHAUFFE PAS.",
+        "- Varie : pas deux jours de suite le même genre de plat (pâtes, gratin, soupe…).",
         f"- Du lundi au vendredi, pas de recette à plus de {CUISSON_SEMAINE_MAX} min de cuisson (marquée WEEK-END SEULEMENT) ; "
         "ses restes restent possibles.",
         f"- Au plus {IDEES_MAX} idées hors liste (type « idee », avec un titre court).",
@@ -103,7 +107,7 @@ def consigne(recettes: list[dict], repas: list[dict], libres, lundi: date, aujou
         f"Envies : {', '.join(envies) or 'aucune'}. Demande : {texte or 'aucune'}",
         "Créneaux libres : " + ", ".join(f"{j} {c} ({JOURS[j.weekday()]})" for j, c in libres),
         "Déjà prévu : " + ("; ".join(semaine) or "rien"),
-        "Recettes (identifiant | nom | cuisine | profil | effort | temps | saisons | parts | historique | ingrédients) :",
+        "Recettes (identifiant | nom | cuisine | profil | effort | temps | saisons | historique | ingrédients) :",
         *lignes,
     ])
 
@@ -140,8 +144,8 @@ def valider(reponse, recettes: list[dict], repas: list[dict], libres, lundi: dat
         if genre == "recette" and rid in index and rid not in semaine and not (jour.weekday() < 5 and mijote(index[rid])):
             semaine.add(rid)
             cuisines.append((jour, creneau, rid))
-            ligne.update(id=rid, titre=index[rid]["nom"])
-        elif genre == "restes" and rid in index and (index[rid].get("parts") or 0) - convives >= RESTES_PORTIONS_MIN:
+            ligne.update(id=rid, titre=index[rid]["nom"], parts=convives)
+        elif genre == "restes" and rid in index and se_rechauffe(index[rid]):
             avant = [(j, c) for j, c, i in cuisines if i == rid and 0 <= (jour - j).days <= RESTES_JOURS
                      and (j < jour or (c == "midi" and creneau == "soir"))]
             if not avant:
@@ -167,6 +171,11 @@ def valider(reponse, recettes: list[dict], repas: list[dict], libres, lundi: dat
         ligne["alternatives"] = alternatives if isinstance(alternatives, list) else []
         pris.add((jour, creneau))
         retenus.append(ligne)
+    for ligne in retenus:  # une cuisson qui a ses restes est faite en double
+        if "source" in ligne:
+            for source in retenus:
+                if f"{source['jour']} {source['creneau']}" == ligne["source"]:
+                    source["parts"] = 2 * convives
     for ligne in retenus:  # après coup : une alternative ne doit doubler aucun repas retenu
         ligne["alternatives"] = list(dict.fromkeys(
             a for a in ligne["alternatives"] if isinstance(a, str) and a in index and a not in semaine

@@ -10,6 +10,16 @@ const CLE_FILTRE = 'recettes-filtre';
 // Saisons à la française : déc.-fév. hiver, mars-mai printemps, juin-août été, sept.-nov. automne.
 const saisonDuMois = (m) => ['hiver', 'hiver', 'printemps', 'printemps', 'printemps', 'ete', 'ete', 'ete', 'automne', 'automne', 'automne', 'hiver'][m];
 const sansAccent = (t) => String(t || '').toLowerCase().replace(/œ/g, 'oe').replace(/æ/g, 'ae').normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+// Quantités : seul le nombre en tête de ligne (entier, virgule, fraction, fourchette « 120 à 150 ») est multiplié.
+// shortcut: « une pincée », « un oignon » et les nombres entre parenthèses restent tels quels ; les quantités des étapes aussi.
+const NB = '(\\d+\\s*/\\s*\\d+|\\d+(?:[.,]\\d+)?)';
+const EN_TETE = new RegExp(`^${NB}(?:(\\s+à\\s+|\\s*[-–]\\s*)${NB})?`);
+const nombre = (s) => { const f = s.split('/'); return f.length > 1 ? +f[0] / +f[1] : parseFloat(s.replace(',', '.')); };
+const quantite = (v) => String(v >= 100 ? Math.round(v / 5) * 5 : v >= 10 ? Math.round(v) : Math.max(1, Math.round(v * 4)) / 4).replace('.', ',');
+function echelle(texte, f) {
+  const m = f !== 1 && EN_TETE.exec(texte); if (!m) return texte;
+  return [m[1], m[3]].filter(Boolean).map((s) => quantite(nombre(s) * f)).join(m[2] || '') + texte.slice(m[0].length);
+}
 const pluriel = (n, mot) => `${n} ${mot}${n > 1 ? 's' : ''}`;
 const JOURS = ['dimanche', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi'];
 const MOIS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
@@ -117,7 +127,7 @@ h1{margin:0;font-size:46px;line-height:1.05;font-weight:800;letter-spacing:-.02e
 .sous{margin:8px 0 0;font-size:17px;color:var(--t2)}
 .infos{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);padding:16px 8px}
 .infos div{padding:0 14px}.infos div+div{border-left:1px solid rgba(0,0,0,.07)}
-.infos small{display:block;font-size:13px;color:var(--t3)}.infos b{display:block;margin-top:4px;font-size:22px}
+.infos small{display:block;font-size:13px;color:var(--t3)}.parts{display:flex!important;align-items:center;gap:6px}.parts button{width:44px;height:44px;border-radius:22px;background:rgba(0,0,0,.06);font-size:24px;font-weight:600;line-height:1}.parts button:disabled{opacity:.35}.parts span{min-width:28px;text-align:center}.rappel{margin:0;font-size:15px;color:var(--t2)}.infos b{display:block;margin-top:4px;font-size:22px}
 .ingr{flex:1;min-height:0;padding:18px 22px;display:flex;flex-direction:column;gap:12px}
 .em{width:24px;height:20px;flex:none;text-align:center;font-size:17px;line-height:20px}
 .ingr li{display:flex;align-items:flex-start;gap:8px;break-inside:avoid;margin-bottom:12px}
@@ -387,15 +397,15 @@ class RecettesCard extends HTMLElement {
   }
 
   // ---- Planning : calendrier local HA, un évènement par repas ----
-  // Description de l'évènement : « recette:<id> » ou « restes:<id> » ; sinon texte libre (Pizza, Resto).
+  // Description de l'évènement : « recette:<id> [parts:N] » ou « restes:<id> » ; sinon texte libre (Pizza, Resto).
   async _chargerSemaine() {
     const auj = new Date(); auj.setHours(0, 0, 0, 0); const l = this._lundi || auj; // la semaine affichée et aujourd'hui
     const d = new Date(Math.min(auj, l)); d.setDate(d.getDate() - 3); // 3 jours avant : pour proposer les restes
     const f = new Date(Math.max(auj, l)); f.setDate(f.getDate() + 7);
     const evs = await this._hass.callApi('GET', `calendars/${this._c.calendrier}?start=${encodeURIComponent(d.toISOString())}&end=${encodeURIComponent(f.toISOString())}`);
     this._repas = (evs || []).filter((e) => e.start && e.start.dateTime).map((e) => { // une journée entière n'est pas un repas
-      const debut = new Date(e.start.dateTime), lien = /(recette|restes):([0-9a-f]+)/.exec(e.description || '');
-      return { uid: e.uid, rid: e.recurrence_id || null, cle: `${e.uid}|${e.recurrence_id || ''}`, jour: cleJour(debut), creneau: debut.getHours() < 16 ? 'midi' : 'soir', titre: e.summary || '', recette: lien ? lien[2] : null, restes: !!lien && lien[1] === 'restes' };
+      const debut = new Date(e.start.dateTime), lien = /(recette|restes):([0-9a-f]+)(?: parts:(\d+))?/.exec(e.description || '');
+      return { uid: e.uid, rid: e.recurrence_id || null, cle: `${e.uid}|${e.recurrence_id || ''}`, jour: cleJour(debut), creneau: debut.getHours() < 16 ? 'midi' : 'soir', titre: e.summary || '', recette: lien ? lien[2] : null, restes: !!lien && lien[1] === 'restes', parts: lien && lien[3] ? +lien[3] : null };
     });
     this._jourCharge = cleJour(new Date());
   }
@@ -443,7 +453,7 @@ class RecettesCard extends HTMLElement {
     if (!e) return `<button class="creneau ajout" data-act="choisir" data-jour="${jour}" data-cr="${cr}" aria-label="Ajouter un repas : ${lib}"><span class="lib">${lib}</span><span class="plus">+ Ajouter</span></button>`;
     const r = e.recette && this._recettes.find((x) => x.id === e.recette);
     const confirme = this._aRetirer === e.cle;
-    return `<div class="creneau"><button class="plat" ${r ? `data-act="fiche" data-id="${esc(r.id)}"` : 'disabled'}>${r && r.photo ? `<span class="vign" style="background-image:url('${r.photo}')"></span>` : ''}<span class="txt"><span class="lib">${lib}</span><span class="nom">${esc(e.titre)}</span></span></button>`
+    return `<div class="creneau"><button class="plat" ${r ? `data-act="fiche" data-id="${esc(r.id)}"${e.parts ? ` data-parts="${e.parts}"` : ''}` : 'disabled'}>${r && r.photo ? `<span class="vign" style="background-image:url('${r.photo}')"></span>` : ''}<span class="txt"><span class="lib">${lib}</span><span class="nom">${esc(e.titre)}</span></span></button>`
       + `<button class="retirer${confirme ? ' confirme' : ''}" data-act="retirer" data-cle="${esc(e.cle)}" aria-label="Retirer ${lib} : ${esc(e.titre)}">${confirme ? 'Retirer ?' : svg(I.fermer, 18, 2.4)}</button></div>`;
   }
 
@@ -567,7 +577,7 @@ class RecettesCard extends HTMLElement {
         if (occupes.has(`${p.jour} ${p.creneau}`)) { pris++; continue; }
         // Pas de restes sans leur plat (retiré entre-temps, ou pas posé).
         if (p.type === 'restes' && !cuisines.some((c) => c.id === p.id && (jourDe(p.jour) - jourDe(c.jour)) / 86400000 <= 3.5 && (c.jour < p.jour || (c.jour === p.jour && c.creneau === 'midi' && p.creneau === 'soir')))) continue;
-        try { await this._creer(p.jour, p.creneau, p.titre, p.id ? `${p.type}:${p.id}` : ''); ok++; } catch (err) { continue; }
+        try { await this._creer(p.jour, p.creneau, p.titre, p.id ? `${p.type}:${p.id}${p.type === 'recette' ? this._suffixe(p.parts) : ''}` : ''); ok++; } catch (err) { continue; }
         if (p.type === 'recette') cuisines.push(p);
         if (p.type === 'idee' && this._c.boite) {
           try { await this._hass.callService('todo', 'add_item', { item: `Idée : ${p.titre}` }, { entity_id: this._c.boite }); } catch (err) { boite++; }
@@ -652,7 +662,7 @@ class RecettesCard extends HTMLElement {
   }
 
   _recettesDesJours() {
-    return this._repas.filter((e) => e.recette && !e.restes && this._joursC.has(e.jour)).map((e) => this._recettes.find((r) => r.id === e.recette)).filter(Boolean);
+    return this._repas.filter((e) => e.recette && !e.restes && this._joursC.has(e.jour)).map((e) => { const r = this._recettes.find((y) => y.id === e.recette); return r && this._mise(r, e.parts); }).filter(Boolean);
   }
 
   _modal(titre, corps, pied = '') {
@@ -711,8 +721,26 @@ class RecettesCard extends HTMLElement {
     this._majCommandes();
   }
 
-  _fiche(r) {
+  _defaut(r) { return r.parts ? this._c.convives || r.parts : null; } // pour combien on cuisine, sauf indication du planning
+  _suffixe(n) { return n ? ` parts:${n}` : ''; }
+  _mise(r, n) { return n && r.parts && n !== r.parts ? { ...r, ingredients: r.ingredients.map((i) => ({ ...i, texte: echelle(i.texte, n / r.parts) })) } : r; }
+
+  _parts(r) {
+    const n = this._n;
+    return `<div class="cp"><small>Parts</small><b class="parts"><button data-act="parts-moins" aria-label="Une part de moins" ${n <= 1 ? 'disabled' : ''}>−</button><span>${n}</span><button data-act="parts-plus" aria-label="Une part de plus" ${n >= 50 ? 'disabled' : ''}>+</button></b>${n !== r.parts ? `<small>recette pour ${r.parts}</small>` : ''}</div>`;
+  }
+
+  _changerParts(delta) {
+    const n = this._n + delta; if (!this._r.parts || n < 1 || n > 50) return;
+    this._n = n;
+    const i = this._root.querySelector('.infos .cp'), l = this._root.querySelector('.ingr ul');
+    if (i) i.outerHTML = this._parts(this._r);
+    if (l) l.innerHTML = this._mise(this._r, n).ingredients.map((x) => `<li>${emoji(x)}<span>${esc(x.texte)}</span></li>`).join('');
+  }
+
+  _fiche(r, parts) {
     this._vue = 'fiche'; this._r = r; this._eveil(false);
+    this._n = parts || this._defaut(r); const m = this._mise(r, this._n);
     const infos = [['Préparation', r.preparation_min != null ? minutes(r.preparation_min) : null], ['Cuisson', r.cuisson_min != null ? minutes(r.cuisson_min) : null], ['Parts', r.parts], ['Étapes', r.etapes.length]].filter((x) => x[1] != null);
     const src = r.source ? source(r.source) : '';
     this._afficher(`
@@ -724,8 +752,8 @@ class RecettesCard extends HTMLElement {
         <div class="ligne"><span>${src ? `<span class="src">${src}</span>` : ''}</span><span style="display:flex;gap:8px">${this._etiquettes(r)}</span></div>
         <div><h1>${esc(r.nom)}</h1>${(r.tags || []).length ? `<p class="sous">${r.tags.map(esc).join(' · ')}</p>` : ''}</div>
         <div class="chips"></div>
-        <div class="infos verre">${infos.map(([k, v]) => `<div><small>${k}</small><b>${esc(v)}</b></div>`).join('')}</div>
-        <div class="ingr verre"><h2>Ingrédients <span>· ${r.ingredients.length}</span></h2><ul>${r.ingredients.map((i) => `<li>${emoji(i)}<span>${esc(i.texte)}</span></li>`).join('')}</ul></div>
+        <div class="infos verre">${infos.map(([k, v]) => (k === 'Parts' ? this._parts(r) : `<div><small>${k}</small><b>${esc(v)}</b></div>`)).join('')}</div>
+        <div class="ingr verre"><h2>Ingrédients <span>· ${r.ingredients.length}</span></h2><ul>${m.ingredients.map((i) => `<li>${emoji(i)}<span>${esc(i.texte)}</span></li>`).join('')}</ul></div>
         <div class="actions">
           ${this._c.liste_courses ? `<button class="pastille" data-act="courses">${svg(I.panier)}Courses</button>` : ''}
           ${this._c.calendrier ? `<button class="pastille" data-act="planning">${svg(I.agenda)}Planning</button>` : ''}
@@ -739,7 +767,8 @@ class RecettesCard extends HTMLElement {
 
   _cuisine(r, s) {
     this._vue = 'cuisine'; this._r = r;
-    this._s = s && s.id === r.id ? s : { id: r.id, etape: 0, coches: [], onglet: 'ingredients' };
+    this._s = s && s.id === r.id ? s : { id: r.id, etape: 0, coches: [], onglet: 'ingredients', parts: this._n };
+    this._n = this._s.parts || this._defaut(r); this._s.parts = this._n; const m = this._mise(r, this._n);
     // la recette a pu changer depuis (moins d'étapes ou d'ingrédients)
     this._s.etape = Math.min(Math.max(0, this._s.etape | 0), r.etapes.length - 1);
     this._s.coches = (this._s.coches || []).filter((n) => n >= 0 && n < r.ingredients.length);
@@ -747,7 +776,7 @@ class RecettesCard extends HTMLElement {
     this._afficher(`
       <div class="gauche verre">
         <div class="onglets" role="tablist"><button role="tab" data-act="onglet" data-o="ingredients">Ingrédients</button><button role="tab" data-act="onglet" data-o="video" ${r.video || r.photo ? '' : 'disabled'}>Vidéo</button></div>
-        <ul class="cases">${r.ingredients.map((i, n) => `<li><button data-act="cocher" data-n="${n}" aria-pressed="false"><span class="c">${svg(I.coche, 14, 3.2)}</span>${emoji(i)}<span>${esc(i.texte)}</span></button></li>`).join('')}</ul>
+        <ul class="cases">${m.ingredients.map((i, n) => `<li><button data-act="cocher" data-n="${n}" aria-pressed="false"><span class="c">${svg(I.coche, 14, 3.2)}</span>${emoji(i)}<span>${esc(i.texte)}</span></button></li>`).join('')}</ul>
         <div class="vid">${this._video(r)}${r.video ? this._commandes() : ''}</div>
       </div>
       <div class="etape">
@@ -795,6 +824,7 @@ class RecettesCard extends HTMLElement {
     this._root.querySelectorAll('.prog span').forEach((sp, i) => sp.classList.toggle('ok', i <= n));
     this._root.querySelector('.corps').innerHTML = `<div class="num">Étape ${n + 1} sur ${r.etapes.length}</div>
       <p class="texte${txt.length > 140 ? ' long' : ''}">${esc(txt).replace(/(\d) (?=°|h\b|min|s\b|cl\b|ml\b|l\b|g\b|kg\b|cm\b)/g, '$1\u00a0')}</p>
+      ${this._n && this._n !== r.parts && /\d\s*(g|kg|ml|cl|dl|l)\b/i.test(txt) ? `<p class="rappel">Quantités de cette étape : pour ${r.parts} parts.</p>` : ''}
       ${d ? `<button class="pastille" style="align-self:flex-start;height:56px;padding:0 22px;font-size:17px;font-weight:700" data-act="minuteur" data-s="${d}">${svg(I.minuteur, 22, 2.2)}Lancer un minuteur · ${libelleDuree(d)}</button>` : ''}`;
     this._root.querySelector('.prec').disabled = n === 0;
     this._root.querySelector('.suiv').innerHTML = n === r.etapes.length - 1 ? `Terminer${svg(I.coche, 24, 2.4)}` : `Suivant${svg(I.suivant, 24, 2.4)}`;
@@ -860,7 +890,7 @@ class RecettesCard extends HTMLElement {
     const b = e.target.closest('[data-act]'); if (!b || b.disabled) return;
     const act = b.dataset.act, r = this._r;
     if (act === 'recharger') this._charger();
-    else if (act === 'fiche') { const x = this._recettes.find((y) => y.id === b.dataset.id); if (x) this._fiche(x); }
+    else if (act === 'fiche') { const x = this._recettes.find((y) => y.id === b.dataset.id); if (x) this._fiche(x, +b.dataset.parts || undefined); }
     else if (act === 'liste') this._charger(); // recettes à jour (vidéo remplacée, nouvelle recette)
     else if (act === 'filtre' || act === 'cuisine' || act === 'tout-filtres') {
       if (act === 'filtre') this._filtre = b.dataset.f; else if (act === 'cuisine') this._cuisineF = b.dataset.c; else { this._filtre = 'tout'; this._cuisineF = 'tout'; }
@@ -876,7 +906,7 @@ class RecettesCard extends HTMLElement {
     else if (act === 'p-recettes') this._liste();
     else if (act === 'choisir') this._choisir(b.dataset.jour, b.dataset.cr);
     else if (act === 'fermer-modal') this._fermerModal();
-    else if (act === 'poser-recette') { const x = this._recettes.find((y) => y.id === b.dataset.id); if (x) this._poser(this._cible.jour, this._cible.cr, x.nom, 'recette:' + x.id); }
+    else if (act === 'poser-recette') { const x = this._recettes.find((y) => y.id === b.dataset.id); if (x) this._poser(this._cible.jour, this._cible.cr, x.nom, 'recette:' + x.id + this._suffixe(this._defaut(x))); }
     else if (act === 'poser-restes') { const x = this._recettes.find((y) => y.id === b.dataset.id); if (x) this._poser(this._cible.jour, this._cible.cr, 'Restes de ' + x.nom, 'restes:' + x.id); }
     else if (act === 'poser-libre') this._poserLibre();
     else if (act === 'planning') this._planning(r);
@@ -886,23 +916,24 @@ class RecettesCard extends HTMLElement {
     else if (act === 'changer') this._changer(+b.dataset.n);
     else if (act === 'ecarter') { this._prop.splice(+b.dataset.n, 1); this._majIdees(); }
     else if (act === 'poser-idees') this._poserIdees();
-    else if (act === 'poser-ici') { const d = jourDe(b.dataset.jour), quand = `${b.dataset.jour === cleJour(new Date()) ? "aujourd'hui" : i18nJour(d) + ' ' + d.getDate()} ${CRENEAUX[b.dataset.cr][2].toLowerCase()}`; this._poser(b.dataset.jour, b.dataset.cr, r.nom, 'recette:' + r.id).then((ok) => ok && this._message(`Ajouté au planning : ${quand}`)); }
+    else if (act === 'poser-ici') { const d = jourDe(b.dataset.jour), quand = `${b.dataset.jour === cleJour(new Date()) ? "aujourd'hui" : i18nJour(d) + ' ' + d.getDate()} ${CRENEAUX[b.dataset.cr][2].toLowerCase()}`; this._poser(b.dataset.jour, b.dataset.cr, r.nom, 'recette:' + r.id + this._suffixe(this._n)).then((ok) => ok && this._message(`Ajouté au planning : ${quand}`)); }
     else if (act === 'retirer') {
       const cle = b.dataset.cle, e = this._repas.find((x) => x.cle === cle); if (!e) return;
       if (this._aRetirer !== cle) { this._aRetirer = cle; this._majSemaine(); clearTimeout(this._finRetrait); this._finRetrait = setTimeout(() => { this._aRetirer = null; this._majSemaine(); }, 4000); return; }
       this._aRetirer = null;
       this._hass.callWS({ type: 'calendar/event/delete', entity_id: this._c.calendrier, uid: e.uid, ...(e.rid ? { recurrence_id: e.rid } : {}) }).then(() => this._chargerSemaine()).then(() => this._majSemaine(), (err) => this._message(`Impossible de retirer le repas : ${(err && err.message) || err}`));
     }
-    else if (act === 'courses') this._courses([r], `Courses · ${r.nom}`);
+    else if (act === 'parts-moins' || act === 'parts-plus') this._changerParts(act === 'parts-plus' ? 1 : -1);
+    else if (act === 'courses') this._courses([this._mise(r, this._n)], `Courses · ${r.nom}`);
     else if (act === 'courses-semaine') this._coursesSemaine();
     else if (act === 'jour-c') { const k = b.dataset.jour; this._joursC.has(k) ? this._joursC.delete(k) : this._joursC.add(k); b.setAttribute('aria-pressed', String(this._joursC.has(k))); this._majArticles(this._recettesDesJours()); }
     else if (act === 'envoyer') this._envoyer();
     else if (act === 'cuisiner') this._cuisine(r);
-    else if (act === 'quitter') { ecrireSession(null); this._fiche(r); }
+    else if (act === 'quitter') { ecrireSession(null); this._fiche(r, this._n); }
     else if (act === 'onglet') { this._s.onglet = b.dataset.o; ecrireSession(this._s); this._majOnglet(); }
     else if (act === 'cocher') { const n = +b.dataset.n, c = this._s.coches; this._s.coches = c.includes(n) ? c.filter((x) => x !== n) : c.concat(n); ecrireSession(this._s); this._majCases(); }
     else if (act === 'prec' && this._s.etape > 0) { this._s.etape--; ecrireSession(this._s); this._majEtape(); }
-    else if (act === 'suiv') { if (this._s.etape < r.etapes.length - 1) { this._s.etape++; ecrireSession(this._s); this._majEtape(); } else { ecrireSession(null); this._fiche(r); } }
+    else if (act === 'suiv') { if (this._s.etape < r.etapes.length - 1) { this._s.etape++; ecrireSession(this._s); this._majEtape(); } else { ecrireSession(null); this._fiche(r, this._n); } }
     else if (act === 'minuteur') this._lancerMinuteur(+b.dataset.s);
     else if (act === 'annuler') {
       const id = b.dataset.id;
@@ -916,5 +947,5 @@ class RecettesCard extends HTMLElement {
 if (!customElements.get('recettes-card')) customElements.define('recettes-card', RecettesCard);
 window.customCards = window.customCards || [];
 if (!window.customCards.some((c) => c.type === 'recettes-card')) window.customCards.push({ type: 'recettes-card', name: 'Recettes', description: 'Fiche recette et mode cuisine (module Recettes).' });
-window.__recettes = { dureeEtape, saisonDuMois, sansAccent, version: RC_VERSION }; // pour les tests
+window.__recettes = { echelle, dureeEtape, saisonDuMois, sansAccent, version: RC_VERSION }; // pour les tests
 })();

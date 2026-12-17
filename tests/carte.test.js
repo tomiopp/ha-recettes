@@ -551,3 +551,44 @@ test('idées : fenêtre verrouillée pendant l\'ajout, restes non posés si leur
   liberer(); await attendre(); await attendre();
   assert.strictEqual(appels.join(), 'Wok'); // aucun agneau au calendrier : pas de restes
 });
+
+test('échelle : fourchettes, fractions, lignes sans quantité, retour aux parts d\'origine', () => {
+  const { w } = monter(async () => ({ response: { recettes: [] } }));
+  const e = w.__recettes.echelle;
+  assert.strictEqual(e('120 à 150 g de fèves', 2), '240 à 300 g de fèves');
+  assert.strictEqual(e('1,5 kg de bœuf', 1.5), '2,25 kg de bœuf');
+  assert.strictEqual(e('1/2 oignon', 3), '1,5 oignon');
+  assert.strictEqual(e('2-3 gousses d\'ail', 2), '4-6 gousses d\'ail');
+  assert.strictEqual(e('1 boîte de tomates (400 g)', 1.5), '1,5 boîte de tomates (400 g)');
+  assert.strictEqual(e('125 g de farine', 1.5), '190 g de farine');
+  assert.strictEqual(e('sel', 2), 'sel');
+  assert.strictEqual(e('une pincée de sel', 2), 'une pincée de sel');
+  assert.strictEqual(e('400 g de carottes', 1), '400 g de carottes');
+});
+
+test('parts : fiche pour les convives, + / −, quantités, rappel en cuisine, parts gardées avec le repas', async () => {
+  const ws = [], lundi = new Date(); lundi.setHours(12, 0, 0, 0); lundi.setDate(lundi.getDate() - ((lundi.getDay() + 6) % 7) + 7);
+  const evs = [{ uid: 'u1', summary: 'Plat', description: 'recette:abc parts:2', start: { dateTime: lundi.toISOString() } }];
+  const plat = { ...PLAT, parts: 4, ingredients: [{ texte: '400 g de carottes', court: 'carottes' }, { texte: 'sel', court: 'sel' }], etapes: ['Verser 1 l d\'eau.', 'Servir.'] };
+  const m = monter(async () => ({ response: { recettes: [plat] } }), { calendrier: 'calendar.repas', convives: 6 },
+    { callApi: async () => evs, callWS: async (msg) => { ws.push(msg); return {}; } });
+  await attendre(); await attendre();
+  const sh = m.carte.shadowRoot, texte = () => sh.querySelector('.ingr ul').textContent;
+  sh.querySelector('[data-act="fiche"]').click(); // depuis le planning : parts du repas
+  assert.match(texte(), /^200 g de carottes/); assert.match(sh.querySelector('.parts').textContent, /2/);
+  sh.querySelector('[data-act="parts-plus"]').click();
+  assert.match(texte(), /^300 g de carottes/);
+  sh.querySelector('[data-act="parts-plus"]').click();
+  assert.match(texte(), /^400 g de carottes/); assert.doesNotMatch(sh.querySelector('.infos').textContent, /recette pour/);
+  sh.querySelector('[data-act="cuisiner"]').click();
+  sh.querySelector('.cases').textContent.includes('400 g de carottes') || assert.fail('cuisine sans quantités recalculées');
+  assert.strictEqual(sh.querySelector('.rappel'), null); // parts d'origine : pas de rappel
+  sh.querySelector('[data-act="quitter"]').click();
+  sh.querySelector('[data-act="parts-plus"]').click();
+  sh.querySelector('[data-act="cuisiner"]').click();
+  assert.match(sh.querySelector('.rappel').textContent, /pour 4 parts/); // l'étape cite « 1 l d'eau »
+  sh.querySelector('[data-act="quitter"]').click();
+  sh.querySelector('[data-act="planning"]').click(); await attendre(); await attendre();
+  sh.querySelector('[data-act="poser-ici"]').click(); await attendre();
+  assert.strictEqual(ws.find((x) => x.type === 'calendar/event/create').event.description, 'recette:abc parts:5');
+});
