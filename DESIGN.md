@@ -1,0 +1,65 @@
+# Design de la carte Recettes
+
+Règles de goût exprimées par l'utilisateur. Chaque commentaire garde la date et ses mots : en cas de contradiction, la règle la plus récente l'emporte.
+
+## Surfaces
+
+- **La lumière au toucher est blanche et large (rayon 180 px, 0,7 au centre sur les surfaces claires), jamais de la couleur d'accent.** Vérifié par un test.
+  Pourquoi (supposé) : une teinte évoque une sélection, pas un reflet.
+  <!-- 2026-12-17 : « la halo lumineux n'est pas orange mais blanc » ; « peut etre moins intense et plus diffus ? » -->
+
+- **Tout bouton, menu, fenêtre ou panneau utilise `--verre` ou `--verre-fort` avec `--bord`.**
+  Pourquoi : style Apple.
+  <!-- 2026-12-17 : « glassmorphism (apple style) pour tout mon dashboard, boutons etc et toutes fenetre » -->
+
+## Motion
+
+- **Toute fenêtre passe par `_modal` : elle naît du point touché, y retourne et se ferme au toucher en dehors, y compris les futures.**
+  Pourquoi : comme sur iOS.
+  <!-- 2026-12-17 : « elle s'ouvrent de la ou on a cliqué (animation comme apple) […] si on clic/touche en dehors elle se ferment » -->
+
+- **Une fenêtre est opaque en moins de 100 ms. Jamais de fondu sur le parent d'une surface floutée.**
+  Pourquoi : fluidité ; l'opacité du parent coupe le flou jusqu'à la fin de l'animation.
+  <!-- 2026-12-17 : « elles sont transparente dans l'animation et d'un coup assez bruquement elle reprennent leur opacité finale. tu peux faire ca plus fluide » -->
+
+- **Une animation ne change jamais la mise en page (`width`, `height`, `left`, `top`, `margin`, `padding`) : `transform`, `opacity` ou `clip-path`. Seule exception : le tracé de la coche.** Vérifié par un test.
+  Pourquoi : fluidité sur la tablette murale.
+  <!-- 2026-12-17 : « tu peux faire ca plus fluide », puis la revue des animations appliquée -->
+
+- **L'indicateur de sélection glisse de l'ancien choix au nouveau. Le contenu d'une page arrive en fondu de 220 ms, 18 éléments au plus.**
+  Pourquoi : aucun saut visible.
+  <!-- 2026-12-17 : « le cercle blanc […] doit "slider" de maniere fluide dans la direction du click » ; « une apparition fluide possible ? » -->
+
+## Interaction
+
+- **Tout bouton ou champ s'éclaire sous le doigt (liste `ECLAIRES`) et grandit (1,05 ; 1,02 pour les grands boutons) au lieu de rétrécir. Exception : les tuiles de recettes, qui rétrécissent.** Cette règle l'emporte sur le conseil habituel de réduire un bouton pressé.
+  Pourquoi : comme sur iOS.
+  <!-- 2026-12-17 : « la lumiere est plus intense a l'endroit du toucher et le bouton s'agrandi legerement » -->
+
+- **Un filtre est une liste déroulante sur un bouton `.pastille`, déroulée de haut en bas en 250 ms, sur « Tout » par défaut.**
+  Pourquoi : les choix apparaissent « petit à petit mais rapidement ».
+  <!-- 2026-12-17 : « créé des listes déroulantes pour les filtres […] de base reste sur "tout" » -->
+
+- **Un retrait se fait en un toucher, avec « Annuler » pendant 5 s, sans fenêtre de confirmation.**
+  Pourquoi (supposé) : geste courant et réversible.
+  <!-- 2026-12-17 : « Les cinq points » -->
+
+- **Pas de balayage pour changer de semaine ni pour fermer une fenêtre.**
+  Pourquoi (supposé) : conflit avec le déplacement des repas ou avec les gestes de Kiosk Satellite.
+  <!-- 2026-12-17 : « ne fait pas du tout la 3 » -->
+
+## Mise en page
+
+- **Le menu et les boutons d'en-tête restent à la même place sur toutes les pages.**
+  Pourquoi (supposé) : une cible qui bouge gêne le toucher.
+  <!-- 2026-12-17 : « que ce menu et les éléments a coté garde la meme position » -->
+
+- **Les flèches précédent/suivant encadrent la valeur qu'elles changent.**
+  Pourquoi (supposé) : on voit ce qu'elles commandent.
+  <!-- 2026-12-17 : « les afficher plutot a gauche et droite des dates de la semaines » -->
+
+## Libellés
+
+- **Chaque filtre a un visuel et un libellé précis (« Type de plat », pas « Type »).**
+  Pourquoi : visibilité.
+  <!-- 2026-12-17 : « illustrer par des visuels […] (autre nom mieux parlant existant ?) » -->

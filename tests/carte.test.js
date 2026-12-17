@@ -878,3 +878,22 @@ test('retrait immédiat, « Annuler » recrée le repas à la même place', asyn
   assert.strictEqual(ws[1].event.description, 'note'); assert.match(sh.querySelector('.jours').textContent, /Resto/);
   assert.ok(!toast.classList.contains('on'));
 });
+
+// ---- Règles de DESIGN.md vérifiables dans le code ----
+
+test('DESIGN.md : aucune animation ne touche à la mise en page', () => {
+  const js = CODE, mise = /(?<![\w-])(width|height|left|top|margin[\w-]*|padding[\w-]*)\s*:/;
+  const images = [...js.matchAll(/\.animate\(\[[^\]]*\]|@keyframes [\w-]+\{(?:[^{}]*\{[^{}]*\})*\}/g)];
+  assert.ok(images.length > 10);
+  for (const [a] of images) assert.doesNotMatch(a, mise, a);
+  for (const [a] of js.matchAll(/transition:[^;}]*/g)) assert.doesNotMatch(a, /(?<![\w-])(width|height|left|top|margin|padding|all)\b/, a);
+});
+
+test('DESIGN.md : la lumière au toucher reste blanche', () => {
+  const lignes = CODE.split('\n').filter((l) => /^(lum-halo\{|\.go>lum-halo|input\.presse)/.test(l));
+  assert.strictEqual(lignes.length, 3);
+  for (const l of lignes) {
+    assert.doesNotMatch(l, /var\(--acc|ACCENT/);
+    for (const [, r, , b] of l.matchAll(/rgba\((\d+),(\d+),(\d+)/g)) assert.ok(+r <= +b, l); // ni orange ni teinte chaude
+  }
+});
