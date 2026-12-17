@@ -735,6 +735,21 @@ test('tri : récentes, plus rapides, pas faites depuis longtemps ; gardé après
   await trier('az'); assert.strictEqual(noms()[0], 'R00');
 });
 
+test('fenêtres : toucher à côté ferme, pas dedans ni après un glissé parti de dedans ; ouverture depuis le bouton', async () => {
+  const m = monter(async () => ({ response: { recettes: BIBLIO } }));
+  const images = [];
+  m.w.Element.prototype.animate = function (k) { images.push(k); return {}; };
+  await attendre();
+  const s = m.carte.shadowRoot, calque = s.querySelector('.calque');
+  const clic = (el) => el.dispatchEvent(new m.w.MouseEvent('click', { bubbles: true, composed: true, clientX: 10, clientY: 20 }));
+  const appui = (el) => el.dispatchEvent(new m.w.MouseEvent('pointerdown', { bubbles: true, composed: true }));
+  clic(s.querySelector('[data-act="importer"]'));
+  assert.ok(images.some((k) => k[0].transform === 'translate(10px,20px) scale(.2)'));
+  clic(calque.querySelector('h2')); assert.ok(calque.firstChild);
+  appui(calque.querySelector('h2')); clic(calque); assert.ok(calque.firstChild);
+  appui(calque); clic(calque); assert.ok(!calque.firstChild);
+});
+
 test('filtre par personne : noms donnés par la config, étiquettes des recettes', async () => {
   const rs = Array.from({ length: 12 }, (_, i) => ({ ...RECETTE, id: 'r' + i, nom: 'R' + i, saisons: [], tags: ['plat', i < 2 ? 'Elodie' : 'Thomas'] }));
   const m = monter(async () => ({ response: { recettes: rs } }), { personnes: ['Thomas', 'Elodie'] });

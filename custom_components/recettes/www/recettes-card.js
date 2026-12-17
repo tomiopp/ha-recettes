@@ -153,7 +153,7 @@ h1{margin:0;font-size:46px;line-height:1.05;font-weight:800;letter-spacing:-.02e
 .rangs .raz{color:var(--t2);width:44px;padding:0;justify-content:center;font-size:20px}.rangs .raz[hidden]{display:none}
 .compte{margin:6px 0 0;font-size:17px;color:var(--t2)}
 .outils{display:flex;align-items:center;gap:12px}.tete h1,.tete .pastille,.pages button{white-space:nowrap}
-.cherche{width:300px;padding:0 0 0 16px}.cherche label{flex:1;min-width:0;height:100%;display:flex;align-items:center;gap:8px;cursor:text}.cherche:focus-within{box-shadow:0 0 0 2px var(--acc)}
+.cherche{width:300px;padding:0 0 0 16px}.cherche label{flex:1;min-width:0;height:100%;display:flex;align-items:center;gap:8px;cursor:text}.cherche:focus-within{box-shadow:inset 0 0 0 2px var(--acc)}
 .cherche input{flex:1;min-width:0;height:100%;border:0;background:transparent;font:inherit;font-size:16px;font-weight:500;color:var(--t);outline:none}
 .cherche input::placeholder{color:var(--t3)}.cherche input::-webkit-search-cancel-button{display:none}
 .cherche button{width:44px;height:44px;flex:none;display:inline-flex;align-items:center;justify-content:center;background:transparent}.cherche button span{width:30px;height:30px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;background:rgba(0,0,0,.07)}.cherche button[hidden]{display:none}
@@ -254,8 +254,8 @@ h1{margin:0;font-size:46px;line-height:1.05;font-weight:800;letter-spacing:-.02e
 .fermer-m{width:44px;height:44px;flex:none;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;background:rgba(0,0,0,.07)}
 .defile{flex:1;min-height:0;overflow-y:auto;display:flex;flex-direction:column;gap:18px;scrollbar-width:none}.defile::-webkit-scrollbar{display:none}
 .modal h3{font-size:15px;font-weight:700;color:var(--t2);margin:0 0 10px}
-.libre{display:flex;gap:10px}.libre input{flex:1;min-width:0;height:52px;border-radius:16px;border:1px solid rgba(0,0,0,.14);padding:0 16px;font:inherit;font-size:17px;color:var(--t);background:#fff;outline:none}.libre input:focus{box-shadow:0 0 0 2px var(--acc)}
-.libre .pastille{height:52px}.m-champ{width:100%;box-sizing:border-box;border-radius:14px;border:1px solid rgba(0,0,0,.14);padding:12px 14px;font:inherit;font-size:16px;color:var(--t);background:#fff;outline:none;resize:vertical}.m-champ:focus{box-shadow:0 0 0 2px var(--acc)}.m-err{color:#c0392b;font-size:15px}
+.libre{display:flex;gap:10px}.libre input{flex:1;min-width:0;height:52px;border-radius:16px;border:1px solid rgba(0,0,0,.14);padding:0 16px;font:inherit;font-size:17px;color:var(--t);background:#fff;outline:none}.libre input:focus{box-shadow:inset 0 0 0 2px var(--acc)}
+.libre .pastille{height:52px}.m-champ{width:100%;box-sizing:border-box;border-radius:14px;border:1px solid rgba(0,0,0,.14);padding:12px 14px;font:inherit;font-size:16px;color:var(--t);background:#fff;outline:none;resize:vertical}.m-champ:focus{box-shadow:inset 0 0 0 2px var(--acc)}.m-err{color:#c0392b;font-size:15px}
 .puces{display:flex;flex-wrap:wrap;gap:8px}.puces .pastille{background:#fff}.puces .pastille[aria-pressed="true"]{background:var(--t);color:#fff}
 .mini-grille{display:grid;grid-template-columns:repeat(auto-fill,minmax(148px,1fr));gap:12px}
 .mini{display:flex;flex-direction:column;text-align:left;padding:0;border-radius:16px;overflow:hidden;background:#fff}
@@ -343,6 +343,7 @@ class RecettesCard extends HTMLElement {
     this._persF = f && typeof f.p === 'string' ? f.p : 'tout'; // vérifié à l'usage : la config peut avoir changé
     this._cuisineF = f && typeof f.c === 'string' ? f.c : 'tout'; // vérifié à l'usage : la cuisine peut ne plus exister
     this._tri = f && Object.hasOwn(TRIS, f.o) ? f.o : 'az';
+    this._page.addEventListener('pointerdown', (e) => { this._basSur = e.target; });
     this._page.addEventListener('click', (e) => this._clic(e));
     // Taper ne reconstruit que la grille : le champ garde le focus et le clavier reste ouvert.
     this._page.addEventListener('input', (e) => {
@@ -948,9 +949,12 @@ class RecettesCard extends HTMLElement {
     const neuve = !this._calque.firstChild;
     this._calque.innerHTML = `<div class="modal" role="dialog" aria-modal="true" aria-label="${esc(titre)}"><div class="tete-m"><h2>${esc(titre)}</h2><button class="fermer-m" data-act="fermer-modal" aria-label="Fermer">${svg(I.fermer, 20, 2.4)}</button></div><div class="defile">${corps}</div>${pied}</div>`;
     if (!neuve || !this._calque.animate || sansMouvement()) return;
-    const o = { duration: 220, easing: 'cubic-bezier(.23,1,.32,1)' };
+    // La fenêtre grandit depuis l'endroit touché et y retourne en se fermant.
+    const m = this._calque.firstChild, z = m.getBoundingClientRect();
+    m._de = this._touche ? `translate(${this._touche[0] - z.left - z.width / 2}px,${this._touche[1] - z.top - z.height / 2}px) scale(.2)` : 'scale(.96)';
+    const o = { duration: 320, easing: 'cubic-bezier(.32,.72,0,1)' };
     this._calque.animate([{ opacity: 0, offset: 0 }], o);
-    this._calque.firstChild.animate([{ transform: 'scale(.96)', offset: 0 }], o);
+    m.animate([{ transform: m._de, opacity: 0, offset: 0 }], o);
   }
 
   _fermerModal() {
@@ -958,8 +962,8 @@ class RecettesCard extends HTMLElement {
     if (m && m.animate && !sansMouvement()) {
       const d = m.querySelector('.defile'), haut = d ? d.scrollTop : 0, f = this._calque.cloneNode(false);
       f.classList.add('sortie'); f.appendChild(m); this._calque.after(f); if (d) d.scrollTop = haut;
-      const o = { duration: 150, easing: 'cubic-bezier(.23,1,.32,1)', fill: 'forwards' };
-      m.animate([{ transform: 'scale(.96)' }], o);
+      const o = { duration: 220, easing: 'cubic-bezier(.32,.72,0,1)', fill: 'forwards' };
+      m.animate([{ transform: m._de || 'scale(.96)', opacity: 0 }], o);
       f.animate([{ opacity: 0 }], o).onfinish = () => f.remove();
     }
     this._calque.innerHTML = '';
@@ -1246,7 +1250,14 @@ class RecettesCard extends HTMLElement {
     }
     if (this._finPort && Date.now() - this._finPort < 400 && e.target.closest('.jours')) return;
     if (!e.target.closest('.deroule')) this._derouler(null);
+    if (e.target === this._calque) { // toucher à côté de la fenêtre la ferme, sauf pendant un ajout ou après un glissé parti de l'intérieur
+      const x = this._calque.querySelector('.fermer-m');
+      if ((!this._basSur || this._basSur === this._calque) && x && !x.disabled) this._fermerModal();
+      return;
+    }
     const b = e.target.closest('[data-act]'); if (!b || b.disabled) return;
+    const zone = b.getBoundingClientRect(); // au clavier, pas de coordonnées : le centre du bouton
+    this._touche = e.clientX || e.clientY ? [e.clientX, e.clientY] : [zone.left + zone.width / 2, zone.top + zone.height / 2];
     const act = b.dataset.act, r = this._r;
     if (act === 'recharger') this._charger();
     else if (act === 'fiche') { const x = this._recettes.find((y) => y.id === b.dataset.id); if (x) this._fiche(x, +b.dataset.parts || undefined); }
