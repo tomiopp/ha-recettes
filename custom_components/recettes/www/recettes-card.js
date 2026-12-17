@@ -65,6 +65,8 @@ const AVATARS = {
     <circle cx="23" cy="36.500" r="3" fill="#d2604f" opacity=".3"/><circle cx="41" cy="36.500" r="3" fill="#d2604f" opacity=".3"/>
     <path d="M26.500 39q3 .200 5.500 1 2.500-.800 5.500-1-1.500 4.500-5.500 4.500t-5.500-4.500z" fill="#a9443f"/>`),
 };
+const TRIS = { az: ['A → Z', '🔤'], recent: ['Récentes', '🆕'], rapide: ['Plus rapides', '⚡'], oublie: ['Pas faites depuis longtemps', '🕰️', 'Oubliées'] }; // 3e : libellé court du bouton
+const tempsTotal = (r) => (r.preparation_min || 0) + (r.cuisson_min || 0);
 const CRENEAUX = { midi: [12, 0, 'Midi'], soir: [19, 30, 'Soir'] };
 const MAISON = ['sel', 'poivre', 'huile', "huile d'olive", 'sucre', 'farine', 'eau']; // « toujours à la maison » : décochés par défaut
 const cleJour = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
@@ -147,7 +149,8 @@ h1{margin:0;font-size:46px;line-height:1.05;font-weight:800;letter-spacing:-.02e
 .liste{position:absolute;inset:0;padding:40px 48px;overflow-y:auto}
 .liste h1{font-size:40px}
 .halo{position:relative;isolation:isolate}.halo::before{content:'';position:absolute;z-index:-1;inset:-44px -90px -36px -48px;background:radial-gradient(closest-side,rgba(255,159,10,.34),rgba(255,159,10,.12) 55%,transparent);pointer-events:none}
-.rangs .raz{color:var(--t2)}.rangs .raz[hidden]{display:none}
+.rangs{gap:8px}.rangs .pastille{padding:0 12px;gap:6px}.rangs .deroule>button .ic{width:24px;font-size:19px}.rangs .deroule>button .ic img{width:26px;height:26px}
+.rangs .raz{color:var(--t2);width:44px;padding:0;justify-content:center;font-size:20px}.rangs .raz[hidden]{display:none}
 .compte{margin:6px 0 0;font-size:17px;color:var(--t2)}
 .outils{display:flex;align-items:center;gap:12px}.tete h1,.tete .pastille,.pages button{white-space:nowrap}
 .cherche{width:300px;padding:0 0 0 16px}.cherche label{flex:1;min-width:0;height:100%;display:flex;align-items:center;gap:8px;cursor:text}.cherche:focus-within{box-shadow:0 0 0 2px var(--acc)}
@@ -339,6 +342,7 @@ class RecettesCard extends HTMLElement {
     this._typeF = f && Object.hasOwn(TYPES, f.t) ? f.t : 'tout';
     this._persF = f && typeof f.p === 'string' ? f.p : 'tout'; // vérifié à l'usage : la config peut avoir changé
     this._cuisineF = f && typeof f.c === 'string' ? f.c : 'tout'; // vérifié à l'usage : la cuisine peut ne plus exister
+    this._tri = f && Object.hasOwn(TRIS, f.o) ? f.o : 'az';
     this._page.addEventListener('click', (e) => this._clic(e));
     // Taper ne reconstruit que la grille : le champ garde le focus et le clavier reste ouvert.
     this._page.addEventListener('input', (e) => {
@@ -439,7 +443,31 @@ class RecettesCard extends HTMLElement {
   _cuisineActive() { const cs = this._cuisines(); return this._recettes.length >= SEUIL_FILTRES && cs.length >= 2 && cs.includes(this._cuisineF) ? this._cuisineF : 'tout'; } // même condition que la rangée de pastilles
   _personnes() { return this._c.personnes || []; }
   _persActive() { return this._recettes.length >= SEUIL_FILTRES && this._personnes().includes(this._persF) ? this._persF : 'tout'; }
-  _memoFiltre() { try { sessionStorage.setItem(CLE_FILTRE, JSON.stringify({ f: this._filtre, c: this._cuisineF, t: this._typeF, p: this._persF, saison: saisonDuMois(new Date().getMonth()) })); } catch (x) { /* mémoire seule */ } }
+  _memoFiltre() { try { sessionStorage.setItem(CLE_FILTRE, JSON.stringify({ f: this._filtre, c: this._cuisineF, t: this._typeF, p: this._persF, o: this._tri, saison: saisonDuMois(new Date().getMonth()) })); } catch (x) { /* mémoire seule */ } }
+
+  _triActif() { return this._tri === 'oublie' && !this._c.calendrier ? 'az' : this._tri; }
+
+  // La liste arrive déjà par nom ; le tri est stable, donc les ex æquo restent de A à Z.
+  _trier(rs) {
+    const t = this._triActif(), h = this._historique || new Map();
+    if (t === 'recent') return [...rs].sort((a, b) => String(b.cree_le || '').localeCompare(String(a.cree_le || '')));
+    if (t === 'rapide') return [...rs].sort((a, b) => (tempsTotal(a) || Infinity) - (tempsTotal(b) || Infinity) || 0); // durée inconnue : à la fin
+    if (t === 'oublie') return [...rs].sort((a, b) => (h.get(a.id) || '').localeCompare(h.get(b.id) || '')); // jamais faites d'abord
+    return rs;
+  }
+
+  // Dernier repas de chaque recette sur un an (et les deux semaines à venir : déjà prévue = pas oubliée).
+  async _chargerHistorique() {
+    const d = new Date(), f = new Date(); d.setDate(d.getDate() - 365); f.setDate(f.getDate() + 14);
+    let evs;
+    try { evs = await this._hass.callApi('GET', `calendars/${this._c.calendrier}?start=${encodeURIComponent(d.toISOString())}&end=${encodeURIComponent(f.toISOString())}`); } catch (err) { this._message('Historique du planning indisponible.'); return; }
+    const h = new Map();
+    for (const e of evs || []) {
+      const lien = /recette:([0-9a-f]+)/.exec(e.description || ''), quand = e.start && e.start.dateTime;
+      if (lien && quand && quand > (h.get(lien[1]) || '')) h.set(lien[1], quand);
+    }
+    this._historique = h; this._majGrille();
+  }
 
   _liste() {
     this._vue = 'liste'; this._origine = 'liste'; this._eveil(false);
@@ -447,19 +475,20 @@ class RecettesCard extends HTMLElement {
     if (!rs.length) return this._afficher(`<div class="centre"><b style="color:var(--t);font-size:22px">Aucune recette</b><span>Les recettes ajoutées apparaîtront ici.</span></div>`);
     const ici = saisonDuMois(new Date().getMonth());
     const cs = this._cuisines();
-    const filtres = rs.length < SEUIL_FILTRES ? '' : `<div class="rangs">${this._liste1('Saison', 'filtre', 'f', [['tout', 'Tout', '🗓️'], ...ORDRE_SAISONS.map((f) => [f, SAISONS[f], ICONES_SAISON[f], f === ici])])}${cs.length < 2 ? '' : this._liste1('Cuisine', 'cuisine', 'c', [['tout', 'Toutes', '🌍'], ...cs.map((c) => [c, c, ICONES_CUISINE[sansAccent(c)] || '🍴'])])}${this._liste1('Type de plat', 'type', 't', [['tout', 'Tout', '🍽️'], ...Object.entries(TYPES).map(([v, lib]) => [v, lib, ICONES_TYPE[v]])])}${this._personnes().length ? this._liste1('Personnes', 'personne', 'p', [['tout', 'Toutes', '👥'], ...this._personnes().map((p) => [p, p, AVATARS[sansAccent(p)] ? `<img src="${AVATARS[sansAccent(p)]}" width="30" height="30" alt="">` : '🙂'])]) : ''}<button class="pastille raz" data-act="tout-filtres" hidden>↺ Réinitialiser</button></div>`;
+    const filtres = rs.length < SEUIL_FILTRES ? '' : `<div class="rangs">${this._liste1('Tri', 'tri', 'o', Object.entries(TRIS).filter(([v]) => v !== 'oublie' || this._c.calendrier).map(([v, [lib, icone]]) => [v, lib, icone]))}${this._liste1('Saison', 'filtre', 'f', [['tout', 'Tout', '🗓️'], ...ORDRE_SAISONS.map((f) => [f, SAISONS[f], ICONES_SAISON[f], f === ici])])}${cs.length < 2 ? '' : this._liste1('Cuisine', 'cuisine', 'c', [['tout', 'Toutes', '🌍'], ...cs.map((c) => [c, c, ICONES_CUISINE[sansAccent(c)] || '🍴'])])}${this._liste1('Type de plat', 'type', 't', [['tout', 'Tout', '🍽️'], ...Object.entries(TYPES).map(([v, lib]) => [v, lib, ICONES_TYPE[v]])])}${this._personnes().length ? this._liste1('Personnes', 'personne', 'p', [['tout', 'Toutes', '👥'], ...this._personnes().map((p) => [p, p, AVATARS[sansAccent(p)] ? `<img src="${AVATARS[sansAccent(p)]}" width="30" height="30" alt="">` : '🙂'])]) : ''}<button class="pastille raz" data-act="tout-filtres" aria-label="Réinitialiser les filtres" hidden>↺</button></div>`;
     this._afficher(`<div class="liste">
       <div class="tete"><div class="halo"><h1>Recettes</h1><p class="compte"></p></div>
         <div class="outils"><div class="chips"></div><button class="pastille" data-act="importer">Importer un lien</button>
           <div class="pastille cherche"><label>${svg(I.loupe)}<input type="search" placeholder="Rechercher" aria-label="Rechercher une recette, un ingrédient" autocomplete="off" enterkeyhint="search" value="${esc(this._recherche)}"></label><button data-act="effacer" aria-label="Effacer la recherche" ${this._recherche ? '' : 'hidden'}><span>${svg(I.fermer, 16, 2.4)}</span></button></div>${this._nav('liste')}</div></div>
       ${filtres}<div class="grille"></div></div>`);
     this._majGrille();
+    if (filtres && this._triActif() === 'oublie') this._chargerHistorique();
     this._apparaitre('.rangs, .tuile, .grille .vide');
   }
 
   // Une liste déroulante : un bouton (choix en cours) et ses options, masquées.
   _liste1(titre, act, attr, options) {
-    return `<div class="deroule"><button class="pastille" data-act="menu" aria-expanded="false"><span class="ic" aria-hidden="true"></span>${titre} : <b></b>${svg(I.suivant, 16, 2.4)}</button><div class="filtres" role="group" aria-label="${titre}" hidden>${options.map(([v, lib, icone, deSaison]) => `<button data-act="${act}" data-${attr}="${esc(v)}"><span class="ic" aria-hidden="true">${icone}</span><span class="lib">${esc(lib)}</span>${deSaison ? '<span class="ici">de saison</span>' : ''}</button>`).join('')}</div></div>`;
+    return `<div class="deroule"><button class="pastille" data-act="menu" aria-expanded="false"><span class="ic" aria-hidden="true"></span>${act === 'tri' ? '' : titre + ' : '}<b></b>${svg(I.suivant, 16, 2.4)}</button><div class="filtres" role="group" aria-label="${titre}" hidden>${options.map(([v, lib, icone, deSaison]) => `<button data-act="${act}" data-${attr}="${esc(v)}"><span class="ic" aria-hidden="true">${icone}</span><span class="lib">${esc(lib)}</span>${deSaison ? '<span class="ici">de saison</span>' : ''}</button>`).join('')}</div></div>`;
   }
 
   // Ouvre la liste donnée (la referme si elle est ouverte) et ferme les autres ; `null` ferme tout.
@@ -491,16 +520,16 @@ class RecettesCard extends HTMLElement {
 
   _majGrille() {
     const g = this._root.querySelector('.grille'); if (!g) return;
-    const cherche = this._recherche.trim(), rs = this._visibles(), n = rs.length, f = this._recettes.length < SEUIL_FILTRES ? 'tout' : this._filtre, c = this._cuisineActive(), ici = saisonDuMois(new Date().getMonth()), t = this._recettes.length < SEUIL_FILTRES ? 'tout' : this._typeF;
+    const cherche = this._recherche.trim(), rs = this._recettes.length < SEUIL_FILTRES ? this._visibles() : this._trier(this._visibles()), n = rs.length, f = this._recettes.length < SEUIL_FILTRES ? 'tout' : this._filtre, c = this._cuisineActive(), ici = saisonDuMois(new Date().getMonth()), t = this._recettes.length < SEUIL_FILTRES ? 'tout' : this._typeF;
     const p = this._persActive(), choix = { filtre: f, cuisine: c, type: t, personne: p };
     this._root.querySelectorAll('.filtres button').forEach((b) => {
-      const d = b.dataset, ok = choix[d.act] === (d.f || d.c || d.t || d.p);
-      b.setAttribute('aria-pressed', String(!cherche && ok));
+      const d = b.dataset, tri = d.act === 'tri', ok = tri ? d.o === this._triActif() : choix[d.act] === (d.f || d.c || d.t || d.p);
+      b.setAttribute('aria-pressed', String((tri || !cherche) && ok));
       if (!ok) return;
       const bouton = b.closest('.deroule').firstElementChild;
-      bouton.querySelector('b').textContent = b.querySelector('.lib').textContent;
+      bouton.querySelector('b').textContent = tri ? TRIS[d.o][2] || TRIS[d.o][0] : b.querySelector('.lib').textContent;
       bouton.querySelector('.ic').innerHTML = b.querySelector('.ic').innerHTML;
-      bouton.classList.toggle('actif', !cherche && choix[d.act] !== 'tout');
+      bouton.classList.toggle('actif', !tri && !cherche && choix[d.act] !== 'tout');
     });
     this._root.querySelector('.compte').textContent = cherche ? pluriel(n, 'résultat')
       : (f === 'tout' ? pluriel(n, 'recette') : `${pluriel(n, 'recette')} ${f === ici ? 'de saison' : 'pour ' + POUR_SAISON[f]}`) + (c === 'tout' ? '' : ` · ${c}`) + (t === 'tout' ? '' : ` · ${TYPES[t]}`) + (p === 'tout' ? '' : ` · ${p}`);
@@ -1228,6 +1257,10 @@ class RecettesCard extends HTMLElement {
       this._derouler(null);
       this._recherche = ''; const c = this._root.querySelector('.cherche input'); if (c) c.value = '';
       this._memoFiltre(); this._majGrille();
+    }
+    else if (act === 'tri') {
+      this._tri = b.dataset.o; this._derouler(null); this._memoFiltre(); this._majGrille();
+      if (this._tri === 'oublie') this._chargerHistorique();
     }
     else if (act === 'effacer') { this._recherche = ''; const c = this._root.querySelector('.cherche input'); if (c) c.value = ''; this._majGrille(); }
     else if (act === 'son') { this._lecteur.muted = !this._lecteur.muted; this._majCommandes(); }

@@ -207,7 +207,7 @@ test('bibliothèque : filtres de saison, toute l\'année incluse, recherche, ét
   assert.strictEqual(n(), 3); assert.strictEqual(champ.value, '');
   // retour depuis une fiche : filtre gardé
   sh.querySelector('[data-act="fiche"]').click(); sh.querySelector('[data-act="liste"]').click(); await attendre();
-  assert.strictEqual(sh.querySelector('.filtres [aria-pressed="true"]').dataset.f, 'automne');
+  assert.strictEqual(sh.querySelector('.filtres [data-f][aria-pressed="true"]').dataset.f, 'automne');
 });
 
 test('moins de 12 recettes : pas de filtre, tout est affiché', async () => {
@@ -363,7 +363,7 @@ test('filtre de cuisine : se combine avec la saison, mémorisé, absent sous 2 c
   const champ = sh.querySelector('.cherche input');
   champ.value = 'plat 12'; champ.dispatchEvent(new m.w.Event('input', { bubbles: true, composed: true }));
   assert.strictEqual(n(), 1);
-  assert.ok(!sh.querySelector('[aria-pressed="true"]'));
+  assert.ok(!sh.querySelector('.filtres button:not([data-o])[aria-pressed="true"]'));
   sh.querySelector('[data-act="effacer"]').click();
   // « Voir tout » remet saison et cuisine à zéro
   const hiver = Array.from({ length: 12 }, (_, i) => ({ ...RECETTE, id: 'h' + i, nom: 'H' + i, saisons: ['hiver'], cuisine: i < 6 ? 'Italienne' : 'Française' }));
@@ -715,6 +715,24 @@ test('listes déroulantes : ouverture, fermeture, filtre par type', async () => 
   raz.click();
   assert.ok(raz.hidden && !type.classList.contains('actif'));
   assert.strictEqual(sh.querySelectorAll('.grille .tuile').length, rs.length);
+});
+
+test('tri : récentes, plus rapides, pas faites depuis longtemps ; gardé après réinitialisation', async () => {
+  const rs = Array.from({ length: 12 }, (_, i) => ({ ...RECETTE, id: 'a' + i.toString(16), nom: 'R' + String(i).padStart(2, '0'), saisons: [], preparation_min: 0, cuisson_min: i === 5 ? 5 : 30, cree_le: i === 7 ? '2026-12-01' : '2026-01-01' }));
+  const il_y_a = (j) => ({ start: { dateTime: new Date(Date.now() - j * 86400000).toISOString() } });
+  const evs = rs.slice(2).map((r, i) => ({ uid: r.id, description: 'recette:' + r.id, ...il_y_a(i === 1 ? 200 : 10) })); // R00 et R01 jamais faites, R03 il y a 200 j
+  const m = monter(async () => ({ response: { recettes: rs } }), { calendrier: 'calendar.repas' }, { callApi: async () => evs });
+  await attendre(); await attendre();
+  const s = m.carte.shadowRoot;
+  s.querySelector('[data-act="p-recettes"]').click(); await attendre(); await attendre();
+  const noms = () => [...s.querySelectorAll('.grille .nom')].map((x) => x.textContent);
+  const trier = async (o) => { s.querySelector(`[data-o="${o}"]`).click(); await attendre(); };
+  await trier('recent'); assert.strictEqual(noms()[0], 'R07');
+  await trier('rapide'); assert.strictEqual(noms()[0], 'R05');
+  await trier('oublie'); assert.deepStrictEqual(noms().slice(0, 3), ['R00', 'R01', 'R03']);
+  s.querySelector('.raz').click();
+  assert.strictEqual(s.querySelector('[data-o="oublie"]').getAttribute('aria-pressed'), 'true');
+  await trier('az'); assert.strictEqual(noms()[0], 'R00');
 });
 
 test('filtre par personne : noms donnés par la config, étiquettes des recettes', async () => {
