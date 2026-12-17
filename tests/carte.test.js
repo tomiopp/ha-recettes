@@ -710,6 +710,11 @@ test('listes déroulantes : ouverture, fermeture, filtre par type', async () => 
   assert.strictEqual(type.querySelector('b').textContent, 'Entrée');
   assert.strictEqual(type.querySelector('.ic').textContent, '🥗');
   assert.ok(type.classList.contains('actif') && !boutons[0].classList.contains('actif'));
+  const raz = sh.querySelector('.raz');
+  assert.ok(!raz.hidden);
+  raz.click();
+  assert.ok(raz.hidden && !type.classList.contains('actif'));
+  assert.strictEqual(sh.querySelectorAll('.grille .tuile').length, rs.length);
 });
 
 test('filtre par personne : noms donnés par la config, étiquettes des recettes', async () => {

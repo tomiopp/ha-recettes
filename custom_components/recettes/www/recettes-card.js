@@ -146,6 +146,8 @@ h1{margin:0;font-size:46px;line-height:1.05;font-weight:800;letter-spacing:-.02e
 .annulation:not(.on){opacity:0;transform:translateY(12px);visibility:hidden;pointer-events:none}
 .liste{position:absolute;inset:0;padding:40px 48px;overflow-y:auto}
 .liste h1{font-size:40px}
+.halo{position:relative;isolation:isolate}.halo::before{content:'';position:absolute;z-index:-1;inset:-44px -90px -36px -48px;background:radial-gradient(closest-side,rgba(255,159,10,.34),rgba(255,159,10,.12) 55%,transparent);pointer-events:none}
+.rangs .raz{color:var(--t2)}.rangs .raz[hidden]{display:none}
 .compte{margin:6px 0 0;font-size:17px;color:var(--t2)}
 .outils{display:flex;align-items:center;gap:12px}.tete h1,.tete .pastille,.pages button{white-space:nowrap}
 .cherche{width:300px;padding:0 0 0 16px}.cherche label{flex:1;min-width:0;height:100%;display:flex;align-items:center;gap:8px;cursor:text}.cherche:focus-within{box-shadow:0 0 0 2px var(--acc)}
@@ -445,9 +447,9 @@ class RecettesCard extends HTMLElement {
     if (!rs.length) return this._afficher(`<div class="centre"><b style="color:var(--t);font-size:22px">Aucune recette</b><span>Les recettes ajoutées apparaîtront ici.</span></div>`);
     const ici = saisonDuMois(new Date().getMonth());
     const cs = this._cuisines();
-    const filtres = rs.length < SEUIL_FILTRES ? '' : `<div class="rangs">${this._liste1('Saison', 'filtre', 'f', [['tout', 'Tout', '🗓️'], ...ORDRE_SAISONS.map((f) => [f, SAISONS[f], ICONES_SAISON[f], f === ici])])}${cs.length < 2 ? '' : this._liste1('Cuisine', 'cuisine', 'c', [['tout', 'Toutes', '🌍'], ...cs.map((c) => [c, c, ICONES_CUISINE[sansAccent(c)] || '🍴'])])}${this._liste1('Type de plat', 'type', 't', [['tout', 'Tout', '🍽️'], ...Object.entries(TYPES).map(([v, lib]) => [v, lib, ICONES_TYPE[v]])])}${this._personnes().length ? this._liste1('Personnes', 'personne', 'p', [['tout', 'Toutes', '👥'], ...this._personnes().map((p) => [p, p, AVATARS[sansAccent(p)] ? `<img src="${AVATARS[sansAccent(p)]}" width="30" height="30" alt="">` : '🙂'])]) : ''}</div>`;
+    const filtres = rs.length < SEUIL_FILTRES ? '' : `<div class="rangs">${this._liste1('Saison', 'filtre', 'f', [['tout', 'Tout', '🗓️'], ...ORDRE_SAISONS.map((f) => [f, SAISONS[f], ICONES_SAISON[f], f === ici])])}${cs.length < 2 ? '' : this._liste1('Cuisine', 'cuisine', 'c', [['tout', 'Toutes', '🌍'], ...cs.map((c) => [c, c, ICONES_CUISINE[sansAccent(c)] || '🍴'])])}${this._liste1('Type de plat', 'type', 't', [['tout', 'Tout', '🍽️'], ...Object.entries(TYPES).map(([v, lib]) => [v, lib, ICONES_TYPE[v]])])}${this._personnes().length ? this._liste1('Personnes', 'personne', 'p', [['tout', 'Toutes', '👥'], ...this._personnes().map((p) => [p, p, AVATARS[sansAccent(p)] ? `<img src="${AVATARS[sansAccent(p)]}" width="30" height="30" alt="">` : '🙂'])]) : ''}<button class="pastille raz" data-act="tout-filtres" hidden>↺ Réinitialiser</button></div>`;
     this._afficher(`<div class="liste">
-      <div class="tete"><div><h1>Recettes</h1><p class="compte"></p></div>
+      <div class="tete"><div class="halo"><h1>Recettes</h1><p class="compte"></p></div>
         <div class="outils"><div class="chips"></div><button class="pastille" data-act="importer">Importer un lien</button>
           <div class="pastille cherche"><label>${svg(I.loupe)}<input type="search" placeholder="Rechercher" aria-label="Rechercher une recette, un ingrédient" autocomplete="off" enterkeyhint="search" value="${esc(this._recherche)}"></label><button data-act="effacer" aria-label="Effacer la recherche" ${this._recherche ? '' : 'hidden'}><span>${svg(I.fermer, 16, 2.4)}</span></button></div>${this._nav('liste')}</div></div>
       ${filtres}<div class="grille"></div></div>`);
@@ -503,6 +505,8 @@ class RecettesCard extends HTMLElement {
     this._root.querySelector('.compte').textContent = cherche ? pluriel(n, 'résultat')
       : (f === 'tout' ? pluriel(n, 'recette') : `${pluriel(n, 'recette')} ${f === ici ? 'de saison' : 'pour ' + POUR_SAISON[f]}`) + (c === 'tout' ? '' : ` · ${c}`) + (t === 'tout' ? '' : ` · ${TYPES[t]}`) + (p === 'tout' ? '' : ` · ${p}`);
     this._root.querySelector('[data-act="effacer"]').hidden = !this._recherche;
+    const raz = this._root.querySelector('.raz');
+    if (raz) raz.hidden = !!cherche || Object.values(choix).every((v) => v === 'tout');
     g.innerHTML = n ? rs.map((r) => `
       <button class="tuile verre" data-act="fiche" data-id="${esc(r.id)}">
         <div class="img" style="${r.photo ? `background-image:url('${esc(r.photo)}')` : ''}"></div>
