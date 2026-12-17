@@ -724,3 +724,44 @@ test('filtre par personne : noms donnés par la config, étiquettes des recettes
   s.querySelector('[data-p="tout"]').click();
   assert.strictEqual(s.querySelectorAll('.tuile').length, 12);
 });
+
+test('liste déroulante animée : masquée à la fin du fondu, rouvrable pendant la fermeture', async () => {
+  const m = monter(async () => ({ response: { recettes: BIBLIO } }));
+  const fins = [];
+  m.w.Element.prototype.animate = function () { const a = {}; fins.push(a); return a; };
+  await attendre();
+  const sh = m.carte.shadowRoot, bouton = sh.querySelector('.deroule > button'), liste = sh.querySelector('.deroule > .filtres');
+  bouton.click(); bouton.click();
+  assert.ok(!liste.hidden); // le fondu n'est pas fini
+  const fermeture = fins.filter((a) => a.onfinish).pop();
+  bouton.click(); assert.strictEqual(bouton.getAttribute('aria-expanded'), 'true'); assert.strictEqual(liste.style.pointerEvents, '');
+  bouton.click(); fins.filter((a) => a.onfinish).pop().onfinish();
+  assert.ok(liste.hidden && fermeture);
+});
+
+test('planning : appui long puis glisser = déplacer ou échanger ; bouger tôt annule ; échec = retour', async () => {
+  const lundi = new Date(); lundi.setHours(0, 0, 0, 0); lundi.setDate(lundi.getDate() - ((lundi.getDay() + 6) % 7) + 7);
+  const quand = (j, h) => { const d = new Date(lundi); d.setDate(d.getDate() + j); d.setHours(h); return d.toISOString(); };
+  const cle = (j) => { const d = new Date(lundi); d.setDate(d.getDate() + j); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+  const evs = [{ uid: 'a', summary: 'Resto', description: 'note', start: { dateTime: quand(0, 12) } }, { uid: 'b', summary: 'Pizza', start: { dateTime: quand(1, 19) } }];
+  const ecrits = []; let panne = null;
+  const callWS = async (m) => { if (panne === m.uid) throw new Error('refusé'); ecrits.push(m); const e = evs.find((x) => x.uid === m.uid); e.start = { dateTime: m.event.dtstart }; };
+  const m = monter(async () => ({ response: { recettes: [RECETTE] } }), { calendrier: 'calendar.repas' }, { callApi: async () => JSON.parse(JSON.stringify(evs)), callWS });
+  await attendre(); await attendre();
+  const sh = m.carte.shadowRoot, pause = (ms) => new Promise((r) => setTimeout(r, ms));
+  const caseDe = (j, cr) => sh.querySelector(`.creneau[data-jour="${cle(j)}"][data-cr="${cr}"]`);
+  const ev = (el, type, x) => el.dispatchEvent(new m.w.MouseEvent(type, { bubbles: true, composed: true, clientX: x, clientY: 0 }));
+  const glisser = async (de, vers, attente = 400) => {
+    vers.getBoundingClientRect = () => ({ left: 500, right: 600, top: -1, bottom: 1 });
+    ev(de, 'pointerdown', 0); await pause(attente); ev(de, 'pointermove', 550); ev(de, 'pointerup', 550); await pause(20);
+  };
+  await glisser(caseDe(0, 'midi'), caseDe(2, 'soir'), 0); // bougé avant l'appui long : rien
+  assert.strictEqual(ecrits.length, 0);
+  await glisser(caseDe(0, 'midi'), caseDe(2, 'soir'));
+  assert.strictEqual(ecrits.length, 1); assert.strictEqual(ecrits[0].type, 'calendar/event/update'); assert.strictEqual(ecrits[0].event.description, 'note');
+  assert.match(caseDe(2, 'soir').textContent, /Resto/);
+  await glisser(caseDe(2, 'soir'), caseDe(1, 'soir')); // case occupée : échange
+  assert.match(caseDe(1, 'soir').textContent, /Resto/); assert.match(caseDe(2, 'soir').textContent, /Pizza/);
+  panne = 'a'; await glisser(caseDe(2, 'soir'), caseDe(1, 'soir')); // second écrit refusé : le premier est défait
+  assert.match(caseDe(1, 'soir').textContent, /Resto/); assert.match(caseDe(2, 'soir').textContent, /Pizza/);
+});

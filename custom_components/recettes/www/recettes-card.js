@@ -61,6 +61,7 @@ const libelleDuree = (s) => (s >= 3600 ? minutes(Math.round(s / 60)) : s >= 60 ?
 const source = (url) => { try { const h = new URL(url).hostname.replace(/^www\./, ''); return /instagram/.test(h) ? 'Reel Instagram' : /tiktok/.test(h) ? 'TikTok' : /youtu/.test(h) ? 'YouTube' : h; } catch (e) { return ''; } };
 const svg = (d, w = 20, sw = 2) => `<svg width="${w}" height="${w}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
 const VITESSES = [1, 1.5, 2];
+const APPUI_LONG_MS = 350; // avant de soulever un repas ; un doigt qui bouge plus tôt fait défiler ou change de page
 const sansMouvement = () => !!window.matchMedia && window.matchMedia('(prefers-reduced-motion:reduce)').matches;
 const I = {
   retour: '<path d="M15 18l-6-6 6-6"/>', suivant: '<path d="M9 18l6-6-6-6"/>', fermer: '<path d="M6 6l12 12M18 6L6 18"/>',
@@ -86,7 +87,7 @@ const CSS = `
 .verre{position:relative;background:rgba(255,255,255,.55);-webkit-backdrop-filter:blur(24px) saturate(1.4);backdrop-filter:blur(24px) saturate(1.4);border-radius:20px}
 .verre::before{content:'';position:absolute;inset:0;border-radius:inherit;pointer-events:none;padding:1px;background:linear-gradient(135deg,rgba(255,255,255,.95),rgba(255,255,255,0) 38%);-webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask-composite:exclude}
 button{font:inherit;color:inherit;border:0;cursor:pointer;-webkit-tap-highlight-color:transparent}button svg{pointer-events:none}
-button:active{transform:scale(.97)}
+button{transition:transform 160ms cubic-bezier(.23,1,.32,1)}button:active{transform:scale(.97)}.tuile:active{transform:scale(.98)}
 button:focus-visible{outline:3px solid #0A84FF;outline-offset:2px}
 .pastille{height:44px;padding:0 16px;border-radius:22px;display:inline-flex;align-items:center;gap:8px;background:rgba(255,255,255,.72);-webkit-backdrop-filter:blur(20px);backdrop-filter:blur(20px);font-weight:600;font-size:15px}
 .rond{width:44px;height:44px;padding:0;justify-content:center}
@@ -94,6 +95,9 @@ button:focus-visible{outline:3px solid #0A84FF;outline-offset:2px}
 h1{margin:0;font-size:46px;line-height:1.05;font-weight:800;letter-spacing:-.02em}
 .centre{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;font-size:18px;color:var(--t2);text-align:center;padding:40px}
 /* liste */
+.tuile.verre,.jour.verre{-webkit-backdrop-filter:none;backdrop-filter:none}
+.creneau{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}.creneau .plat:disabled{pointer-events:none}
+.creneau.porte{z-index:5;background:#fff;box-shadow:0 14px 32px rgba(0,0,0,.25);cursor:grabbing}.creneau.cible{outline:3px solid var(--acc);outline-offset:6px;background:rgba(255,159,10,.14)}
 .liste{position:absolute;inset:0;padding:40px 48px;overflow-y:auto}
 .liste h1{font-size:40px}
 .compte{margin:6px 0 0;font-size:17px;color:var(--t2)}
@@ -104,7 +108,7 @@ h1{margin:0;font-size:46px;line-height:1.05;font-weight:800;letter-spacing:-.02e
 .cherche button{width:44px;height:44px;flex:none;display:inline-flex;align-items:center;justify-content:center;background:transparent}.cherche button span{width:30px;height:30px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;background:rgba(0,0,0,.07)}.cherche button[hidden]{display:none}
 .rangs{position:relative;z-index:3;display:flex;flex-wrap:wrap;gap:10px;margin:0 0 24px}
 .deroule{position:relative}.deroule>button b{font-weight:700}.deroule>button svg{transform:rotate(90deg);transition:transform .2s}.deroule>button[aria-expanded="true"] svg{transform:rotate(-90deg)}
-.filtres{position:absolute;top:calc(100% + 8px);left:0;min-width:100%;display:flex;flex-direction:column;gap:2px;padding:6px;border-radius:22px;background:#fff;box-shadow:0 10px 32px rgba(0,0,0,.18);transform-origin:top}.filtres[hidden]{display:none}
+.filtres{position:absolute;top:calc(100% + 8px);left:0;min-width:100%;display:flex;flex-direction:column;gap:2px;padding:6px;border-radius:22px;background:#fff;box-shadow:0 10px 32px rgba(0,0,0,.18);transform-origin:top left}.filtres[hidden]{display:none}
 .filtres button{height:44px;flex:none;padding:0 16px;border-radius:16px;display:flex;align-items:center;justify-content:space-between;gap:16px;white-space:nowrap;background:transparent;font-size:15px;font-weight:600;color:#4a5059}
 .filtres button[aria-pressed="true"]{background:rgba(0,0,0,.07);color:var(--t);font-weight:700}
 .filtres .ici{font-size:12px;font-weight:700;color:#8a4f00}
@@ -223,7 +227,7 @@ h1{margin:0;font-size:46px;line-height:1.05;font-weight:800;letter-spacing:-.02e
 .attente{margin:0;padding:48px 0;text-align:center;font-size:18px;color:var(--t2)}
 .pied{display:flex;align-items:center;gap:12px}.pied .go{flex:none;padding:0 28px}.pied .info{flex:1;font-size:15px;color:var(--t2)}
 .cases,.ingr ul,.liste,.texte,.jours{scrollbar-width:none}.cases::-webkit-scrollbar,.ingr ul::-webkit-scrollbar,.liste::-webkit-scrollbar,.texte::-webkit-scrollbar{display:none}
-@media (prefers-reduced-motion:reduce){.ecran{animation:none}button:active{transform:none}}
+@media (prefers-reduced-motion:reduce){.ecran{animation:none}button:active,.tuile:active{transform:none}}
 @media (prefers-reduced-transparency:reduce){.verre,.pastille{background:rgba(255,255,255,.94);-webkit-backdrop-filter:none;backdrop-filter:none}}
 `;
 
@@ -260,6 +264,7 @@ class RecettesCard extends HTMLElement {
     window.addEventListener('pagehide', this._surPagehide);
   }
   disconnectedCallback() {
+    this._lacher(null, false);
     this._eveil(false);
     if (this._recherche) { this._recherche = ''; const c = this._root && this._root.querySelector('.cherche input'); if (c) { c.value = ''; this._majGrille(); } }
     clearInterval(this._tic); this._tic = null;
@@ -310,6 +315,13 @@ class RecettesCard extends HTMLElement {
       const d = e.key === 'ArrowRight' ? 5 : e.key === 'ArrowLeft' ? -5 : 0; if (!d) return;
       e.preventDefault(); v.currentTime = Math.min(v.duration, Math.max(0, v.currentTime + d)); this._majCommandes();
     });
+    this._page.addEventListener('pointerdown', (e) => this._appui(e));
+    this._page.addEventListener('pointermove', (e) => this._porter(e));
+    this._page.addEventListener('pointerup', (e) => this._lacher(e, true));
+    this._page.addEventListener('pointercancel', (e) => this._lacher(e, false));
+    this._page.addEventListener('contextmenu', (e) => { if (e.target.closest && e.target.closest('.creneau')) e.preventDefault(); }); // menu de l'appui long
+    // Repas soulevé : ni défilement ni changement de page pendant qu'on le déplace.
+    for (const t of ['touchmove', 'touchend']) this._page.addEventListener(t, (e) => { if (this._port && this._port.actif) { if (e.cancelable) e.preventDefault(); e.stopPropagation(); } }, { passive: false });
     this._majSoir();
     this._charger();
   }
@@ -338,6 +350,7 @@ class RecettesCard extends HTMLElement {
   _afficher(html, fond) {
     this._fond.style.backgroundImage = fond ? `url("${fond}")` : '';
     this._root.innerHTML = `<div class="ecran">${html}</div>`;
+    if (this._root.querySelector('.liste, .semaine')) this._root.firstChild.style.animation = 'none'; // ces pages ont leur propre apparition
     this._glisserOnglet();
     this._majChips(); // minuteurs en cours visibles sur tous les écrans
   }
@@ -349,16 +362,15 @@ class RecettesCard extends HTMLElement {
     b.insertAdjacentHTML('afterbegin', '<i></i>');
     const avant = de && de !== this._onglet && this._root.querySelector(`.pages [data-act="${de}"]`), p = b.firstChild;
     if (!avant) return;
-    this._root.firstChild.style.animation = 'none'; // le fondu d'écran ferait clignoter le menu pendant le glissement
     if (!p.animate || sansMouvement()) return;
-    p.animate([{ transform: `translateX(${avant.offsetLeft - b.offsetLeft}px)`, width: `${avant.offsetWidth}px` }, { transform: 'none', width: `${b.offsetWidth}px` }], { duration: 250, easing: 'cubic-bezier(.3,.7,.3,1)' });
+    p.animate([{ transform: `translateX(${avant.offsetLeft - b.offsetLeft}px)`, width: `${avant.offsetWidth}px` }, { transform: 'none', width: `${b.offsetWidth}px` }], { duration: 250, easing: 'cubic-bezier(.77,0,.175,1)' });
   }
 
   // Arrivée d'une page : les éléments montent en fondu, l'un après l'autre. Pas rejouée par une simple mise à jour (recherche, retrait).
   _apparaitre(sel) {
     if (sansMouvement()) return;
-    this._root.querySelectorAll(sel).forEach((el, i) => el.animate && el.animate([{ opacity: 0, transform: 'translateY(14px)', offset: 0 }], // pas d'arrivée imposée : les jours passés restent estompés
-      { duration: 420, delay: Math.min(i, 12) * 30, easing: 'cubic-bezier(.32,.72,0,1)', fill: 'backwards' }));
+    this._root.querySelectorAll(sel).forEach((el, i) => el.animate && el.animate([{ opacity: 0, transform: 'translateY(8px)', offset: 0 }], // pas d'arrivée imposée : les jours passés restent estompés
+      { duration: 220, delay: Math.min(i, 6) * 25, easing: 'cubic-bezier(.23,1,.32,1)', fill: 'backwards' }));
   }
 
   _saisons(r) {
@@ -404,12 +416,17 @@ class RecettesCard extends HTMLElement {
   // Ouvre la liste donnée (la referme si elle est ouverte) et ferme les autres ; `null` ferme tout.
   _derouler(d) {
     this._root.querySelectorAll('.deroule').forEach((x) => {
-      const [b, liste] = x.children, ouvrir = x === d && liste.hidden;
-      b.setAttribute('aria-expanded', String(ouvrir)); liste.hidden = !ouvrir;
-      if (!ouvrir || !b.animate || sansMouvement()) return;
-      const easing = 'cubic-bezier(.32,.72,0,1)', n = liste.children.length;
+      const [b, liste] = x.children, etait = b.getAttribute('aria-expanded') === 'true', ouvrir = x === d && !etait;
+      if (!ouvrir && !etait) return;
+      b.setAttribute('aria-expanded', String(ouvrir));
+      const anime = !!b.animate && !sansMouvement(), easing = 'cubic-bezier(.23,1,.32,1)', n = liste.children.length;
+      if (liste.getAnimations) liste.getAnimations().forEach((a) => a.cancel()); // rouverte pendant sa fermeture
+      liste.style.pointerEvents = ouvrir ? '' : 'none';
+      if (!ouvrir && anime) { liste.animate([{ opacity: 0 }], { duration: 120, easing, fill: 'forwards' }).onfinish = () => { liste.hidden = true; }; return; }
+      liste.hidden = !ouvrir;
+      if (!ouvrir || !anime) return;
       b.animate([{ transform: 'scale(.94)', offset: 0 }], { duration: 200, easing });
-      liste.animate([{ opacity: 0, transform: 'scaleY(.9)', offset: 0 }], { duration: 160, easing });
+      liste.animate([{ opacity: 0, transform: 'scale(.96)', offset: 0 }], { duration: 160, easing });
       [...liste.children].forEach((o, i) => o.animate([{ opacity: 0, transform: 'translateY(-10px)', offset: 0 }], { duration: 120, delay: i * 130 / Math.max(1, n - 1), easing, fill: 'backwards' })); // 250 ms en tout
     });
   }
@@ -473,7 +490,7 @@ class RecettesCard extends HTMLElement {
     const evs = await this._hass.callApi('GET', `calendars/${this._c.calendrier}?start=${encodeURIComponent(d.toISOString())}&end=${encodeURIComponent(f.toISOString())}`);
     this._repas = (evs || []).filter((e) => e.start && e.start.dateTime).map((e) => { // une journée entière n'est pas un repas
       const debut = new Date(e.start.dateTime), lien = /(recette|restes):([0-9a-f]+)(?: parts:(\d+))?( congele)?/.exec(e.description || '');
-      return { uid: e.uid, rid: e.recurrence_id || null, cle: `${e.uid}|${e.recurrence_id || ''}`, jour: cleJour(debut), creneau: debut.getHours() < 16 ? 'midi' : 'soir', titre: e.summary || '', recette: lien ? lien[2] : null, restes: !!lien && lien[1] === 'restes', parts: lien && lien[3] ? +lien[3] : null, congele: !!(lien && lien[4]) };
+      return { uid: e.uid, rid: e.recurrence_id || null, cle: `${e.uid}|${e.recurrence_id || ''}`, jour: cleJour(debut), creneau: debut.getHours() < 16 ? 'midi' : 'soir', titre: e.summary || '', recette: lien ? lien[2] : null, restes: !!lien && lien[1] === 'restes', parts: lien && lien[3] ? +lien[3] : null, congele: !!(lien && lien[4]), desc: e.description || '' };
     });
     this._jourCharge = cleJour(new Date());
   }
@@ -513,6 +530,7 @@ class RecettesCard extends HTMLElement {
 
   _majSemaine() {
     const z = this._root.querySelector('.jours'); if (!z || this._vue !== 'semaine') return;
+    if (this._port && this._port.actif) { this._port.maj = true; return; } // pas de reconstruction sous le doigt
     this._majEntete();
     const auj = cleJour(new Date());
     z.innerHTML = `<div class="autres">${joursDe(this._lundi).map((d) => { const k = cleJour(d); return `<div class="jour verre${k === auj ? ' auj' : ''}${k < auj ? ' passe' : ''}" data-jour="${k}"${k === auj ? ' aria-current="date"' : ''}><div class="nomjour"><b>${majuscule(i18nJour(d))}</b><span>${d.getDate()} ${MOIS[d.getMonth()]}</span></div>${this._creneau(k, 'midi')}${this._creneau(k, 'soir')}</div>`; }).join('')}</div>`;
@@ -523,7 +541,7 @@ class RecettesCard extends HTMLElement {
     if (!e) return `<button class="creneau ajout" data-act="choisir" data-jour="${jour}" data-cr="${cr}" aria-label="Ajouter un repas : ${lib}"><span class="lib">${lib}</span><span class="plus">+ Ajouter</span></button>`;
     const r = e.recette && this._recettes.find((x) => x.id === e.recette);
     const confirme = this._aRetirer === e.cle;
-    return `<div class="creneau"><button class="plat${r && r.photo ? '' : ' sans'}" ${r ? `data-act="fiche" data-id="${esc(r.id)}"${e.parts ? ` data-parts="${e.parts}"` : ''}` : 'disabled'}>${r && r.photo ? `<span class="vign" style="background-image:url('${r.photo}')"></span>` : ''}<span class="txt"><span class="lib">${lib}</span><span class="nom">${esc(e.titre)}</span></span></button>`
+    return `<div class="creneau" data-jour="${jour}" data-cr="${cr}" data-cle="${esc(e.cle)}"><button class="plat${r && r.photo ? '' : ' sans'}" ${r ? `data-act="fiche" data-id="${esc(r.id)}"${e.parts ? ` data-parts="${e.parts}"` : ''}` : 'disabled'}>${r && r.photo ? `<span class="vign" style="background-image:url('${r.photo}')"></span>` : ''}<span class="txt"><span class="lib">${lib}</span><span class="nom">${esc(e.titre)}</span></span></button>`
       + `<button class="retirer${confirme ? ' confirme' : ''}" data-act="retirer" data-cle="${esc(e.cle)}" aria-label="Retirer ${lib} : ${esc(e.titre)}">${confirme ? 'Retirer ?' : svg(I.fermer, 18, 2.4)}</button></div>`;
   }
 
@@ -533,10 +551,75 @@ class RecettesCard extends HTMLElement {
     try { return await this._poser1(jour, cr, titre, lien); } finally { this._pose = false; }
   }
 
-  _creer(jour, cr, titre, lien) {
+  _evenement(jour, cr, titre, description) {
     const d = jourDe(jour); d.setHours(CRENEAUX[cr][0], CRENEAUX[cr][1], 0, 0);
-    const f = new Date(d.getTime() + 3600000);
-    return this._hass.callWS({ type: 'calendar/event/create', entity_id: this._c.calendrier, event: { summary: titre, dtstart: d.toISOString(), dtend: f.toISOString(), description: lien || '' } });
+    return { summary: titre, dtstart: d.toISOString(), dtend: new Date(d.getTime() + 3600000).toISOString(), description };
+  }
+
+  _creer(jour, cr, titre, lien) {
+    return this._hass.callWS({ type: 'calendar/event/create', entity_id: this._c.calendrier, event: this._evenement(jour, cr, titre, lien || '') });
+  }
+
+  // ---- Déplacer un repas : appui long, glisser, lâcher sur une autre case (occupée : les deux s'échangent) ----
+  _appui(e) {
+    if (this._vue !== 'semaine' || this._port || this._pose || e.button) return;
+    const c = e.target.closest('.creneau'); if (!c || !c.dataset.cle || e.target.closest('.retirer')) return;
+    const p = this._port = { c, id: e.pointerId, x: e.clientX, y: e.clientY, actif: false, cible: null };
+    p.t = setTimeout(() => {
+      p.actif = true; c.classList.add('porte'); c.closest('.jour').style.zIndex = 5; c.style.transform = 'scale(1.04)';
+      if (c.setPointerCapture) try { c.setPointerCapture(p.id); } catch (x) { /* pointeur déjà relâché */ }
+    }, APPUI_LONG_MS);
+  }
+
+  _porter(e) {
+    const p = this._port; if (!p || e.pointerId !== p.id) return;
+    const dx = e.clientX - p.x, dy = e.clientY - p.y;
+    if (!p.actif) { if (Math.hypot(dx, dy) > 10) { clearTimeout(p.t); this._port = null; } return; }
+    p.c.style.transform = `translate(${dx}px,${dy}px) scale(1.04)`; // collé au doigt : aucune transition
+    const cible = [...this._root.querySelectorAll('.creneau')].find((x) => { if (x === p.c) return false; const r = x.getBoundingClientRect(); return e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom; }) || null;
+    if (cible === p.cible) return;
+    if (p.cible) p.cible.classList.remove('cible');
+    if (cible) cible.classList.add('cible');
+    p.cible = cible;
+  }
+
+  _lacher(e, valide) {
+    const p = this._port; if (!p || (e && e.pointerId !== p.id)) return;
+    clearTimeout(p.t); this._port = null;
+    if (!p.actif) return;
+    this._finPort = Date.now(); // le « clic » qui suit n'ouvre pas la recette
+    if (p.cible) p.cible.classList.remove('cible');
+    if (valide && p.cible) { this._deplacer(p.c.dataset.cle, p.cible.dataset.jour, p.cible.dataset.cr); return; }
+    const de = p.c.style.transform;
+    p.c.classList.remove('porte'); p.c.style.transform = ''; p.c.closest('.jour').style.zIndex = '';
+    if (p.maj) this._majSemaine(); // le planning a été relu pendant le déplacement
+    else if (p.c.animate && !sansMouvement()) p.c.animate([{ transform: de, offset: 0 }], { duration: 200, easing: 'cubic-bezier(.23,1,.32,1)' });
+  }
+
+  _modifier(e, jour, cr) {
+    return this._hass.callWS({ type: 'calendar/event/update', entity_id: this._c.calendrier, uid: e.uid, ...(e.rid ? { recurrence_id: e.rid } : {}), event: this._evenement(jour, cr, e.titre, e.desc) });
+  }
+
+  // Affiché tout de suite, puis écrit ; un échec remet les deux repas à leur place.
+  async _deplacer(cle, jour, cr) {
+    const a = this._repas.find((x) => x.cle === cle);
+    if (!a || this._pose) return this._majSemaine();
+    const b = this._repas.find((x) => x.jour === jour && x.creneau === cr);
+    const mouvements = [[a, jour, cr], ...(b ? [[b, a.jour, a.creneau]] : [])], avant = mouvements.map(([e]) => [e, e.jour, e.creneau]);
+    this._pose = true;
+    for (const [e, j, c] of mouvements) { e.jour = j; e.creneau = c; }
+    this._majSemaine();
+    let faits = 0;
+    try {
+      for (const [e] of mouvements) { await this._modifier(e, e.jour, e.creneau); faits++; }
+    } catch (err) {
+      for (const [e, j, c] of avant.slice(0, faits)) await this._modifier(e, j, c).catch(() => {});
+      for (const [e, j, c] of avant) { e.jour = j; e.creneau = c; }
+      this._message(`Impossible de déplacer le repas : ${(err && err.message) || err}`);
+    }
+    await this._chargerSemaine().catch(() => {});
+    this._pose = false;
+    this._majSemaine();
   }
 
   async _poser1(jour, cr, titre, lien) {
@@ -766,7 +849,12 @@ class RecettesCard extends HTMLElement {
   }
 
   _modal(titre, corps, pied = '') {
+    const neuve = !this._calque.firstChild;
     this._calque.innerHTML = `<div class="modal" role="dialog" aria-modal="true" aria-label="${esc(titre)}"><div class="tete-m"><h2>${esc(titre)}</h2><button class="fermer-m" data-act="fermer-modal" aria-label="Fermer">${svg(I.fermer, 20, 2.4)}</button></div><div class="defile">${corps}</div>${pied}</div>`;
+    if (!neuve || !this._calque.animate || sansMouvement()) return;
+    const o = { duration: 220, easing: 'cubic-bezier(.23,1,.32,1)' };
+    this._calque.animate([{ opacity: 0, offset: 0 }], o);
+    this._calque.firstChild.animate([{ transform: 'scale(.96)', offset: 0 }], o);
   }
 
   _fermerModal() { this._calque.innerHTML = ''; }
@@ -1023,6 +1111,7 @@ class RecettesCard extends HTMLElement {
       if (Date.now() - (this._finGlisse || 0) > 500) this._basculerLecture();
       return;
     }
+    if (this._finPort && Date.now() - this._finPort < 400 && e.target.closest('.jours')) return;
     if (!e.target.closest('.deroule')) this._derouler(null);
     const b = e.target.closest('[data-act]'); if (!b || b.disabled) return;
     const act = b.dataset.act, r = this._r;
