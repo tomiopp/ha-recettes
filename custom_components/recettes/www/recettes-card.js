@@ -1156,8 +1156,10 @@ class RecettesCard extends HTMLElement {
   _majArticles(recettes) {
     this._recettesC = recettes;
     const m = new Map();
-    for (const r of recettes) for (const i of r.ingredients) {
-      const nom = String(i.court || i.texte).trim(), k = cle(nom); if (!k) continue;
+    // « Sel, poivre » : une ligne sans quantité faite de petits morceaux séparés par des virgules = plusieurs produits (le nom court n'en garde qu'un)
+    const produits = (i) => { const p = String(i.texte).split(/\s*,\s*/); return !/\d/.test(i.texte) && p.length > 1 && p.every((x) => x && x.split(/\s+/).length <= 3) ? p : [String(i.court || i.texte).trim()]; };
+    for (const r of recettes) for (const i of r.ingredients) for (const nom of produits(i)) {
+      const k = cle(nom); if (!k) continue;
       if (!m.has(k)) m.set(k, { nom, k, details: [], recettes: new Set(), emoji: '' });
       else if (nom.length < m.get(k).nom.length) m.get(k).nom = nom; // « échalote » plutôt que « échalotes » ; « gingembre » plutôt que « gingembre frais »
       if (!m.get(k).emoji && i.emoji) m.get(k).emoji = i.emoji;

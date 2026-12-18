@@ -832,6 +832,16 @@ test('courses de la semaine : trois sections, ↑ rend un produit habituel (list
   assert.deepStrictEqual(titres(), ['Produits habituels · 2', 'À acheter · 1', 'Chez moi · 1']); // « Carottes » redescend dans « À acheter »
 });
 
+test('courses : « Sel, poivre » = deux produits ; une ligne longue avec virgules reste un seul produit', async () => {
+  const plat = { ...PLAT, ingredients: [{ texte: 'Sel, poivre', court: 'poivre' }, { texte: '2 joues', court: 'joues' }, { texte: 'Yaourt vanille, amandes effilées et pépites de chocolat pour servir', court: 'yaourt vanille' }] };
+  const m = monter(async (d, s) => (s === 'get_items' ? { response: { 'todo.courses': { items: [] } } } : { response: { recettes: [plat] } }), { liste_courses: 'todo.courses', a_la_maison: ['sel', 'poivre'] });
+  await attendre(); await attendre();
+  const sh = m.carte.shadowRoot, noms = () => [...sh.querySelectorAll('.article .n')].map((n) => n.textContent).sort();
+  sh.querySelector('[data-act="fiche"]').click(); sh.querySelector('[data-act="courses"]').click(); await attendre(); await attendre(); await attendre();
+  assert.deepStrictEqual(noms(), ['Sel', 'joues', 'poivre', 'yaourt vanille']);
+  assert.ok([...sh.querySelectorAll('.article')].filter((l) => ['Sel', 'poivre'].includes(l.querySelector('.n').textContent)).every((l) => !l.querySelector('input').checked)); // chez moi : décochés
+});
+
 test('menu : en-tête du planning rempli avant la réponse du calendrier, pastille sur l\'onglet actif', async () => {
   const m = monter(async () => ({ response: { recettes: [RECETTE] } }), { calendrier: 'calendar.repas' }, { callApi: () => new Promise(() => {}) });
   await attendre();
