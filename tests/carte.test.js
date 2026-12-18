@@ -793,6 +793,33 @@ test('planning : « Vider » retire tous les repas de la semaine en un clic, « 
   assert.strictEqual(ws.filter((x) => x.type === 'calendar/event/delete').length, 4);
 });
 
+test('courses de la semaine : trois sections, ↑ rend un produit habituel (liste HA), les habituels restent même si une recette les utilise', async () => {
+  const lundi = new Date(); lundi.setHours(12, 0, 0, 0); lundi.setDate(lundi.getDate() - ((lundi.getDay() + 6) % 7) + 7);
+  let hab = [{ uid: 'h1', summary: 'lait' }, { uid: 'h2', summary: 'carottes' }]; const appels = [];
+  const m = monter(async (d, s, data, cible) => {
+    appels.push([d, s, data, cible]);
+    if (s === 'get_items') return { response: { [cible.entity_id]: { items: cible.entity_id === 'todo.hab' ? hab : [] } } };
+    if (d === 'todo' && cible.entity_id === 'todo.hab') hab = s === 'add_item' ? [...hab, { uid: 'n', summary: data.item }] : hab.filter((i) => i.summary !== data.item);
+    return { response: { recettes: [PLAT] } };
+  }, { calendrier: 'calendar.repas', liste_courses: 'todo.courses', habituels: 'todo.hab', a_la_maison: ['gros sel'] },
+  { callApi: async () => [{ uid: 'u1', summary: 'Bœuf carottes', description: 'recette:abc', start: { dateTime: lundi.toISOString() } }], callWS: async () => ({}) });
+  await attendre(); await attendre();
+  const sh = m.carte.shadowRoot, titres = () => [...sh.querySelectorAll('.articles h3')].map((h) => h.textContent), ligne = (n) => [...sh.querySelectorAll('.article')].find((l) => l.querySelector('.n').textContent === n);
+  sh.querySelector('[data-act="courses-semaine"]').click(); await attendre(); await attendre(); await attendre();
+  assert.deepStrictEqual(titres(), ['Produits habituels · 2', 'À acheter · 1', 'Chez moi · 1']);
+  assert.ok(ligne('Carottes') && ligne('Carottes').querySelector('input').checked, 'habituel utilisé par la recette : reste dans les habituels, coché'); // « carottes » fusionné avec « Carottes »
+  assert.ok(!ligne('lait').querySelector('input').checked);
+  assert.ok(ligne('joues').querySelector('[data-act="hab-add"]') && !ligne('gros sel').querySelector('[data-act="hab-add"]'));
+  ligne('joues').querySelector('input').click(); // décochée à la main : l'état doit survivre au déplacement
+  ligne('joues').querySelector('[data-act="hab-add"]').click(); await attendre(); await attendre(); await attendre();
+  assert.deepStrictEqual(appels.filter((a) => a[1] === 'add_item').map((a) => [a[2].item, a[3].entity_id]), [['joues', 'todo.hab']]);
+  assert.deepStrictEqual(titres(), ['Produits habituels · 3', 'Chez moi · 1']);
+  assert.ok(ligne('joues').querySelector('[data-act="hab-retire"]') && !ligne('joues').querySelector('input').checked);
+  ligne('lait').querySelector('[data-act="hab-retire"]').click(); await attendre(); await attendre(); await attendre();
+  assert.deepStrictEqual(appels.filter((a) => a[1] === 'remove_item').map((a) => a[2].item), ['lait']);
+  assert.ok(!ligne('lait')); // plus habituel et aucune recette ne l'utilise
+});
+
 test('menu : en-tête du planning rempli avant la réponse du calendrier, pastille sur l\'onglet actif', async () => {
   const m = monter(async () => ({ response: { recettes: [RECETTE] } }), { calendrier: 'calendar.repas' }, { callApi: () => new Promise(() => {}) });
   await attendre();

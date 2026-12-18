@@ -115,6 +115,7 @@ const sansMouvement = () => !!window.matchMedia && window.matchMedia('(prefers-r
 const I = {
   retour: '<path d="M15 18l-6-6 6-6"/>', suivant: '<path d="M9 18l6-6-6-6"/>', fermer: '<path d="M6 6l12 12M18 6L6 18"/>',
   muet: '<path d="M11 5L6 9H3v6h3l5 4V5z"/><path d="M22 9l-6 6M16 9l6 6"/>', son: '<path d="M11 5L6 9H3v6h3l5 4V5z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/>',
+  fhaut: '<path d="M12 19V5M5 12l7-7 7 7"/>', fbas: '<path d="M12 5v14M19 12l-7 7-7-7"/>',
   panier: '<circle cx="9" cy="20" r="1.3"/><circle cx="18" cy="20" r="1.3"/><path d="M2 3h3l2.6 12.4a2 2 0 0 0 2 1.6h8.2a2 2 0 0 0 2-1.6L21.5 7H6"/>',
   agenda: '<rect x="3" y="4.5" width="18" height="16" rx="3"/><path d="M3 9.5h18M8 3v3M16 3v3"/>',
   marmite: '<path d="M4 10h16v6a4 4 0 0 1-4 4H8a4 4 0 0 1-4-4v-6zM2 10h2M20 10h2M9 6V4M12 6V3M15 6V4"/>',
@@ -171,7 +172,7 @@ h1{margin:0;font-size:46px;line-height:1.05;font-weight:800;letter-spacing:-.02e
 .filtres button{height:44px;flex:none;padding:0 16px;border-radius:16px;display:flex;align-items:center;justify-content:space-between;gap:12px;white-space:nowrap;background:transparent;font-size:15px;font-weight:600;color:#4a5059}
 .filtres button[aria-pressed="true"]{background:rgba(0,0,0,.07);color:var(--t);font-weight:700}
 .filtres .ici{font-size:12px;font-weight:700;color:#8a4f00}
-.conge-liste{display:flex;flex-direction:column;gap:10px}.conge-ligne{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:14px 20px;border-radius:20px;background:rgba(255,255,255,.7)}.chez-ajout{margin:0 0 14px}.article .chez{flex:none;height:36px;padding:0 14px;font-size:14px}.conge-ligne b{display:block;font-size:18px;color:var(--t)}.conge-ligne span{font-size:15px;color:var(--t2)}
+.conge-liste{display:flex;flex-direction:column;gap:10px}.conge-ligne{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:14px 20px;border-radius:20px;background:rgba(255,255,255,.7)}.chez-ajout{margin:0 0 14px}.article .chez{flex:none;height:36px;padding:0 14px;font-size:14px}.article .fleche{width:36px;padding:0;justify-content:center}.articles h3{margin:14px 0 4px}.articles h3:first-child{margin-top:0}.conge-ligne b{display:block;font-size:18px;color:var(--t)}.conge-ligne span{font-size:15px;color:var(--t2)}
 .vide{grid-column:1/-1;padding:64px 0;display:flex;flex-direction:column;align-items:center;gap:16px;font-size:18px;color:var(--t2)}
 .grille{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:16px}
 .tuile{display:flex;flex-direction:column;text-align:left;padding:0;overflow:hidden}
@@ -735,9 +736,11 @@ class RecettesCard extends HTMLElement {
   }
 
   // Page « Chez moi » : la liste durable des produits toujours à la maison (liste de tâches HA, une ligne = un produit ; décochés dans les courses).
-  async _lireChezMoi() {
-    try { return (await this._hass.callService('todo', 'get_items', { status: ['needs_action'] }, { entity_id: this._c.chez_moi }, false, true)).response[this._c.chez_moi].items; } catch (err) { return null; }
+  async _lireListe(id) {
+    try { return (await this._hass.callService('todo', 'get_items', { status: ['needs_action'] }, { entity_id: id }, false, true)).response[id].items; } catch (err) { return null; }
   }
+
+  _lireChezMoi() { return this._lireListe(this._c.chez_moi); }
 
   async _chezmoi() {
     this._vue = 'chezmoi'; this._eveil(false);
@@ -777,7 +780,7 @@ class RecettesCard extends HTMLElement {
     const nom = b.dataset.nom;
     try { await this._hass.callService('todo', 'add_item', { item: nom }, { entity_id: this._c.chez_moi }); } catch (err) { return this._message('Impossible : la liste « Chez moi » ne répond pas.'); }
     if (this._maisonListe) this._maisonListe.push(nom);
-    if (this._choixC) this._choixC[nom] = false;
+    if (this._choixC) { this._choixC[nom] = false; return this._majArticles(this._recettesC); } // semaine : la ligne passe dans « Chez moi »
     b.closest('.article').querySelector('input').checked = false; b.outerHTML = '<em>chez moi</em>'; this._majPied();
   }
 
@@ -1130,6 +1133,7 @@ class RecettesCard extends HTMLElement {
       deja = new Set(((l && l.items) || []).map((x) => cle(x.summary)));
     } catch (err) { /* liste illisible : on enverra quand même, sans détection des doublons */ }
     if (this._c.chez_moi) { const l = await this._lireChezMoi(); this._maisonListe = l && l.map((i) => i.summary); }
+    if (typeof this._c.habituels === 'string') { const l = await this._lireListe(this._c.habituels); if (l) this._habCache = l.map((i) => i.summary); else if (!this._habCache) this._message('Produits habituels illisibles : la liste ne répond pas.'); } // illisible : on garde la dernière lecture
     if (this._vue !== vue) return; // écran changé pendant la lecture de la liste
     this._deja = deja;
     this._modal(titre, '<div class="articles"></div>',
@@ -1137,7 +1141,20 @@ class RecettesCard extends HTMLElement {
     this._majArticles(recettes);
   }
 
+  // `habituels` : une liste de noms dans la config, ou une liste de tâches HA (alors la flèche ↑ des courses y ajoute un produit).
+  _habituels() { return typeof this._c.habituels === 'string' ? this._habCache || [] : this._c.habituels || []; }
+
+  async _habChanger(b, ajout) {
+    const nom = b.dataset.nom, id = this._c.habituels;
+    try { await this._hass.callService('todo', ajout ? 'add_item' : 'remove_item', { item: nom }, { entity_id: id }); } catch (err) { return this._message('Impossible : la liste des produits habituels ne répond pas.'); }
+    const l = await this._lireListe(id), cache = this._habCache || [];
+    this._habCache = l ? l.map((i) => i.summary) : ajout ? [...cache, nom] : cache.filter((s) => s !== nom);
+    if (this._choixC) this._choixC[nom] = b.closest('.article').querySelector('input').checked; // la case garde son état
+    this._majArticles(this._recettesC);
+  }
+
   _majArticles(recettes) {
+    this._recettesC = recettes;
     const m = new Map();
     for (const r of recettes) for (const i of r.ingredients) {
       const nom = String(i.court || i.texte).trim(), k = cle(nom); if (!k) continue;
@@ -1146,12 +1163,17 @@ class RecettesCard extends HTMLElement {
       if (!m.get(k).emoji && i.emoji) m.get(k).emoji = i.emoji;
       m.get(k).details.push(i.texte); m.get(k).recettes.add(r.nom);
     }
-    if (this._choixC) for (const h of this._c.habituels || []) { const k = cle(h); if (k && !m.has(k)) m.set(k, { nom: h, k, details: [], recettes: new Set(), emoji: '', hab: true }); } // courses de la semaine seulement
+    if (this._choixC) for (const h of this._habituels()) { const k = cle(h); if (!k) continue; if (m.has(k)) m.get(k).hab = true; else m.set(k, { nom: h, k, details: [], recettes: new Set(), emoji: '', hab: true }); } // courses de la semaine seulement ; un habituel dont une recette a besoin reste habituel
     const z = this._calque.querySelector('.articles'); if (!z) return;
-    const as = [...m.values()].sort((a, b) => Number(this._maison(a.k) || !!a.hab) - Number(this._maison(b.k) || !!b.hab) || a.nom.localeCompare(b.nom, 'fr'));
-    const choix = this._choixC || {};
-    z.innerHTML = as.length ? as.map((a) => { const d = this._deja.has(a.k), coche = !d && (a.nom in choix ? choix[a.nom] : !this._maison(a.k) && !a.hab);
-      return `<label class="article${d ? ' deja' : ''}"><input type="checkbox" value="${esc(a.nom)}" ${coche ? 'checked' : ''} ${d ? 'disabled' : ''}><span class="n">${a.emoji ? esc(a.emoji) + ' ' : ''}${esc(a.nom)}</span>${d ? '<em>déjà sur la liste</em>' : ''}<span class="d">${esc(a.hab ? 'habituel' : a.recettes.size > 1 ? a.recettes.size + ' recettes' : a.details.join(' · '))}</span>${this._c.chez_moi && !d && !this._maison(a.k) ? `<button type="button" class="pastille chez" data-act="chez-add" data-nom="${esc(a.nom)}" aria-label="Toujours chez moi : ${esc(a.nom)}">Chez moi</button>` : ''}</label>`; }).join('')
+    const choix = this._choixC || {}, liste = this._choixC && typeof this._c.habituels === 'string', sections = [[], [], []]; // habituels, à acheter, chez moi
+    for (const a of [...m.values()].sort((a, b) => a.nom.localeCompare(b.nom, 'fr'))) sections[a.hab ? 0 : this._maison(a.k) ? 2 : 1].push(a);
+    const ligne = (a) => {
+      const d = this._deja.has(a.k), maison = this._maison(a.k), nom = esc(a.nom), coche = !d && (a.nom in choix ? choix[a.nom] : a.hab ? a.recettes.size > 0 && !maison : !maison);
+      const bouton = !liste ? '' : a.hab ? `<button type="button" class="pastille chez fleche" data-act="hab-retire" data-nom="${nom}" aria-label="Ne plus garder ${nom} comme habituel">${svg(I.fbas, 18, 2.4)}</button>`
+        : !maison ? `<button type="button" class="pastille chez fleche" data-act="hab-add" data-nom="${nom}" aria-label="Garder ${nom} comme produit habituel">${svg(I.fhaut, 18, 2.4)}</button>` : '';
+      return `<label class="article${d ? ' deja' : ''}"><input type="checkbox" value="${nom}" ${coche ? 'checked' : ''} ${d ? 'disabled' : ''}><span class="n">${a.emoji ? esc(a.emoji) + ' ' : ''}${nom}</span>${d ? '<em>déjà sur la liste</em>' : ''}<span class="d">${esc(a.recettes.size > 1 ? a.recettes.size + ' recettes' : a.recettes.size ? a.details.join(' · ') : 'habituel')}</span>${this._c.chez_moi && !d && !maison && !a.hab ? `<button type="button" class="pastille chez" data-act="chez-add" data-nom="${nom}" aria-label="Toujours chez moi : ${nom}">Chez moi</button>` : ''}${bouton}</label>`;
+    };
+    z.innerHTML = m.size ? sections.map((s, i) => s.length ? `<h3>${['Produits habituels', 'À acheter', 'Chez moi'][i]} · ${s.length}</h3>${s.map(ligne).join('')}` : '').join('')
       : '<p class="note" style="margin:0">Aucun ingrédient pour ces jours.</p>';
     this._majPied();
   }
@@ -1539,6 +1561,7 @@ class RecettesCard extends HTMLElement {
     else if (act === 'chez-saisie') this._chezAjouter();
     else if (act === 'chez-retirer') this._chezRetirer(b);
     else if (act === 'chez-add') this._chezDepuisCourses(b);
+    else if (act === 'hab-add' || act === 'hab-retire') this._habChanger(b, act === 'hab-add');
     else if (act === 'congel-sorti') this._hass.callService('todo', 'remove_item', { item: b.dataset.uid }, { entity_id: this._c.congelateur }).then(() => this._congelo(), () => this._message('Impossible de retirer ce repas de la liste.'));
     else if (act === 'choisir') this._choisir(b.dataset.jour, b.dataset.cr);
     else if (act === 'fermer-modal') this._fermerModal();

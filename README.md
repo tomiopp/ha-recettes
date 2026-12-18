@@ -59,7 +59,8 @@ calendrier: calendar.repas          # facultatif : écran « Cette semaine » (m
 liste_courses: todo.liste_courses  # facultatif : bouton Courses (fiche et semaine), liste de tâches HA
 a_la_maison: [sel, poivre, huile]  # facultatif : ingrédients décochés par défaut
 convives: 3                        # facultatif : parts par défaut de la fiche, et écran Idées
-habituels: [lait, œufs, café]      # facultatif : proposés (décochés) dans les courses de la semaine
+habituels: [lait, œufs, café]      # facultatif : proposés (décochés) dans les courses de la semaine, section « Produits habituels »
+# habituels: todo.habituels        # ou une liste HA : une flèche ↑ sur les produits « À acheter » les y ajoute, ↓ les retire
 congelateur: todo.congelateur      # facultatif : liste HA « un article = un repas congelé »
 chez_moi: todo.chez_moi            # facultatif : liste HA « un article = un produit toujours à la maison » (remplace a_la_maison)
 ```
