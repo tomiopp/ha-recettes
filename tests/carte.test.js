@@ -895,7 +895,7 @@ test('fiche : « Planning » montre une semaine lundi → dimanche, ↑ ↓ chan
   assert.strictEqual(sh.querySelectorAll('.plan-sem .grille-creneaux b').length, 7); // lundi → dimanche, toujours 7 jours
   assert.match(sh.querySelector('.grille-creneaux b').textContent, /^(Lundi \d+|Aujourd'hui)$/);
   assert.ok(sh.querySelector('[data-act="plan-sem"][data-d="-1"]').disabled); // pas de retour avant la semaine en cours
-  assert.strictEqual(sh.querySelectorAll('.grille-creneaux button').length, 14); // 7 jours × midi et soir
+  assert.strictEqual(sh.querySelectorAll('.grille-creneaux button:not(.plan-fl)').length, 14); // 7 jours × midi et soir
   const titre0 = sh.querySelector('.plan-titre').textContent, avant = urls.length;
   sh.querySelector('[data-act="plan-sem"][data-d="1"]').click(); await attendre();
   const suivante = new Date(lundi); suivante.setDate(suivante.getDate() + 7);
