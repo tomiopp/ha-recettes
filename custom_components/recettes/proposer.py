@@ -13,7 +13,7 @@ RESTES_JOURS = 3
 PATES = ("pâtes", "pates")  # étiquettes des plats qui ne se réchauffent pas ; tout le reste se réchauffe
 # étiquettes des plats bons en restes (viande grillée ou poêlée : non) ; une recette sans l'une d'elles n'en a pas
 BONS_RESTES = ("mijoté", "mijote", "gratin", "sauce", "curry", "soupe", "ragoût", "ragout")
-HORS_REPAS = ("dessert", "petit-déjeuner")  # étiquettes jamais proposées au déjeuner ni au dîner
+HORS_REPAS = ("dessert", "petit-déjeuner", "entrée", "entree")  # étiquettes jamais proposées au déjeuner ni au dîner
 CUISSON_SEMAINE_MAX = 60  # minutes, du lundi au vendredi
 JOURS = ("lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi", "dimanche")
 CATEGORIES_SAISON = ("hiver", "printemps", "ete", "automne")
@@ -29,6 +29,7 @@ STRUCTURE = {
             "type": {"required": True, "selector": {"select": {"options": ["recette", "restes", "idee"]}}},
             "recette": _TEXTE,
             "titre": _TEXTE,
+            "nature": {"required": True, "selector": {"select": {"options": ["plat", "entree", "dessert", "petit-dejeuner", "autre"]}}},
             "raison": {**_TEXTE, "required": True},
             "alternatives": {"required": True, "selector": {"text": {"multiple": True}}},
         }}},
@@ -113,7 +114,9 @@ def consigne(recettes: list[dict], repas: list[dict], libres, lundi: date, aujou
         "- Varie : pas deux jours de suite le même genre de plat (pâtes, gratin, soupe…).",
         f"- Du lundi au vendredi, pas de recette à plus de {CUISSON_SEMAINE_MAX} min de cuisson (marquée WEEK-END SEULEMENT) ; "
         "ses restes restent possibles.",
-        f"- Au plus {IDEES_MAX} idées hors liste (type « idee », avec un titre court).",
+        "- Uniquement des plats principaux : jamais de dessert, d'entrée, de petit-déjeuner ni de boisson, même en idée. "
+        "« nature » = ce que c'est vraiment (plat, entree, dessert, petit-dejeuner, autre).",
+        f"- Au plus {IDEES_MAX} idées hors liste (type « idee », avec un titre court, nature « plat »).",
         "- Pour recette et restes, « recette » = l'identifiant exact. « raison » : une phrase courte. "
         "« alternatives » : 2 autres identifiants de la liste.",
         "- jour au format AAAA-MM-JJ.",
@@ -170,7 +173,7 @@ def valider(reponse, recettes: list[dict], repas: list[dict], libres, lundi: dat
             ligne.update(id=rid, titre=f"Restes de {index[rid]['nom']}")
             if any(p["jour"] == source[0].isoformat() and p["creneau"] == source[1] for p in retenus):
                 ligne["source"] = f"{source[0]} {source[1]}"  # la carte retire les restes si la source est changée
-        elif genre == "idee" and idees < IDEES_MAX:
+        elif genre == "idee" and idees < IDEES_MAX and x.get("nature") == "plat":  # l'IA déclare ce qu'elle propose
             titre = " ".join(str(x.get("titre") or "").split())[:80]
             if not titre or titre.casefold() in titres:
                 continue

@@ -48,7 +48,7 @@ def test_restes_seulement_apres_la_source_dans_les_3_jours_et_si_le_plat_se_rech
 
 
 def test_deux_idees_au_plus_alternatives_filtrees_et_reponse_illisible():
-    idees = [x(f"2026-12-2{n}", "soir", "idee", titre=t) for n, t in ((1, " Soupe "), (2, "soupe"), (3, "Crêpes"), (4, "Wok"), (5, ""))]
+    idees = [x(f"2026-12-2{n}", "soir", "idee", titre=t, nature="plat") for n, t in ((1, " Soupe "), (2, "soupe"), (3, "Crêpes"), (4, "Wok"), (5, ""))]
     assert [p["titre"] for p in valider(idees)] == ["Soupe", "Crêpes"]
     [a, _] = valider([x("2026-12-21", "soir", recette="aa", alternatives=["aa", "bb", "zz", "cc", "cc", "dd"]),
                       x("2026-12-22", "soir", recette="bb")])
@@ -76,7 +76,7 @@ def test_fuseau_nouvelle_cuisson_et_idee_qui_double_une_recette():
     r = valider([x("2026-12-23", "midi", "restes", "aa")],
                 [evt("2026-12-21T12:00:00+01:00", "restes:aa"), evt("2026-12-21T19:30:00+01:00", "recette:aa")])
     assert [p["id"] for p in r] == ["aa"]
-    assert valider([x("2026-12-22", "soir", "idee", titre="Aa")], [evt("2026-12-21T19:30:00+01:00", "recette:aa")]) == []
+    assert valider([x("2026-12-22", "soir", "idee", titre="Aa", nature="plat")], [evt("2026-12-21T19:30:00+01:00", "recette:aa")]) == []
 
 
 def test_en_semaine_pas_de_cuisson_de_plus_d_une_heure_mais_ses_restes_oui():
@@ -103,10 +103,23 @@ def test_restes_seulement_des_plats_mijotes_gratins_ou_en_sauce():
     assert P.consigne(RECETTES, [], [], LUNDI, AVANT.date(), 3, [], "").count(" | BON EN RESTES") == 1
 
 
-def test_ni_dessert_ni_petit_dejeuner_aux_repas():
-    rs = [{"id": i, "nom": i, "tags": [t], "ingredients": []} for i, t in (("a1", "Dessert"), ("b2", "petit-déjeuner"), ("c3", "plat"))]
+def test_que_des_plats_principaux_aux_repas():
+    rs = [{"id": i, "nom": i, "tags": [t], "ingredients": []}
+          for i, t in (("a1", "Dessert"), ("b2", "petit-déjeuner"), ("c3", "plat"), ("d4", "Entrée"))]
     assert [r["id"] for r in P.pour_un_repas(rs)] == ["c3"]
     libres = P.creneaux_libres([], LUNDI, AVANT)
     texte = P.consigne(rs, [], libres, LUNDI, AVANT.date(), 3, [], "")
-    assert "c3 |" in texte and "a1 |" not in texte and "b2 |" not in texte
-    assert P.valider({"repas": [x("2026-12-21", "soir", recette="a1")]}, rs, [], libres, LUNDI, 3) == []
+    assert "c3 |" in texte and not any(f"{i} |" in texte for i in ("a1", "b2", "d4"))
+    assert "Uniquement des plats principaux" in texte
+    for i in ("a1", "b2", "d4"):
+        assert P.valider({"repas": [x("2026-12-21", "soir", recette=i)]}, rs, [], libres, LUNDI, 3) == []
+
+
+def test_une_idee_doit_se_declarer_plat():
+    libres = P.creneaux_libres([], LUNDI, AVANT)
+    for nature in ("dessert", "entree", "petit-dejeuner", "autre", None):
+        brownie = x("2026-12-21", "soir", "idee", titre="Brownie", **({"nature": nature} if nature else {}))
+        assert P.valider({"repas": [brownie]}, RECETTES, [], libres, LUNDI, 3) == []
+    wok = x("2026-12-21", "soir", "idee", titre="Wok", nature="plat")
+    assert [p["titre"] for p in P.valider({"repas": [wok]}, RECETTES, [], libres, LUNDI, 3)] == ["Wok"]
+    assert P.STRUCTURE["repas"]["selector"]["object"]["fields"]["nature"]["required"]
