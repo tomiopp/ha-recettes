@@ -814,9 +814,10 @@ test('courses de la semaine : trois sections, ↑ rend un produit habituel (list
   assert.deepStrictEqual(titres(), ['Produits habituels · 2', 'À acheter · 1', 'Chez moi · 1']);
   assert.ok(ligne('Carottes') && ligne('Carottes').querySelector('input').checked, 'habituel utilisé par la recette : reste dans les habituels, coché'); // « carottes » fusionné avec « Carottes »
   assert.ok(ligne('lait') && !ligne('lait').querySelector('input').checked);
-  assert.strictEqual(ligne('gros sel').querySelector('.d').textContent, '1 recette'); // chez moi : le nombre de recettes de la semaine qui en ont besoin
+  assert.strictEqual(ligne('gros sel').querySelector('.voir').textContent, '1 recette'); // chez moi : le nombre de recettes de la semaine, écrit dans le bouton
+  assert.strictEqual(ligne('gros sel').querySelector('.d').textContent, ''); // plus de texte redondant
   m.carte._courses([{ ...PLAT, nom: 'A' }, { ...PLAT, nom: 'B' }, { ...PLAT, nom: 'C' }], 'Test', true); await attendre(); await attendre(); await attendre();
-  assert.strictEqual(ligne('gros sel').querySelector('.d').textContent, '3 recettes');
+  assert.strictEqual(ligne('gros sel').querySelector('.voir').textContent, '3 recettes');
   const coche = ligne('gros sel').querySelector('input').checked, panneau = () => { const n = ligne('gros sel').nextElementSibling; return n && n.matches('.art-recettes') ? [...n.querySelectorAll('b')].map((x) => x.textContent) : null; };
   assert.strictEqual(panneau(), null); // plié au départ
   ligne('gros sel').querySelector('[data-act="voir-recettes"]').click(); // un toucher déplie les recettes concernées, sans cocher la ligne
