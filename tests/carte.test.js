@@ -766,6 +766,31 @@ test('planning : une semaine déjà chargée s\'affiche aussitôt, sans attendre
   assert.strictEqual(urls.length, 2); // relecture lancée en arrière-plan
 });
 
+test('planning : « Vider » retire tous les repas de la semaine en un clic, « Annuler » les remet', async () => {
+  const lundi = new Date(); lundi.setHours(12, 0, 0, 0); lundi.setDate(lundi.getDate() - ((lundi.getDay() + 6) % 7) + 7); // semaine prochaine
+  const mardi = new Date(lundi); mardi.setDate(mardi.getDate() + 1); mardi.setHours(19, 0, 0, 0);
+  let evs = [{ uid: 'u1', summary: 'Pizza', description: '', start: { dateTime: lundi.toISOString() } }, { uid: 'u2', summary: 'Resto', description: '', start: { dateTime: mardi.toISOString() } }];
+  const ws = [], m = monter(async () => ({ response: { recettes: [PLAT] } }), { calendrier: 'calendar.repas' }, { callApi: async () => evs, callWS: async (msg) => {
+    ws.push(msg);
+    if (msg.type === 'calendar/event/delete') evs = evs.filter((e) => e.uid !== msg.uid);
+    if (msg.type === 'calendar/event/create') evs = [...evs, { uid: 'n' + evs.length, summary: msg.event.summary, description: msg.event.description, start: { dateTime: msg.event.dtstart } }];
+    return {};
+  } });
+  await attendre(); await attendre();
+  const sh = m.carte.shadowRoot;
+  assert.match(sh.querySelector('.jours').textContent, /Pizza.*Resto/s);
+  sh.querySelector('[data-act="vider-semaine"]').click(); await attendre(); await attendre(); await attendre();
+  assert.deepStrictEqual(ws.filter((x) => x.type === 'calendar/event/delete').map((x) => x.uid).sort(), ['u1', 'u2']);
+  assert.ok(!/Pizza|Resto/.test(sh.querySelector('.jours').textContent));
+  assert.match(sh.querySelector('.annulation').textContent, /2 repas retirés/);
+  sh.querySelector('[data-act="annuler-retrait"]').click(); await attendre(); await attendre(); await attendre(); await attendre();
+  assert.deepStrictEqual(ws.filter((x) => x.type === 'calendar/event/create').map((x) => x.event.summary).sort(), ['Pizza', 'Resto']);
+  assert.match(sh.querySelector('.jours').textContent, /Pizza.*Resto/s);
+  sh.querySelector('[data-act="vider-semaine"]').click(); await attendre(); await attendre(); await attendre();
+  sh.querySelector('[data-act="vider-semaine"]').click(); await attendre(); // semaine déjà vide : rien n'est envoyé
+  assert.strictEqual(ws.filter((x) => x.type === 'calendar/event/delete').length, 4);
+});
+
 test('menu : en-tête du planning rempli avant la réponse du calendrier, pastille sur l\'onglet actif', async () => {
   const m = monter(async () => ({ response: { recettes: [RECETTE] } }), { calendrier: 'calendar.repas' }, { callApi: () => new Promise(() => {}) });
   await attendre();

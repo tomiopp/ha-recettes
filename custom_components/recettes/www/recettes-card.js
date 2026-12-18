@@ -816,7 +816,7 @@ class RecettesCard extends HTMLElement {
     if (!garder || !this._lundi) { this._lundi = lundiDe(new Date()); this._lundi.setDate(this._lundi.getDate() + 7); }
     this._afficher(`<div class="semaine">
       <div class="tete"><div><h1 class="t-sem"></h1><div class="fleches"><button class="pastille" data-act="sem-prec" aria-label="Semaine précédente">${svg(I.retour, 20, 2.2)}</button><p class="compte p-sem"></p><button class="pastille" data-act="sem-suiv" aria-label="Semaine suivante">${svg(I.suivant, 20, 2.2)}</button></div></div>
-        <div class="outils"><div class="chips"></div>${this._c.convives ? '<button class="pastille" data-act="idees">Idées</button>' : ''}${this._c.liste_courses ? `<button class="pastille" data-act="courses-semaine" aria-label="Courses de la semaine">${svg(I.panier)}Courses</button>` : ''}${this._nav('semaine')}</div></div>
+        <div class="outils"><div class="chips"></div>${this._c.convives ? '<button class="pastille" data-act="idees">Idées</button>' : ''}${this._c.liste_courses ? `<button class="pastille" data-act="courses-semaine" aria-label="Courses de la semaine">${svg(I.panier)}Courses</button>` : ''}<button class="pastille" data-act="vider-semaine" aria-label="Retirer tous les repas de la semaine">${svg(I.fermer, 18, 2.4)}Vider</button>${this._nav('semaine')}</div></div>
       <div class="jours"></div></div>`);
     this._majEntete();
     this._relu = Date.now();
@@ -1426,15 +1426,23 @@ class RecettesCard extends HTMLElement {
       if (this._vue === 'chezmoi') this._majChez(await this._lireChezMoi());
       return;
     }
-    const e = r.e;
     try {
       await this._chargerSemaine();
-      if (this._repas.some((x) => x.jour === e.jour && x.creneau === e.creneau)) { this._majSemaine(); return this._message('La case est déjà prise : repas non remis.'); }
-      await this._creer(e.jour, e.creneau, e.titre, e.desc);
-      if (e.congele && this._c.congelateur) await this._hass.callService('todo', 'remove_item', { item: e.titre }, { entity_id: this._c.congelateur }).catch(() => this._message('Repas remis, mais encore sur la liste du congélateur.'));
+      let pris = 0;
+      for (const e of r.e.tous || [r.e]) {
+        if (this._repas.some((x) => x.jour === e.jour && x.creneau === e.creneau)) { pris++; continue; }
+        await this._creer(e.jour, e.creneau, e.titre, e.desc);
+        if (e.congele && this._c.congelateur) await this._hass.callService('todo', 'remove_item', { item: e.titre }, { entity_id: this._c.congelateur }).catch(() => this._message('Repas remis, mais encore sur la liste du congélateur.'));
+      }
       await this._chargerSemaine();
       this._majSemaine();
+      if (pris) this._message(pris === 1 ? 'La case est déjà prise : repas non remis.' : `${pris} cases déjà prises : repas non remis.`);
     } catch (err) { this._message(`Impossible de remettre le repas : ${(err && err.message) || err}`); }
+  }
+
+  // Retire un repas du calendrier ; un repas du congélateur y retourne.
+  _retraitUn(e) {
+    return this._hass.callWS({ type: 'calendar/event/delete', entity_id: this._c.calendrier, uid: e.uid, ...(e.rid ? { recurrence_id: e.rid } : {}) }).then(() => e.congele && this._c.congelateur && this._hass.callService('todo', 'add_item', { item: e.titre, description: 'recette:' + e.recette }, { entity_id: this._c.congelateur }).catch(() => this._message('Repas retiré, mais pas remis dans la liste du congélateur.')));
   }
 
   _majChips() {
@@ -1557,9 +1565,17 @@ class RecettesCard extends HTMLElement {
     else if (act === 'retirer') {
       const cle = b.dataset.cle, e = this._repas.find((x) => x.cle === cle); if (!e) return;
       this._repas = this._repas.filter((x) => x !== e); this._majSemaine();
-      const fini = this._hass.callWS({ type: 'calendar/event/delete', entity_id: this._c.calendrier, uid: e.uid, ...(e.rid ? { recurrence_id: e.rid } : {}) }).then(() => e.congele && this._c.congelateur && this._hass.callService('todo', 'add_item', { item: e.titre, description: 'recette:' + e.recette }, { entity_id: this._c.congelateur }).catch(() => this._message('Repas retiré, mais pas remis dans la liste du congélateur.'))).then(() => true, (err) => { this._oublierRetrait(); this._message(`Impossible de retirer le repas : ${(err && err.message) || err}`); return false; });
+      const fini = this._retraitUn(e).then(() => true, (err) => { this._oublierRetrait(); this._message(`Impossible de retirer le repas : ${(err && err.message) || err}`); return false; });
       fini.then(() => this._chargerSemaine()).then(() => this._majSemaine(), () => {});
       this._proposerAnnulation(e, fini);
+    }
+    else if (act === 'vider-semaine') {
+      const auj = cleJour(new Date()), jours = joursDe(this._lundi).map(cleJour).filter((k) => k >= auj), tous = this._repas.filter((x) => jours.includes(x.jour)); // les jours passés restent : c'est l'historique
+      if (!tous.length) return this._message('Aucun repas à retirer.');
+      this._repas = this._repas.filter((x) => !tous.includes(x)); this._majSemaine();
+      const fini = Promise.all(tous.map((e) => this._retraitUn(e))).then(() => true, (err) => { this._oublierRetrait(); this._message(`Impossible de tout retirer : ${(err && err.message) || err}`); return false; });
+      fini.then(() => this._chargerSemaine()).then(() => this._majSemaine(), () => {});
+      this._proposerAnnulation({ tous }, fini, `${tous.length} repas retiré${tous.length > 1 ? 's' : ''}`);
     }
     else if (act === 'parts-moins' || act === 'parts-plus') this._changerParts(act === 'parts-plus' ? 1 : -1);
     else if (act === 'courses') this._courses([this._mise(r, this._n)], `Courses · ${r.nom}`);
