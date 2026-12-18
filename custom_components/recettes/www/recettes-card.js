@@ -1163,13 +1163,17 @@ class RecettesCard extends HTMLElement {
       if (!m.get(k).emoji && i.emoji) m.get(k).emoji = i.emoji;
       m.get(k).details.push(i.texte); m.get(k).recettes.add(r.nom);
     }
-    if (this._choixC) for (const h of this._habituels()) { const k = cle(h); if (!k) continue; if (m.has(k)) m.get(k).hab = true; else m.set(k, { nom: h, k, details: [], recettes: new Set(), emoji: '', hab: true }); } // courses de la semaine seulement ; un habituel dont une recette a besoin reste habituel
+    if (this._choixC) for (const h of this._habituels()) { // courses de la semaine : tous les habituels, même sans recette ; sous le nom de la liste (pour le retirer)
+      const k = cle(h); if (!k) continue;
+      if (!m.has(k)) m.set(k, { nom: h, k, details: [], recettes: new Set(), emoji: '' });
+      Object.assign(m.get(k), { hab: true, habNom: h });
+    }
     const z = this._calque.querySelector('.articles'); if (!z) return;
     const choix = this._choixC || {}, liste = this._choixC && typeof this._c.habituels === 'string', sections = [[], [], []]; // habituels, à acheter, chez moi
     for (const a of [...m.values()].sort((a, b) => a.nom.localeCompare(b.nom, 'fr'))) sections[a.hab ? 0 : this._maison(a.k) ? 2 : 1].push(a);
     const ligne = (a) => {
       const d = this._deja.has(a.k), maison = this._maison(a.k), nom = esc(a.nom), coche = !d && (a.nom in choix ? choix[a.nom] : a.hab ? a.recettes.size > 0 && !maison : !maison);
-      const bouton = !liste ? '' : a.hab ? `<button type="button" class="pastille chez fleche" data-act="hab-retire" data-nom="${nom}" aria-label="Ne plus garder ${nom} comme habituel">${svg(I.fbas, 18, 2.4)}</button>`
+      const bouton = !liste ? '' : a.hab ? `<button type="button" class="pastille chez fleche" data-act="hab-retire" data-nom="${esc(a.habNom)}" aria-label="Ne plus garder ${nom} comme habituel">${svg(I.fbas, 18, 2.4)}</button>`
         : !maison ? `<button type="button" class="pastille chez fleche" data-act="hab-add" data-nom="${nom}" aria-label="Garder ${nom} comme produit habituel">${svg(I.fhaut, 18, 2.4)}</button>` : '';
       return `<label class="article${d ? ' deja' : ''}"><input type="checkbox" value="${nom}" ${coche ? 'checked' : ''} ${d ? 'disabled' : ''}><span class="n">${a.emoji ? esc(a.emoji) + ' ' : ''}${nom}</span>${d ? '<em>déjà sur la liste</em>' : ''}<span class="d">${esc(a.recettes.size > 1 ? a.recettes.size + ' recettes' : a.recettes.size ? a.details.join(' · ') : 'habituel')}</span>${this._c.chez_moi && !d && !maison && !a.hab ? `<button type="button" class="pastille chez" data-act="chez-add" data-nom="${nom}" aria-label="Toujours chez moi : ${nom}">Chez moi</button>` : ''}${bouton}</label>`;
     };

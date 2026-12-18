@@ -609,16 +609,18 @@ test('courses de la semaine : les habituels configurés sont proposés, décoch�
   const lundi = new Date(); lundi.setHours(12, 0, 0, 0); lundi.setDate(lundi.getDate() - ((lundi.getDay() + 6) % 7) + 7);
   const evs = [{ uid: 'u1', summary: 'Plat', description: 'recette:abc', start: { dateTime: lundi.toISOString() } }];
   const m = monter(async (d, s) => (s === 'get_items' ? { response: { 'todo.courses': { items: [] } } } : { response: { recettes: [PLAT] } }),
-    { calendrier: 'calendar.repas', liste_courses: 'todo.courses', habituels: ['Lait'] }, { callApi: async () => evs, callWS: async () => ({}) });
+    { calendrier: 'calendar.repas', liste_courses: 'todo.courses', habituels: ['Lait', 'carottes'] }, { callApi: async () => evs, callWS: async () => ({}) });
   await attendre(); await attendre();
   const sh = m.carte.shadowRoot, box = (n) => [...sh.querySelectorAll('.article')].find((l) => l.querySelector('.n').textContent === n);
   sh.querySelector('[data-act="courses-semaine"]').click(); await attendre(); await attendre();
   assert.ok(!sh.querySelector('[data-act="jour-c"]') && !sh.querySelector('.jours-c')); // une seule liste pour la semaine, pas de choix de jours
-  assert.ok(box('Lait') && !box('Lait').querySelector('input').checked && /habituel/.test(box('Lait').textContent));
+  assert.ok(box('Lait') && !box('Lait').querySelector('input').checked && /habituel/.test(box('Lait').textContent)); // aucune recette n'en a besoin : proposé quand même, décoché
+  assert.ok(box('Carottes') && box('Carottes').querySelector('input').checked); // habituel utilisé par la recette : coché
+  assert.match(sh.querySelector('.articles h3').textContent, /Produits habituels · 2/);
   assert.ok(box('joues').querySelector('input').checked);
   sh.querySelector('[data-act="fermer-modal"]').click();
   sh.querySelector('[data-act="fiche"]').click(); sh.querySelector('[data-act="courses"]').click(); await attendre(); await attendre();
-  assert.strictEqual(box('Lait'), undefined);
+  assert.ok(!/Produits habituels/.test(sh.querySelector('.articles').textContent)); // sur une fiche : pas de section habituels
 });
 
 test('congélateur : fin de cuisine, choix dans un créneau vide, retrait du planning = retour dans la liste', async () => {
@@ -801,23 +803,24 @@ test('courses de la semaine : trois sections, ↑ rend un produit habituel (list
     if (s === 'get_items') return { response: { [cible.entity_id]: { items: cible.entity_id === 'todo.hab' ? hab : [] } } };
     if (d === 'todo' && cible.entity_id === 'todo.hab') hab = s === 'add_item' ? [...hab, { uid: 'n', summary: data.item }] : hab.filter((i) => i.summary !== data.item);
     return { response: { recettes: [PLAT] } };
-  }, { calendrier: 'calendar.repas', liste_courses: 'todo.courses', habituels: 'todo.hab', a_la_maison: ['gros sel'] },
+  }, { calendrier: 'calendar.repas', liste_courses: 'todo.courses', habituels: 'todo.hab', a_la_maison: ['gros sel', 'sucre'] },
   { callApi: async () => [{ uid: 'u1', summary: 'Bœuf carottes', description: 'recette:abc', start: { dateTime: lundi.toISOString() } }], callWS: async () => ({}) });
   await attendre(); await attendre();
   const sh = m.carte.shadowRoot, titres = () => [...sh.querySelectorAll('.articles h3')].map((h) => h.textContent), ligne = (n) => [...sh.querySelectorAll('.article')].find((l) => l.querySelector('.n').textContent === n);
   sh.querySelector('[data-act="courses-semaine"]').click(); await attendre(); await attendre(); await attendre();
   assert.deepStrictEqual(titres(), ['Produits habituels · 2', 'À acheter · 1', 'Chez moi · 1']);
   assert.ok(ligne('Carottes') && ligne('Carottes').querySelector('input').checked, 'habituel utilisé par la recette : reste dans les habituels, coché'); // « carottes » fusionné avec « Carottes »
-  assert.ok(!ligne('lait').querySelector('input').checked);
+  assert.ok(ligne('lait') && !ligne('lait').querySelector('input').checked);
+  assert.ok(!ligne('sucre'), 'chez moi : seulement les produits dont une recette de la semaine a besoin'); // « sucre » est dans a_la_maison mais aucune recette n'en veut
   assert.ok(ligne('joues').querySelector('[data-act="hab-add"]') && !ligne('gros sel').querySelector('[data-act="hab-add"]'));
   ligne('joues').querySelector('input').click(); // décochée à la main : l'état doit survivre au déplacement
   ligne('joues').querySelector('[data-act="hab-add"]').click(); await attendre(); await attendre(); await attendre();
   assert.deepStrictEqual(appels.filter((a) => a[1] === 'add_item').map((a) => [a[2].item, a[3].entity_id]), [['joues', 'todo.hab']]);
   assert.deepStrictEqual(titres(), ['Produits habituels · 3', 'Chez moi · 1']);
   assert.ok(ligne('joues').querySelector('[data-act="hab-retire"]') && !ligne('joues').querySelector('input').checked);
-  ligne('lait').querySelector('[data-act="hab-retire"]').click(); await attendre(); await attendre(); await attendre();
-  assert.deepStrictEqual(appels.filter((a) => a[1] === 'remove_item').map((a) => a[2].item), ['lait']);
-  assert.ok(!ligne('lait')); // plus habituel et aucune recette ne l'utilise
+  ligne('Carottes').querySelector('[data-act="hab-retire"]').click(); await attendre(); await attendre(); await attendre();
+  assert.deepStrictEqual(appels.filter((a) => a[1] === 'remove_item').map((a) => a[2].item), ['carottes']); // le nom de la liste, pas celui de la recette
+  assert.deepStrictEqual(titres(), ['Produits habituels · 2', 'À acheter · 1', 'Chez moi · 1']); // « Carottes » redescend dans « À acheter »
 });
 
 test('menu : en-tête du planning rempli avant la réponse du calendrier, pastille sur l\'onglet actif', async () => {
