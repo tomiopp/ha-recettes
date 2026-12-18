@@ -84,3 +84,15 @@ pip install -r requirements_test.txt
 pytest tests
 npm install jsdom && node --test tests/   # tests de la carte
 ```
+
+### Mesure de la mise en page
+
+Les tests ci-dessus ne calculent pas la mise en page : une position de menu ou un titre coupé ne s'y voit pas. Le banc `outils/mesure-menu` monte la carte avec un faux Home Assistant et la mesure dans un vrai navigateur.
+
+```sh
+py -m http.server 8765 --bind 127.0.0.1   # depuis la racine du dépôt
+# ouvrir http://127.0.0.1:8765/outils/mesure-menu/harness.html à 1024, 1180 et 1280 px de large,
+# puis dans la console : await mesurerMenu()
+```
+
+Attendu : `menus distincts 1` et `problèmes : aucun`. Le rognage du bas des lettres d'un titre ne se mesure pas : il se voit à l'écran.

@@ -1,0 +1,15 @@
+<!doctype html><meta charset="utf-8"><title>Banc de mesure de la carte</title>
+<body style="margin:0;background:#ddd"><script src="../../custom_components/recettes/www/recettes-card.js"></script><script src="mesure.js"></script><script>
+// Carte montée avec un faux Home Assistant : 3 minuteurs (actif, en pause, libre), une recette factice, listes vides.
+const RECETTE = { id: 'abc', nom: 'Bœuf carottes', ingredients: [{ texte: '2 joues', court: 'joues' }], etapes: ['Préparer.', 'Cuire 4 heures à 140 °C.'], saisons: ['hiver'], tags: [], photo: '', video: '' };
+const carte = document.createElement('recettes-card');
+carte.setConfig({ calendrier: 'calendar.repas', liste_courses: 'todo.c', convives: 3, ia: 'ai_task.x', boite: 'todo.b', congelateur: 'todo.cg', habituels: 'todo.h', chez_moi: 'todo.cm', personnes: ['Thomas'] });
+document.body.appendChild(carte);
+const fin = new Date(Date.now() + 754000).toISOString();
+carte.hass = {
+  states: { 'timer.minuteur_recette_1': { state: 'active', attributes: { finishes_at: fin, duration: '0:20:00' } }, 'timer.minuteur_recette_2': { state: 'paused', attributes: { remaining: '0:04:30', duration: '0:10:00' } }, 'timer.minuteur_recette_3': { state: 'idle', attributes: {} } },
+  callApi: async () => [], callWS: async () => ({}),
+  callService: async (d, s, data, cible) => (s === 'get_items' ? { response: { [cible.entity_id]: { items: [] } } } : { response: { recettes: [RECETTE] } }),
+};
+window.carte = carte; carte._libelles = { 'timer.minuteur_recette_1': 'Étape 3', 'timer.minuteur_recette_2': 'Pâtes' };
+</script>
