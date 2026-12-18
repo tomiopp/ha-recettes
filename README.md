@@ -69,6 +69,8 @@ chez_moi: todo.chez_moi            # facultatif : liste HA « un article = un pr
 
 **Chez moi** : si `chez_moi` est donné (une liste de tâches HA, une ligne = un produit), une page « Chez moi » permet d'ajouter et de retirer les produits toujours à la maison. Dans les courses, ils sont décochés au départ (un produit est reconnu s'il est égal au nom, ou le commence ou le finit ; pluriels ignorés), et un bouton « Chez moi » sur une ligne l'ajoute à la liste. `chez_moi` remplace `a_la_maison` ; si la liste est illisible, la carte retombe sur `a_la_maison`. Seules les lignes « à faire » comptent, et l'IA de « Idées » ignore cette liste.
 
+**Courses de la semaine** : une barre « Ajouter un produit à acheter » dans la section « À acheter » ajoute un produit tapé à la main (coché d'office, retirable par ×, même s'il est chez moi). Dans la section « Chez moi », chaque ligne affiche le nombre de recettes de la semaine qui en ont besoin ; le bouton chevron déplie les recettes concernées et la quantité demandée par chacune.
+
 **Congélateur** : si `congelateur` est donné, une page « Congélateur » à côté de Planning et Recettes liste les repas congelés (« Sorti » retire l'article).
 
 **Restes** (écran Idées) : seulement pour les plats portant l'une des étiquettes `mijoté`, `gratin`, `sauce`, `curry`, `soupe` ou `ragoût` (viande grillée ou poêlée : non), et jamais pour `pâtes`. Une cuisson qui a ses restes est proposée pour 2 × `convives`.

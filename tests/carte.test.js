@@ -814,21 +814,23 @@ test('courses de la semaine : trois sections, ↑ rend un produit habituel (list
   assert.deepStrictEqual(titres(), ['Produits habituels · 2', 'À acheter · 1', 'Chez moi · 1']);
   assert.ok(ligne('Carottes') && ligne('Carottes').querySelector('input').checked, 'habituel utilisé par la recette : reste dans les habituels, coché'); // « carottes » fusionné avec « Carottes »
   assert.ok(ligne('lait') && !ligne('lait').querySelector('input').checked);
-  assert.strictEqual(ligne('gros sel').querySelector('.d').textContent, 'Bœuf carottes'); // chez moi : le nom de la recette de la semaine qui en a besoin
+  assert.strictEqual(ligne('gros sel').querySelector('.d').textContent, '1 recette'); // chez moi : le nombre de recettes de la semaine qui en ont besoin
   m.carte._courses([{ ...PLAT, nom: 'A' }, { ...PLAT, nom: 'B' }, { ...PLAT, nom: 'C' }], 'Test', true); await attendre(); await attendre(); await attendre();
-  assert.strictEqual(ligne('gros sel').querySelector('.d').textContent, 'A +2'); // 3 recettes : la première et « +2 »
-  const coche = ligne('gros sel').querySelector('input').checked;
-  ligne('gros sel').querySelector('.noms').click(); // un toucher déplie, sans cocher la ligne
-  assert.strictEqual(ligne('gros sel').querySelector('.d').textContent, 'A · B · C');
+  assert.strictEqual(ligne('gros sel').querySelector('.d').textContent, '3 recettes');
+  const coche = ligne('gros sel').querySelector('input').checked, panneau = () => { const n = ligne('gros sel').nextElementSibling; return n && n.matches('.art-recettes') ? [...n.querySelectorAll('b')].map((x) => x.textContent) : null; };
+  assert.strictEqual(panneau(), null); // plié au départ
+  ligne('gros sel').querySelector('[data-act="voir-recettes"]').click(); // un toucher déplie les recettes concernées, sans cocher la ligne
+  assert.deepStrictEqual(panneau(), ['A', 'B', 'C']);
   assert.strictEqual(ligne('gros sel').querySelector('input').checked, coche);
-  ligne('gros sel').querySelector('.noms').click();
-  assert.strictEqual(ligne('gros sel').querySelector('.d').textContent, 'A +2'); // un second toucher replie
+  assert.strictEqual(ligne('gros sel').querySelector('[data-act="voir-recettes"]').getAttribute('aria-expanded'), 'true');
+  ligne('gros sel').querySelector('[data-act="voir-recettes"]').click();
+  assert.strictEqual(panneau(), null); // un second toucher replie
   assert.ok(!ligne('sucre'), 'chez moi : seulement les produits dont une recette de la semaine a besoin'); // « sucre » est dans a_la_maison mais aucune recette n'en veut
   assert.ok(ligne('joues').querySelector('[data-act="hab-add"]') && !ligne('gros sel').querySelector('[data-act="hab-add"]'));
   ligne('joues').querySelector('input').click(); // décochée à la main : l'état doit survivre au déplacement
   ligne('joues').querySelector('[data-act="hab-add"]').click(); await attendre(); await attendre(); await attendre();
   assert.deepStrictEqual(appels.filter((a) => a[1] === 'add_item').map((a) => [a[2].item, a[3].entity_id]), [['joues', 'todo.hab']]);
-  assert.deepStrictEqual(titres(), ['Produits habituels · 3', 'Chez moi · 1']);
+  assert.deepStrictEqual(titres(), ['Produits habituels · 3', 'À acheter · 0', 'Chez moi · 1']); // « À acheter » reste, avec sa barre de saisie, même vide
   assert.ok(ligne('joues').querySelector('[data-act="hab-retire"]') && !ligne('joues').querySelector('input').checked);
   ligne('Carottes').querySelector('[data-act="hab-retire"]').click(); await attendre(); await attendre(); await attendre();
   assert.deepStrictEqual(appels.filter((a) => a[1] === 'remove_item').map((a) => a[2].item), ['carottes']); // le nom de la liste, pas celui de la recette
@@ -927,6 +929,32 @@ test('messages : couche flottante sur toutes les pages, un seul à la fois, chac
   c._messageJusqua = Date.now() - 1; c._majChips(); assert.strictEqual(z.textContent, ''); // l'heure est passée : effacé
   c._message('un'); const fin1 = c._messageJusqua; await new Promise((r) => setTimeout(r, 30)); c._message('deux');
   assert.strictEqual(z.textContent, 'deux'); assert.ok(c._messageJusqua > fin1); // le second remplace le premier et garde ses 3 s
+});
+
+test('courses de la semaine : barre de saisie dans « À acheter », produit coché, retirable, saisie gardée', async () => {
+  const lundi = new Date(); lundi.setHours(12, 0, 0, 0); lundi.setDate(lundi.getDate() - ((lundi.getDay() + 6) % 7) + 7);
+  const appels = [];
+  const m = monter(async (d, s, data, cible) => { appels.push([d, s, data, cible]); return s === 'get_items' ? { response: { [cible.entity_id]: { items: [] } } } : { response: { recettes: [PLAT] } }; },
+    { calendrier: 'calendar.repas', liste_courses: 'todo.courses', a_la_maison: ['gros sel'] },
+    { callApi: async () => [{ uid: 'u1', summary: 'Bœuf carottes', description: 'recette:abc', start: { dateTime: lundi.toISOString() } }], callWS: async () => ({}) });
+  await attendre(); await attendre();
+  const sh = m.carte.shadowRoot, titres = () => [...sh.querySelectorAll('.articles h3')].map((h) => h.textContent), ligne = (n) => [...sh.querySelectorAll('.article')].find((l) => l.querySelector('.n').textContent === n);
+  sh.querySelector('[data-act="courses-semaine"]').click(); await attendre(); await attendre(); await attendre();
+  const champ = () => sh.querySelector('.libre-in'), saisir = (t) => { champ().value = t; };
+  assert.ok(champ() && sh.querySelector('.articles h3:nth-of-type(1)')); // la barre est dans la section « À acheter »
+  assert.match(champ().closest('.libre').previousElementSibling.textContent, /À acheter/);
+  saisir('huile d\'olive'); sh.querySelector('[data-act="libre-add"]').click();
+  assert.ok(ligne('huile d\'olive') && ligne('huile d\'olive').querySelector('input').checked); // coché d'office
+  assert.strictEqual(ligne('huile d\'olive').querySelector('.d').textContent, 'ajouté à la main');
+  assert.strictEqual(champ().value, ''); // vidée, prête pour le suivant
+  saisir('gros sel'); champ().dispatchEvent(new m.w.KeyboardEvent('keydown', { key: 'Enter', bubbles: true })); // Entrée valide aussi ; « gros sel » est chez moi, mais tapé = à acheter
+  assert.match([...sh.querySelectorAll('.articles h3')].find((h) => /À acheter/.test(h.textContent)).textContent, /4/); // joues, Carottes, huile d'olive, gros sel
+  assert.ok(ligne('gros sel').querySelector('input').checked && !sh.querySelector('.art-recettes'));
+  saisir('brouillon'); ligne('huile d\'olive').querySelector('input').click(); // un réaffichage ne perd pas ce qu'on est en train de taper
+  ligne('huile d\'olive').querySelector('[data-act="libre-retire"]').click();
+  assert.strictEqual(champ().value, 'brouillon'); assert.ok(!ligne('huile d\'olive'));
+  sh.querySelector('[data-act="envoyer"]').click(); await attendre(); await attendre();
+  assert.deepStrictEqual(appels.filter((a) => a[1] === 'add_item').map((a) => a[2].item).sort(), ['gros sel', 'joues', 'Carottes'].sort());
 });
 
 test('listes déroulantes : ouverture, fermeture, filtre par type', async () => {
