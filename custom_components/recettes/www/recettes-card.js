@@ -174,7 +174,7 @@ h1{margin:0;font-size:46px;line-height:1.05;font-weight:800;letter-spacing:-.02e
 .filtres button{height:44px;flex:none;padding:0 16px;border-radius:16px;display:flex;align-items:center;justify-content:space-between;gap:12px;white-space:nowrap;background:transparent;font-size:15px;font-weight:600;color:#4a5059}
 .filtres button[aria-pressed="true"]{background:rgba(0,0,0,.07);color:var(--t);font-weight:700}
 .filtres .ici{font-size:12px;font-weight:700;color:#8a4f00}
-.conge-liste{display:flex;flex-direction:column;gap:10px}.conge-ligne{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:14px 20px;border-radius:20px;background:rgba(255,255,255,.7)}.chez-ajout{margin:0 0 14px}.article .chez{flex:none;height:36px;padding:0 14px;font-size:14px}.articles .libre{margin:4px 0 8px}.voir svg{transform:rotate(90deg);transition:transform 160ms cubic-bezier(.23,1,.32,1)}.voir[aria-expanded="true"] svg{transform:rotate(-90deg)}.art-recettes{margin:-2px 0 4px 38px;padding:10px 16px;border-radius:14px;display:flex;flex-direction:column;gap:4px;font-size:15px}.art-recettes b{font-weight:700}.art-recettes span{margin-left:8px;color:var(--t2)}.article .fleche{width:36px;padding:0;justify-content:center}.articles h3{margin:14px 0 4px}.articles h3:first-child{margin-top:0}.conge-ligne b{display:block;font-size:18px;color:var(--t)}.conge-ligne span{font-size:15px;color:var(--t2)}
+.conge-liste{display:flex;flex-direction:column;gap:10px}.conge-ligne{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:14px 20px;border-radius:20px;background:rgba(255,255,255,.7)}.chez-ajout{margin:0 0 14px}.article .chez{flex:none;height:36px;padding:0 14px;font-size:14px}.tete-m .libre{flex:0 1 300px;margin-left:auto;gap:8px}.tete-m .libre input,.tete-m .libre .pastille{height:40px}.tete-m .libre input{font-size:15px;padding:0 14px;border-radius:14px}.article .voir{background:var(--acc);box-shadow:none;color:#231400;font-weight:700}.art-recettes{margin:-2px 0 4px 38px;padding:10px 16px;border-radius:14px;display:flex;flex-wrap:wrap;gap:4px 16px;font-size:15px}.art-recettes b{font-weight:700}.article .fleche{width:36px;padding:0;justify-content:center}.articles h3{margin:14px 0 4px}.articles h3:first-child{margin-top:0}.conge-ligne b{display:block;font-size:18px;color:var(--t)}.conge-ligne span{font-size:15px;color:var(--t2)}
 .vide{grid-column:1/-1;padding:64px 0;display:flex;flex-direction:column;align-items:center;gap:16px;font-size:18px;color:var(--t2)}
 .grille{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:16px}
 .tuile{display:flex;flex-direction:column;text-align:left;padding:0;overflow:hidden}
@@ -1160,7 +1160,14 @@ class RecettesCard extends HTMLElement {
     this._deja = deja;
     this._modal(titre, '<div class="articles"></div>',
       `<div class="pied"><span class="info"></span><button class="go" data-act="envoyer">${svg(I.panier, 22)}<span>Ajouter</span></button></div>`);
+    if (this._choixC) this._calque.querySelector('.tete-m').insertBefore(this._barreAjout(), this._calque.querySelector('.fermer-m'));
     this._majArticles(recettes);
+  }
+
+  _barreAjout() {
+    const b = document.createElement('div'); b.className = 'libre libre-c';
+    b.innerHTML = `<input class="libre-in" type="text" maxlength="60" placeholder="Ajouter un produit" aria-label="Produit à ajouter à la liste de courses" enterkeyhint="done" autocomplete="off"><button class="pastille" data-act="libre-add">Ajouter</button>`;
+    return b;
   }
 
   // `habituels` : une liste de noms dans la config, ou une liste de tâches HA (alors la flèche ↑ des courses y ajoute un produit).
@@ -1199,7 +1206,6 @@ class RecettesCard extends HTMLElement {
       Object.assign(m.get(k), { hab: true, habNom: h });
     }
     const z = this._calque.querySelector('.articles'); if (!z) return;
-    const saisie = z.querySelector('.libre-in'), texte = saisie ? saisie.value : '', actif = !!saisie && this._calque.getRootNode().activeElement === saisie; // la saisie en cours survit à l'affichage
     const choix = this._choixC || {}, liste = this._choixC && typeof this._c.habituels === 'string', sections = [[], [], []]; // habituels, à acheter, chez moi
     for (const a of [...m.values()].sort((a, b) => a.nom.localeCompare(b.nom, 'fr'))) sections[a.hab ? 0 : this._maison(a.k) && !a.libre ? 2 : 1].push(a);
     const ligne = (a) => {
@@ -1210,14 +1216,11 @@ class RecettesCard extends HTMLElement {
         : !maison ? `<button type="button" class="pastille chez fleche" data-act="hab-add" data-nom="${nom}" aria-label="Garder ${nom} comme produit habituel">${svg(I.fhaut, 18, 2.4)}</button>` : '';
       const bouton = fleche
         + (a.libre && !a.recettes.size && !a.hab ? `<button type="button" class="pastille chez fleche" data-act="libre-retire" data-nom="${nom}" aria-label="Retirer ${nom} de la liste">${svg(I.fermer, 18, 2.4)}</button>` : '')
-        + (n ? `<button type="button" class="pastille chez fleche voir" data-act="voir-recettes" data-k="${esc(a.k)}" aria-expanded="${!!ouvert}" aria-label="Voir les recettes avec ${nom}">${svg(I.suivant, 18, 2.4)}</button>` : '');
-      return `<label class="article${d ? ' deja' : ''}"><input type="checkbox" value="${nom}" ${coche ? 'checked' : ''} ${d ? 'disabled' : ''}><span class="n">${a.emoji ? esc(a.emoji) + ' ' : ''}${nom}</span>${d ? '<em>déjà sur la liste</em>' : ''}<span class="d">${esc(n ? `${n} recette${n > 1 ? 's' : ''}` : a.recettes.size > 1 ? a.recettes.size + ' recettes' : a.recettes.size ? a.details.join(' · ') : a.libre ? 'ajouté à la main' : 'habituel')}</span>${this._c.chez_moi && !d && !maison && !a.hab ? `<button type="button" class="pastille chez" data-act="chez-add" data-nom="${nom}" aria-label="Toujours chez moi : ${nom}">Chez moi</button>` : ''}${bouton}</label>${ouvert ? `<div class="art-recettes">${[...a.par].map(([r, t]) => `<div><b>${esc(r)}</b><span>${esc(t.join(' · '))}</span></div>`).join('')}</div>` : ''}`;
+        + (n ? `<button type="button" class="pastille chez voir" data-act="voir-recettes" data-k="${esc(a.k)}" aria-expanded="${!!ouvert}">Recettes</button>` : '');
+      return `<label class="article${d ? ' deja' : ''}"><input type="checkbox" value="${nom}" ${coche ? 'checked' : ''} ${d ? 'disabled' : ''}><span class="n">${a.emoji ? esc(a.emoji) + ' ' : ''}${nom}</span>${d ? '<em>déjà sur la liste</em>' : ''}<span class="d">${esc(n ? `${n} recette${n > 1 ? 's' : ''}` : a.recettes.size > 1 ? a.recettes.size + ' recettes' : a.recettes.size ? a.details.join(' · ') : a.libre ? 'ajouté à la main' : 'habituel')}</span>${this._c.chez_moi && !d && !maison && !a.hab ? `<button type="button" class="pastille chez" data-act="chez-add" data-nom="${nom}" aria-label="Toujours chez moi : ${nom}">Chez moi</button>` : ''}${bouton}</label>${ouvert ? `<div class="art-recettes">${[...a.par.keys()].map((r) => `<b>${esc(r)}</b>`).join('')}</div>` : ''}`;
     };
-    const barre = `<div class="libre libre-c"><input class="libre-in" type="text" maxlength="60" placeholder="Ajouter un produit à acheter" aria-label="Produit à ajouter à la liste de courses" enterkeyhint="done" autocomplete="off"><button class="pastille" data-act="libre-add">Ajouter</button></div>`;
-    z.innerHTML = (m.size || this._choixC ? sections.map((l, i) => { const saisieIci = i === 1 && this._choixC; return l.length || saisieIci ? `<h3>${['Produits habituels', 'À acheter', 'Chez moi'][i]} · ${l.length}</h3>${saisieIci ? barre : ''}${l.map(ligne).join('')}` : ''; }).join('') : '')
+    z.innerHTML = (m.size || this._choixC ? sections.map((l, i) => { const saisieIci = i === 1 && this._choixC; return l.length || saisieIci ? `<h3>${['Produits habituels', 'À acheter', 'Chez moi'][i]} · ${l.length}</h3>${l.map(ligne).join('')}` : ''; }).join('') : '')
       + (m.size ? '' : '<p class="note" style="margin:0">Aucun ingrédient pour ces jours.</p>');
-    const nouvelle = z.querySelector('.libre-in');
-    if (nouvelle) { nouvelle.value = texte; if (actif) nouvelle.focus(); }
     this._majPied();
   }
 

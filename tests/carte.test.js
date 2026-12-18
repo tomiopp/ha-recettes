@@ -967,8 +967,8 @@ test('courses de la semaine : barre de saisie dans « À acheter », produit coc
   const sh = m.carte.shadowRoot, titres = () => [...sh.querySelectorAll('.articles h3')].map((h) => h.textContent), ligne = (n) => [...sh.querySelectorAll('.article')].find((l) => l.querySelector('.n').textContent === n);
   sh.querySelector('[data-act="courses-semaine"]').click(); await attendre(); await attendre(); await attendre();
   const champ = () => sh.querySelector('.libre-in'), saisir = (t) => { champ().value = t; };
-  assert.ok(champ() && sh.querySelector('.articles h3:nth-of-type(1)')); // la barre est dans la section « À acheter »
-  assert.match(champ().closest('.libre').previousElementSibling.textContent, /À acheter/);
+  assert.ok(champ().closest('.tete-m') && champ().closest('.tete-m').querySelector('.fermer-m')); // la barre est dans l'en-tête de la fenêtre, avant la croix
+  assert.ok(!sh.querySelector('.articles .libre'));
   saisir('huile d\'olive'); sh.querySelector('[data-act="libre-add"]').click();
   assert.ok(ligne('huile d\'olive') && ligne('huile d\'olive').querySelector('input').checked); // coché d'office
   assert.strictEqual(ligne('huile d\'olive').querySelector('.d').textContent, 'ajouté à la main');
