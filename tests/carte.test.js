@@ -310,7 +310,7 @@ test('courses depuis la fiche : déjà sur la liste et « à la maison » décoc
   sh.querySelector('[data-act="envoyer"]').click(); await attendre(); await attendre();
   const ajouts = appels.filter((a) => a[1] === 'add_item');
   assert.deepStrictEqual(ajouts.map((a) => [a[2].item, a[3].entity_id]), [['joues', 'todo.courses']]);
-  assert.match(sh.querySelector('.chips').textContent, /1 article ajouté/);
+  assert.match(sh.querySelector('.messages').textContent, /1 article ajouté/);
 });
 
 test('courses : pluriels et « frais » regroupés, « crème fraîche » intacte, « chez soi » et liste reconnus malgré le pluriel', async () => {
@@ -332,7 +332,7 @@ test('sans calendrier ni liste configurés : pas de Planning, pas de boutons', a
   const m = monter(async () => ({ response: { recettes: [PLAT] } }));
   await attendre();
   const sh = m.carte.shadowRoot;
-  assert.ok(sh.querySelector('.liste') && !sh.querySelector('.pages'));
+  assert.ok(sh.querySelector('.liste') && sh.querySelector('.pages').classList.contains('cache')); // sans calendrier : pas de menu
   sh.querySelector('[data-act="fiche"]').click();
   assert.ok(!sh.querySelector('[data-act="courses"]') && !sh.querySelector('[data-act="planning"]'));
 });
@@ -881,6 +881,52 @@ test('menu : en-tête du planning rempli avant la réponse du calendrier, pastil
   sh.querySelector('[data-act="p-recettes"]').click();
   assert.ok(sh.querySelector('[data-act="p-recettes"] i'));
   assert.strictEqual(sh.querySelectorAll('.pages i').length, 1);
+});
+
+test('menu : un seul nœud permanent, suit la page, masqué sans en-tête de page, pastille replacée au retour', async () => {
+  const m = monter(async () => ({ response: { recettes: [RECETTE] } }), { calendrier: 'calendar.repas', congelateur: 'todo.c', chez_moi: 'todo.cm' }, { callApi: async () => [] });
+  await attendre(); await attendre();
+  const sh = m.carte.shadowRoot, menu = sh.querySelector('.pages'), actif = () => [...menu.querySelectorAll('[aria-pressed="true"]')].map((b) => b.dataset.act);
+  assert.strictEqual(sh.querySelectorAll('.pages').length, 1);
+  assert.deepStrictEqual(actif(), ['p-semaine']); assert.ok(!menu.classList.contains('cache'));
+  for (const [act, nom] of [['p-recettes', 'Recettes'], ['p-congel', 'Congélateur'], ['p-chez', 'Chez moi'], ['p-semaine', 'Planning']]) {
+    sh.querySelector(`[data-act="${act}"]`).click(); await attendre(); await attendre();
+    assert.strictEqual(sh.querySelector('.pages'), menu); // le même nœud : sa place ne dépend plus de la page
+    assert.deepStrictEqual(actif(), [act]); assert.strictEqual(menu.querySelectorAll('i').length, 1);
+    assert.strictEqual(menu.querySelector('i').parentElement.textContent, nom);
+    assert.ok(!sh.querySelector('.tete').matches('.pages *') && !sh.querySelector('.zone .pages')); // plus de menu dans l'en-tête
+  }
+  sh.querySelector('[data-act="p-recettes"]').click(); await attendre();
+  sh.querySelector('[data-act="fiche"]').click(); await attendre();
+  assert.ok(menu.classList.contains('cache')); // fiche : pas de menu
+  sh.querySelector('[data-act="cuisiner"]').click();
+  assert.ok(menu.classList.contains('cache')); // cuisine : pas de menu
+  sh.querySelector('[data-act="quitter"]').click();
+  m.carte._liste(); await attendre();
+  assert.ok(!menu.classList.contains('cache')); assert.deepStrictEqual(actif(), ['p-recettes']);
+  assert.strictEqual(menu.querySelector('i').parentElement.textContent, 'Recettes');
+});
+
+test('menu : 2 boutons sans congélateur ni chez moi', async () => {
+  const m = monter(async () => ({ response: { recettes: [RECETTE] } }), { calendrier: 'calendar.repas' }, { callApi: async () => [] });
+  await attendre(); await attendre();
+  assert.deepStrictEqual([...m.carte.shadowRoot.querySelectorAll('.pages button')].map((b) => b.textContent), ['Planning', 'Recettes']);
+});
+
+test('messages : couche flottante sur toutes les pages, un seul à la fois, chacun ses 3 s', async () => {
+  const m = monter(async () => ({ response: { recettes: [RECETTE] } }), { calendrier: 'calendar.repas', congelateur: 'todo.c', chez_moi: 'todo.cm' }, { callApi: async () => [] });
+  await attendre(); await attendre();
+  const sh = m.carte.shadowRoot, z = sh.querySelector('.messages'), c = m.carte;
+  for (const act of ['p-semaine', 'p-recettes', 'p-congel', 'p-chez']) {
+    sh.querySelector(`[data-act="${act}"]`).click(); await attendre();
+    c._message('Bonjour ' + act);
+    assert.match(z.textContent, new RegExp('Bonjour ' + act)); assert.ok(!sh.querySelector('.zone [role="status"]')); // jamais dans la page
+    assert.strictEqual(z.querySelectorAll('[role="status"]').length, 1);
+  }
+  c._messageJusqua = Date.now() + 1000; c._majChips(); assert.ok(z.textContent); // pas encore l'heure : le message reste
+  c._messageJusqua = Date.now() - 1; c._majChips(); assert.strictEqual(z.textContent, ''); // l'heure est passée : effacé
+  c._message('un'); const fin1 = c._messageJusqua; await new Promise((r) => setTimeout(r, 30)); c._message('deux');
+  assert.strictEqual(z.textContent, 'deux'); assert.ok(c._messageJusqua > fin1); // le second remplace le premier et garde ses 3 s
 });
 
 test('listes déroulantes : ouverture, fermeture, filtre par type', async () => {

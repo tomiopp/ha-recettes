@@ -52,7 +52,8 @@ Règles de goût exprimées par l'utilisateur. Chaque commentaire garde la date 
 
 - **Le menu et les boutons d'en-tête restent à la même place sur toutes les pages.**
   Pourquoi (supposé) : une cible qui bouge gêne le toucher.
-  <!-- 2026-12-17 : « que ce menu et les éléments a coté garde la meme position » -->
+  Comment : le menu est un seul élément, créé une fois dans la coquille, hors des pages (jamais recopié dans un en-tête). Une page l'affiche en portant `data-menu` sur son en-tête ; sans cela (fiche, cuisine, chargement) il est masqué. Les en-têtes réservent à droite la place mesurée du menu. Les messages passent dans une couche flottante, jamais dans un en-tête. Tous les onglets ont la même graisse. À vérifier par mesure dans un navigateur (jsdom ne calcule pas la mise en page), à 1024, 1180 et 1280 px.
+  <!-- 2026-12-17 : « que ce menu et les éléments a coté garde la meme position » ; 2026-12-18 : « il y a toujours un probleme sur congelateur au niveau de la taille du menu » -->
 
 - **Les minuteurs ne sont pas dans l'en-tête : un bloc flottant à droite de l'écran, sur toutes les pages, plusieurs minuteurs empilés ; un toucher ouvre une fenêtre agrandie avec les réglages. Il se décale pour ne jamais recouvrir « Suivant » ni « Commencer à cuisiner ».**
   Pourquoi : des minuteurs dans l'en-tête repoussaient le menu hors de l'écran.

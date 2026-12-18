@@ -161,7 +161,7 @@ h1{margin:0;font-size:46px;line-height:1.05;font-weight:800;letter-spacing:-.02e
 .rangs{gap:8px}.rangs .pastille{padding:0 12px;gap:6px}.rangs .deroule>button .ic{width:24px;font-size:19px}.rangs .deroule>button .ic img{width:26px;height:26px}
 .rangs .raz{color:var(--t2);width:44px;padding:0;justify-content:center;font-size:20px}.rangs .raz[hidden]{display:none}
 .compte{margin:6px 0 0;font-size:17px;color:var(--t2)}
-.outils{display:flex;align-items:flex-start;gap:8px}.outils>.pastille,.outils>.chips{margin-top:4px}.tete h1,.tete .pastille,.pages button{white-space:nowrap}.tete h1{overflow:hidden;text-overflow:ellipsis}
+.outils{display:flex;align-items:flex-start;gap:8px}.outils>.pastille{margin-top:4px}.tete h1,.tete .pastille,.pages button{white-space:nowrap}.tete h1{overflow:hidden;text-overflow:ellipsis}
 .cherche{width:300px;padding:0 0 0 16px}.cherche label{flex:1;min-width:0;height:100%;display:flex;align-items:center;gap:8px;cursor:text}.cherche:focus-within{box-shadow:inset 0 0 0 2px var(--acc)}
 .cherche input{flex:1;min-width:0;height:100%;border:0;background:transparent;font:inherit;font-size:16px;font-weight:500;color:var(--t);outline:none}
 .cherche input::placeholder{color:var(--t3)}.cherche input::-webkit-search-cancel-button{display:none}
@@ -231,12 +231,12 @@ h1{margin:0;font-size:46px;line-height:1.05;font-weight:800;letter-spacing:-.02e
 .nav button{height:72px;border-radius:36px;display:flex;align-items:center;justify-content:center;gap:10px;font-size:19px;font-weight:700}
 .nav .suiv{background:var(--acc);color:#231400;font-weight:800}
 .nav button[disabled]{opacity:.45}
-.chips{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}.chips:empty{display:none}
-.tete{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin-bottom:24px}.tete h1{margin:0}.tete .chips,.droite .chips{margin-top:0}
+.messages{position:absolute;left:50%;bottom:84px;translate:-50% 0;z-index:6;max-width:calc(100% - 48px);pointer-events:none}.messages:empty{display:none}.messages .pastille{height:auto;min-height:44px;padding:10px 18px;white-space:normal;text-align:center}
+.tete{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin-bottom:24px}.tete h1{margin:0 0 -.16em;padding-bottom:.16em}.tete[data-menu]{padding-right:calc(var(--mw,466px) + 12px)}
 .quitter{flex:none;width:52px;height:52px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;background:#FF3B30;color:#fff;box-shadow:0 2px 8px rgba(255,59,48,.35)}
 .pastille.annuler{background:rgba(255,105,97,.2);color:#8a1f18}.dock[data-vue=cuisine]{bottom:auto;top:100px}.dock[data-vue=fiche]{bottom:118px}.dock{position:absolute;right:14px;bottom:18px;z-index:4;display:flex;flex-direction:column;align-items:flex-end;gap:10px;pointer-events:none}.dock button{pointer-events:auto;display:flex;flex-direction:column;align-items:center;color:var(--t);background:var(--verre-fort);-webkit-backdrop-filter:var(--flou);backdrop-filter:var(--flou);box-shadow:var(--bord),var(--ombre)}.dock-m{width:92px;padding:10px 6px 9px;gap:3px;border-radius:28px}.dock-m .anneau{width:64px;height:64px}.dock-m .t{font-size:15px}.dock-m .l{max-width:80px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:11px;font-weight:600;color:var(--t2)}.dock-plus{width:52px;height:52px;justify-content:center;border-radius:26px}.cadran{position:relative;display:grid;place-items:center}.cadran .t{position:absolute;font-weight:700;font-variant-numeric:tabular-nums}.anneau{transform:rotate(-90deg)}.anneau circle{fill:none;stroke-width:5;stroke-linecap:round}.anneau .piste{stroke:rgba(0,0,0,.08)}.anneau .reste{stroke:var(--acc);transition:stroke-dashoffset 1s linear}.pause .anneau .reste{stroke:var(--t3)}.min-m{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:16px}.min-nouveau{grid-column:1/-1}.min-nouveau h3{margin:0 0 10px}.min-carte{display:flex;flex-direction:column;align-items:center;gap:12px;padding:22px 16px 18px;border-radius:24px;background:var(--verre);box-shadow:var(--bord)}.min-carte .anneau{width:168px;height:168px}.min-carte .t{font-size:38px}.min-carte .l{font-size:15px;font-weight:600;color:var(--t2)}.min-actions{display:flex;flex-wrap:wrap;gap:8px;justify-content:center}
 .compte:empty::before{content:"\\a0"}
-.pages{flex:none;isolation:isolate;display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:4px;padding:4px;border-radius:24px;background:rgba(0,0,0,.06)}
+.pages{position:absolute;top:40px;right:48px;z-index:3;isolation:isolate;display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:4px;padding:4px;border-radius:24px;background:rgba(0,0,0,.06)}
 .pages button{background:transparent;height:44px;padding:0 12px;border-radius:22px;font-size:15px;font-weight:600;color:#4a5059}.pages button{position:relative}.pages button[aria-pressed="true"]{color:var(--t)}.pages i{position:absolute;left:0;top:0;width:100%;height:100%;z-index:-1;border-radius:22px;background:#fff;box-shadow:0 1px 4px rgba(0,0,0,.08)}
 .semaine{position:absolute;inset:0;padding:40px 48px 32px;display:flex;flex-direction:column}
 .semaine h1{font-size:40px}
@@ -316,7 +316,7 @@ lum-halo.fin{opacity:0}
 input.presse,textarea.presse{background-image:radial-gradient(circle 220px at var(--x) var(--y),rgba(255,255,255,.7),rgba(255,255,255,.32) 45%,rgba(110,120,150,.06))}
 .cherche{transition:transform 160ms cubic-bezier(.23,1,.32,1)}
 .presse,.presse:active{transform:scale(1.05)}.go.presse,.go.presse:active,.nav button.presse:active{transform:scale(1.02)}input.presse,textarea.presse,input.presse:active,textarea.presse:active{transform:none}
-.pages{touch-action:none}.pages.tire button{transform:none!important}
+.pages{touch-action:none}.pages.cache{display:none}.pages.tire button{transform:none!important}
 .envol{position:absolute;z-index:4;pointer-events:none;background:#dfe3e8 center/cover no-repeat;transform-origin:0 0}
 .succes{position:absolute;left:50%;top:50%;width:120px;height:120px;margin:-60px;z-index:7;display:flex;align-items:center;justify-content:center;border-radius:34px;color:#1f8f47;background:rgba(255,255,255,.82);-webkit-backdrop-filter:blur(30px) saturate(1.8);backdrop-filter:blur(30px) saturate(1.8);box-shadow:0 20px 60px rgba(31,38,68,.22);pointer-events:none;animation:succes 1.3s both}
 .succes path{stroke-dasharray:22;stroke-dashoffset:22;animation:trace .35s .18s cubic-bezier(.23,1,.32,1) forwards}
@@ -375,11 +375,13 @@ class RecettesCard extends HTMLElement {
   _demarrer() {
     if (!this._c) this.setConfig({});
     const sh = this.shadowRoot || this.attachShadow({ mode: 'open' });
-    sh.innerHTML = `<style>${CSS}</style><div class="page"><div class="fond"></div><div class="voile"></div><div class="zone"></div><div class="dock" aria-label="Minuteurs"></div><div class="calque"></div><div class="annulation" role="status"></div></div>`;
+    sh.innerHTML = `<style>${CSS}</style><div class="page"><div class="fond"></div><div class="voile"></div><div class="zone"></div><div class="dock" aria-label="Minuteurs"></div><div class="pages cache" role="group" aria-label="Page"><button data-act="p-semaine" aria-pressed="false">Planning</button><button data-act="p-recettes" aria-pressed="false">Recettes</button>${this._c.congelateur ? '<button data-act="p-congel" aria-pressed="false">Congélateur</button>' : ''}${this._c.chez_moi ? '<button data-act="p-chez" aria-pressed="false">Chez moi</button>' : ''}<i></i></div><div class="calque"></div><div class="messages"></div><div class="annulation" role="status"></div></div>`;
     this._root = sh.querySelector('.zone');
     this._page = sh.querySelector('.page');
     this._fond = sh.querySelector('.fond');
     this._calque = sh.querySelector('.calque');
+    this._menu = sh.querySelector('.pages');
+    if (window.ResizeObserver) new ResizeObserver(() => { const w = this._menu.offsetWidth; if (w) this._page.style.setProperty('--mw', w + 'px'); }).observe(this._menu); // les en-têtes réservent la place réelle du menu
     this._repas = [];
     this._reserves = new Set();
     this._libelles = {};
@@ -457,19 +459,23 @@ class RecettesCard extends HTMLElement {
     this._fond.style.backgroundImage = fond ? `url("${fond}")` : '';
     this._root.innerHTML = `<div class="ecran">${html}</div>`;
     if (this._root.querySelector('.liste, .semaine')) this._root.firstChild.style.animation = 'none'; // ces pages ont leur propre apparition
-    this._glisserOnglet();
+    this._majMenu();
     this._majChips(); // minuteurs en cours visibles sur tous les écrans
   }
 
-  // Le menu est reconstruit à chaque page : la pastille repart de l'ancien onglet et glisse jusqu'au nouveau.
-  _glisserOnglet() {
-    const b = this._root.querySelector('.pages [aria-pressed="true"]'); if (!b) return;
-    const de = this._onglet; this._onglet = b.dataset.act;
-    b.insertAdjacentHTML('afterbegin', '<i></i>');
-    const avant = de && de !== this._onglet && this._root.querySelector(`.pages [data-act="${de}"]`), p = b.firstChild;
+  // Le menu de pages vit dans la coquille, une seule fois : sa place ne dépend d'aucune page. Chaque page porte `data-menu` sur son en-tête ; sans lui (fiche, cuisine, chargement), le menu est masqué.
+  _majMenu() {
+    const m = this._menu, v = this._root.querySelector('[data-menu]'), actif = v && v.dataset.menu, vu = !!actif && !!this._c.calendrier;
+    const etaitVu = this._menuVu, de = this._onglet; this._menuVu = vu;
+    m.classList.toggle('cache', !vu);
+    if (!vu) return;
+    const boutons = [...m.querySelectorAll('button')], b = boutons.find((x) => x.dataset.act === actif); if (!b) return;
+    boutons.forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+    this._onglet = actif;
+    const p = m.querySelector('i'), avant = etaitVu && de && de !== actif && boutons.find((x) => x.dataset.act === de);
+    b.insertAdjacentElement('afterbegin', p); // la pastille passe d'un bouton à l'autre
     const lache = this._lacheA; this._lacheA = null;
-    if (!avant) return;
-    if (!p.animate || sansMouvement()) return;
+    if (!avant || !p.animate || sansMouvement()) return;
     const z = b.getBoundingClientRect();
     if (lache != null) return void p.animate([{ transform: `translateX(${lache - z.left - z.width / 2}px) scale(1.06)` }, { transform: 'none' }], { duration: 250, easing: 'cubic-bezier(.32,.72,0,1)' });
     p.animate([{ transform: `translateX(${avant.offsetLeft - b.offsetLeft}px)` }, { transform: 'none' }], { duration: 250, easing: 'cubic-bezier(.77,0,.175,1)' });
@@ -663,9 +669,9 @@ class RecettesCard extends HTMLElement {
     const cs = this._cuisines();
     const filtres = rs.length < SEUIL_FILTRES ? '' : `<div class="rangs">${this._liste1('Tri', 'tri', 'o', Object.entries(TRIS).filter(([v]) => v !== 'oublie' || this._c.calendrier).map(([v, [lib, icone]]) => [v, lib, icone]))}${this._liste1('Saison', 'filtre', 'f', [['tout', 'Tout', '🗓️'], ...ORDRE_SAISONS.map((f) => [f, SAISONS[f], ICONES_SAISON[f], f === ici])])}${cs.length < 2 ? '' : this._liste1('Cuisine', 'cuisine', 'c', [['tout', 'Toutes', '🌍'], ...cs.map((c) => [c, c, ICONES_CUISINE[sansAccent(c)] || '🍴'])])}${this._liste1('Type de plat', 'type', 't', [['tout', 'Tout', '🍽️'], ...Object.entries(TYPES).map(([v, lib]) => [v, lib, ICONES_TYPE[v]])])}${this._personnes().length ? this._liste1('Personnes', 'personne', 'p', [['tout', 'Toutes', '👥'], ...this._personnes().map((p) => [p, p, AVATARS[sansAccent(p)] ? `<img src="${AVATARS[sansAccent(p)]}" width="30" height="30" alt="">` : '🙂'])]) : ''}<button class="pastille raz" data-act="tout-filtres" aria-label="Réinitialiser les filtres" hidden>↺</button></div>`;
     this._afficher(`<div class="liste">
-      <div class="tete"><div class="halo"><h1>Recettes</h1><p class="compte"></p></div>
-        <div class="outils"><div class="chips"></div><button class="pastille" data-act="importer">Importer un lien</button>
-          <div class="pastille cherche"><label>${svg(I.loupe)}<input type="search" placeholder="Rechercher" aria-label="Rechercher une recette, un ingrédient" autocomplete="off" enterkeyhint="search" value="${esc(this._recherche)}"></label><button data-act="effacer" aria-label="Effacer la recherche" ${this._recherche ? '' : 'hidden'}><span>${svg(I.fermer, 16, 2.4)}</span></button></div>${this._nav('liste')}</div></div>
+      <div class="tete" data-menu="p-recettes"><div class="halo"><h1>Recettes</h1><p class="compte"></p></div>
+        <div class="outils"><button class="pastille" data-act="importer">Importer un lien</button>
+          <div class="pastille cherche"><label>${svg(I.loupe)}<input type="search" placeholder="Rechercher" aria-label="Rechercher une recette, un ingrédient" autocomplete="off" enterkeyhint="search" value="${esc(this._recherche)}"></label><button data-act="effacer" aria-label="Effacer la recherche" ${this._recherche ? '' : 'hidden'}><span>${svg(I.fermer, 16, 2.4)}</span></button></div></div></div>
       ${filtres}<div class="grille"></div></div>`);
     this._majGrille();
     if (filtres && this._triActif() === 'oublie') this._chargerHistorique();
@@ -732,11 +738,6 @@ class RecettesCard extends HTMLElement {
         : `<div class="vide">Aucune recette avec ces filtres<button class="pastille" data-act="tout-filtres">Voir tout</button></div>`;
   }
 
-  _nav(actif) {
-    if (!this._c.calendrier) return '';
-    return `<div class="pages" role="group" aria-label="Page"><button data-act="p-semaine" aria-pressed="${actif === 'semaine'}">Planning</button><button data-act="p-recettes" aria-pressed="${actif === 'liste'}">Recettes</button>${this._c.congelateur ? `<button data-act="p-congel" aria-pressed="${actif === 'congel'}">Congélateur</button>` : ''}${this._c.chez_moi ? `<button data-act="p-chez" aria-pressed="${actif === 'chezmoi'}">Chez moi</button>` : ''}</div>`;
-  }
-
   // Page « Chez moi » : la liste durable des produits toujours à la maison (liste de tâches HA, une ligne = un produit ; décochés dans les courses).
   async _lireListe(id) {
     try { return (await this._hass.callService('todo', 'get_items', { status: ['needs_action'] }, { entity_id: id }, false, true)).response[id].items; } catch (err) { return null; }
@@ -746,7 +747,7 @@ class RecettesCard extends HTMLElement {
 
   async _chezmoi() {
     this._vue = 'chezmoi'; this._eveil(false);
-    this._afficher(`<div class="liste"><div class="tete"><div><h1>Chez moi</h1><p class="compte"></p></div><div class="outils">${this._nav('chezmoi')}</div></div>
+    this._afficher(`<div class="liste"><div class="tete" data-menu="p-chez"><div><h1>Chez moi</h1><p class="compte"></p></div></div>
       <div class="libre chez-ajout"><input class="chez-in" type="text" maxlength="60" placeholder="Ajouter un produit (huile, thym…)" aria-label="Produit toujours à la maison" enterkeyhint="done" autocomplete="off"><button class="pastille" data-act="chez-saisie">Ajouter</button></div>
       <div class="conge-liste chez-liste"></div></div>`);
     this._majChez(await this._lireChezMoi());
@@ -789,7 +790,7 @@ class RecettesCard extends HTMLElement {
   // Page Congélateur : la liste HA, un article = un repas pour la famille.
   async _congelo() {
     this._vue = 'congel'; this._eveil(false);
-    this._afficher(`<div class="liste"><div class="tete"><div><h1>Congélateur</h1><p class="compte"></p></div><div class="outils">${this._nav('congel')}</div></div><div class="conge-liste"></div></div>`);
+    this._afficher(`<div class="liste"><div class="tete" data-menu="p-congel"><div><h1>Congélateur</h1><p class="compte"></p></div></div><div class="conge-liste"></div></div>`);
     let items;
     try { items = (await this._hass.callService('todo', 'get_items', { status: ['needs_action'] }, { entity_id: this._c.congelateur }, false, true)).response[this._c.congelateur].items; } catch (err) { items = null; }
     const z = this._root.querySelector('.conge-liste'); if (!z || this._vue !== 'congel') return;
@@ -820,8 +821,8 @@ class RecettesCard extends HTMLElement {
     this._vue = 'semaine'; this._origine = 'semaine'; this._eveil(false);
     if (!garder || !this._lundi) { this._lundi = lundiDe(new Date()); this._lundi.setDate(this._lundi.getDate() + 7); }
     this._afficher(`<div class="semaine">
-      <div class="tete"><div><h1 class="t-sem"></h1><div class="fleches"><button class="pastille" data-act="sem-prec" aria-label="Semaine précédente">${svg(I.retour, 20, 2.2)}</button><p class="compte p-sem"></p><button class="pastille" data-act="sem-suiv" aria-label="Semaine suivante">${svg(I.suivant, 20, 2.2)}</button><button class="pastille vider" data-act="vider-semaine" aria-label="Retirer tous les repas de la semaine">${svg(I.fermer, 18, 2.4)}Vider</button></div></div>
-        <div class="outils"><div class="chips"></div>${this._c.convives ? '<button class="pastille" data-act="idees">Idées</button>' : ''}${this._c.liste_courses ? `<button class="pastille" data-act="courses-semaine" aria-label="Courses de la semaine">${svg(I.panier)}Courses</button>` : ''}${this._nav('semaine')}</div></div>
+      <div class="tete" data-menu="p-semaine"><div><h1 class="t-sem"></h1><div class="fleches"><button class="pastille" data-act="sem-prec" aria-label="Semaine précédente">${svg(I.retour, 20, 2.2)}</button><p class="compte p-sem"></p><button class="pastille" data-act="sem-suiv" aria-label="Semaine suivante">${svg(I.suivant, 20, 2.2)}</button><button class="pastille vider" data-act="vider-semaine" aria-label="Retirer tous les repas de la semaine">${svg(I.fermer, 18, 2.4)}Vider</button></div></div>
+        <div class="outils">${this._c.convives ? '<button class="pastille" data-act="idees">Idées</button>' : ''}${this._c.liste_courses ? `<button class="pastille" data-act="courses-semaine" aria-label="Courses de la semaine">${svg(I.panier)}Courses</button>` : ''}</div></div>
       <div class="jours"></div></div>`);
     this._majEntete();
     this._relu = Date.now();
@@ -1356,7 +1357,6 @@ class RecettesCard extends HTMLElement {
       <div class="droite">
         <div class="ligne"><span>${src ? `<span class="src">${src}</span>` : ''}</span><span style="display:flex;gap:8px">${this._etiquettes(r)}</span></div>
         <div><h1>${esc(r.nom)}</h1>${(r.tags || []).length ? `<p class="sous">${r.tags.map(esc).join(' · ')}</p>` : ''}</div>
-        <div class="chips"></div>
         <div class="infos verre">${infos.map(([k, v]) => (k === 'Parts' ? this._parts(r) : `<div><small>${k}</small><b>${esc(v)}</b></div>`)).join('')}</div>
         <div class="ingr verre"><h2>Ingrédients <span>· ${r.ingredients.length}</span></h2><ul>${m.ingredients.map((i) => `<li>${emoji(i)}<span>${esc(i.texte)}</span></li>`).join('')}</ul></div>
         <div class="actions">
@@ -1389,7 +1389,6 @@ class RecettesCard extends HTMLElement {
           <div style="flex:1;min-width:0"><div style="font-size:14px;font-weight:600;color:var(--t3)">${esc(r.nom)}</div><div class="prog">${r.etapes.map(() => '<span></span>').join('')}</div></div>
           <button class="quitter" data-act="quitter" aria-label="Quitter le mode cuisine">${svg(I.fermer, 22, 2.6)}</button>
         </div>
-        <div class="chips"></div>
         <div class="corps"></div>
         <div class="nav"><button class="pastille prec" data-act="prec">${svg(I.retour, 24, 2.4)}Précédent</button><button class="suiv" data-act="suiv"></button></div>
       </div>`, r.photo);
@@ -1491,8 +1490,8 @@ class RecettesCard extends HTMLElement {
 
   _majChips() {
     if (!this._root || !this._hass) { this._arreterTic(); return; }
-    const zone = this._root.querySelector('.chips'); // ne sert plus qu'aux messages
-    if (zone && zone.innerHTML && Date.now() >= (this._messageJusqua || 0)) { zone.innerHTML = ''; zone.dataset.html = ''; }
+    const zone = this._page.querySelector('.messages'); // un message ne s'efface qu'à son heure : le minuteur du précédent ne doit pas effacer le suivant
+    if (zone.innerHTML && Date.now() >= (this._messageJusqua || 0)) zone.innerHTML = '';
     const ms = this._minuteurs();
     ms.forEach((m) => this._reserves.delete(m.id));
     this._majDock(ms); this._majFenetreMin(ms);
@@ -1562,10 +1561,10 @@ class RecettesCard extends HTMLElement {
   }
 
   _message(txt) {
-    const z = this._root.querySelector('.chips'); if (!z) return;
-    z.innerHTML = `<span class="pastille" role="status">${esc(txt)}</span>`; z.dataset.html = '';
+    const z = this._page && this._page.querySelector('.messages'); if (!z) return;
+    z.innerHTML = `<span class="pastille" role="status">${esc(txt)}</span>`; // un nouveau message remplace l'ancien, sur toutes les pages
     this._messageJusqua = Date.now() + 3000;
-    setTimeout(() => this._majChips(), 3050);
+    clearTimeout(this._msgT); this._msgT = setTimeout(() => this._majChips(), 3050);
   }
 
   // Écran allumé pendant la cuisine (API de Kiosk Satellite), relâché après 30 min sans toucher.
