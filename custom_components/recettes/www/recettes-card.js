@@ -172,7 +172,7 @@ h1{margin:0;font-size:46px;line-height:1.05;font-weight:800;letter-spacing:-.02e
 .filtres button{height:44px;flex:none;padding:0 16px;border-radius:16px;display:flex;align-items:center;justify-content:space-between;gap:12px;white-space:nowrap;background:transparent;font-size:15px;font-weight:600;color:#4a5059}
 .filtres button[aria-pressed="true"]{background:rgba(0,0,0,.07);color:var(--t);font-weight:700}
 .filtres .ici{font-size:12px;font-weight:700;color:#8a4f00}
-.conge-liste{display:flex;flex-direction:column;gap:10px}.conge-ligne{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:14px 20px;border-radius:20px;background:rgba(255,255,255,.7)}.chez-ajout{margin:0 0 14px}.article .chez{flex:none;height:36px;padding:0 14px;font-size:14px}.article .fleche{width:36px;padding:0;justify-content:center}.articles h3{margin:14px 0 4px}.articles h3:first-child{margin-top:0}.conge-ligne b{display:block;font-size:18px;color:var(--t)}.conge-ligne span{font-size:15px;color:var(--t2)}
+.conge-liste{display:flex;flex-direction:column;gap:10px}.conge-ligne{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:14px 20px;border-radius:20px;background:rgba(255,255,255,.7)}.chez-ajout{margin:0 0 14px}.article .chez{flex:none;height:36px;padding:0 14px;font-size:14px}.article .noms{min-width:0;max-width:45%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.article .noms[data-act]{cursor:pointer;text-decoration:underline dotted}.article .noms.ouvert{max-width:none;white-space:normal;text-decoration:none}.article .fleche{width:36px;padding:0;justify-content:center}.articles h3{margin:14px 0 4px}.articles h3:first-child{margin-top:0}.conge-ligne b{display:block;font-size:18px;color:var(--t)}.conge-ligne span{font-size:15px;color:var(--t2)}
 .vide{grid-column:1/-1;padding:64px 0;display:flex;flex-direction:column;align-items:center;gap:16px;font-size:18px;color:var(--t2)}
 .grille{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:16px}
 .tuile{display:flex;flex-direction:column;text-align:left;padding:0;overflow:hidden}
@@ -1172,10 +1172,12 @@ class RecettesCard extends HTMLElement {
     const choix = this._choixC || {}, liste = this._choixC && typeof this._c.habituels === 'string', sections = [[], [], []]; // habituels, à acheter, chez moi
     for (const a of [...m.values()].sort((a, b) => a.nom.localeCompare(b.nom, 'fr'))) sections[a.hab ? 0 : this._maison(a.k) ? 2 : 1].push(a);
     const ligne = (a) => {
-      const d = this._deja.has(a.k), maison = this._maison(a.k), nom = esc(a.nom), coche = !d && (a.nom in choix ? choix[a.nom] : a.hab ? a.recettes.size > 0 && !maison : !maison);
+      const d = this._deja.has(a.k), maison = this._maison(a.k), nom = esc(a.nom), noms = this._choixC && maison && !a.hab && a.recettes.size, // « Chez moi » : la 1re recette, « +N » pour les autres ; un toucher les déplie
+        court = noms ? [...a.recettes][0] + (noms > 1 ? ` +${noms - 1}` : '') : '',
+        coche =!d && (a.nom in choix ? choix[a.nom] : a.hab ? a.recettes.size > 0 && !maison : !maison);
       const bouton = !liste ? '' : a.hab ? `<button type="button" class="pastille chez fleche" data-act="hab-retire" data-nom="${esc(a.habNom)}" aria-label="Ne plus garder ${nom} comme habituel">${svg(I.fbas, 18, 2.4)}</button>`
         : !maison ? `<button type="button" class="pastille chez fleche" data-act="hab-add" data-nom="${nom}" aria-label="Garder ${nom} comme produit habituel">${svg(I.fhaut, 18, 2.4)}</button>` : '';
-      return `<label class="article${d ? ' deja' : ''}"><input type="checkbox" value="${nom}" ${coche ? 'checked' : ''} ${d ? 'disabled' : ''}><span class="n">${a.emoji ? esc(a.emoji) + ' ' : ''}${nom}</span>${d ? '<em>déjà sur la liste</em>' : ''}<span class="d">${esc(this._choixC && maison && !a.hab ? [...a.recettes].join(' · ') : a.recettes.size > 1 ? a.recettes.size + ' recettes' : a.recettes.size ? a.details.join(' · ') : 'habituel')}</span>${this._c.chez_moi && !d && !maison && !a.hab ? `<button type="button" class="pastille chez" data-act="chez-add" data-nom="${nom}" aria-label="Toujours chez moi : ${nom}">Chez moi</button>` : ''}${bouton}</label>`;
+      return `<label class="article${d ? ' deja' : ''}"><input type="checkbox" value="${nom}" ${coche ? 'checked' : ''} ${d ? 'disabled' : ''}><span class="n">${a.emoji ? esc(a.emoji) + ' ' : ''}${nom}</span>${d ? '<em>déjà sur la liste</em>' : ''}<span class="d${noms ? ' noms' : ''}"${noms > 1 ? ` data-act="noms" title="${esc([...a.recettes].join(' · '))}" data-court="${esc(court)}" role="button" tabindex="0"` : ''}>${esc(noms ? court : a.recettes.size > 1 ? a.recettes.size + ' recettes' : a.recettes.size ? a.details.join(' · ') : 'habituel')}</span>${this._c.chez_moi && !d && !maison && !a.hab ? `<button type="button" class="pastille chez" data-act="chez-add" data-nom="${nom}" aria-label="Toujours chez moi : ${nom}">Chez moi</button>` : ''}${bouton}</label>`;
     };
     z.innerHTML = m.size ? sections.map((s, i) => s.length ? `<h3>${['Produits habituels', 'À acheter', 'Chez moi'][i]} · ${s.length}</h3>${s.map(ligne).join('')}` : '').join('')
       : '<p class="note" style="margin:0">Aucun ingrédient pour ces jours.</p>';
@@ -1564,6 +1566,7 @@ class RecettesCard extends HTMLElement {
     else if (act === 'p-chez') this._chezmoi();
     else if (act === 'chez-saisie') this._chezAjouter();
     else if (act === 'chez-retirer') this._chezRetirer(b);
+    else if (act === 'noms') { e.preventDefault(); const o = b.classList.toggle('ouvert'); b.textContent = o ? b.title : b.dataset.court; } // plié : « Recette +2 » ; déplié : toutes les recettes (sans cocher la ligne)
     else if (act === 'chez-add') this._chezDepuisCourses(b);
     else if (act === 'hab-add' || act === 'hab-retire') this._habChanger(b, act === 'hab-add');
     else if (act === 'congel-sorti') this._hass.callService('todo', 'remove_item', { item: b.dataset.uid }, { entity_id: this._c.congelateur }).then(() => this._congelo(), () => this._message('Impossible de retirer ce repas de la liste.'));
