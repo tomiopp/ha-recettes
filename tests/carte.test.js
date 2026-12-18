@@ -753,6 +753,19 @@ test('courses avec chez moi : la liste HA remplace a_la_maison, « Chez moi » d
   assert.ok(sh.querySelector('[data-act="envoyer"]').disabled); // plus rien à acheter
 });
 
+test('planning : une semaine déjà chargée s\'affiche aussitôt, sans attendre le réseau ; relue ensuite', async () => {
+  const lundi = new Date(); lundi.setHours(12, 0, 0, 0); lundi.setDate(lundi.getDate() - ((lundi.getDay() + 6) % 7) + 14); // dans 2 semaines
+  const urls = [], evs = [{ uid: 'u1', summary: 'Pizza', description: '', start: { dateTime: lundi.toISOString() } }];
+  const m = monter(async () => ({ response: { recettes: [PLAT] } }), { calendrier: 'calendar.repas' },
+    { callApi: (v, url) => { urls.push(url); return urls.length === 1 ? Promise.resolve(evs) : new Promise(() => {}); } }); // les relectures ne reviennent jamais
+  await attendre(); await attendre();
+  const sh = m.carte.shadowRoot, fin = new Date(decodeURIComponent(/end=([^&]+)/.exec(urls[0])[1]));
+  assert.ok(fin >= new Date(lundi.getTime() + 8 * 86400000)); // la semaine d'après est déjà dans le premier appel
+  sh.querySelector('[data-act="sem-suiv"]').click(); // pas d'await : rien n'est revenu du réseau
+  assert.match(sh.querySelector('.jours').textContent, /Pizza/);
+  assert.strictEqual(urls.length, 2); // relecture lancée en arrière-plan
+});
+
 test('menu : en-tête du planning rempli avant la réponse du calendrier, pastille sur l\'onglet actif', async () => {
   const m = monter(async () => ({ response: { recettes: [RECETTE] } }), { calendrier: 'calendar.repas' }, { callApi: () => new Promise(() => {}) });
   await attendre();

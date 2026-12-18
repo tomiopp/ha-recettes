@@ -800,7 +800,8 @@ class RecettesCard extends HTMLElement {
   async _chargerSemaine() {
     const auj = new Date(); auj.setHours(0, 0, 0, 0); const l = this._lundi || auj; // la semaine affichée et aujourd'hui
     const d = new Date(Math.min(auj, l)); d.setDate(d.getDate() - 3); // 3 jours avant : pour proposer les restes
-    const f = new Date(Math.max(auj, l)); f.setDate(f.getDate() + 7);
+    const f = new Date(Math.max(auj, l)); f.setDate(f.getDate() + 7 + 28); // 4 semaines de plus : les flèches s'affichent sans attendre le réseau
+    this._fin = f;
     const evs = await this._hass.callApi('GET', `calendars/${this._c.calendrier}?start=${encodeURIComponent(d.toISOString())}&end=${encodeURIComponent(f.toISOString())}`);
     this._repas = (evs || []).filter((e) => e.start && e.start.dateTime).map((e) => { // une journée entière n'est pas un repas
       const debut = new Date(e.start.dateTime), lien = /(recette|restes):([0-9a-f]+)(?: parts:(\d+))?( congele)?/.exec(e.description || '');
@@ -839,7 +840,11 @@ class RecettesCard extends HTMLElement {
     const l = new Date(this._lundi); l.setDate(l.getDate() + 7 * delta);
     if (l < lundiDe(new Date())) return;
     this._lundi = l; this._majEntete();
-    this._chargerSemaine().then(() => { this._majSemaine(); this._apparaitre('.jour', `translateX(${delta > 0 ? 40 : -40}px)`); }, () => this._message('Planning indisponible.'));
+    const fin = new Date(l); fin.setDate(fin.getDate() + 7);
+    const chargee = this._fin && fin <= this._fin; // déjà en mémoire : affichée tout de suite, relue ensuite
+    const arrivee = () => this._apparaitre('.jour', `translateX(${delta > 0 ? 40 : -40}px)`);
+    if (chargee) { this._majSemaine(); arrivee(); }
+    this._chargerSemaine().then(() => { this._majSemaine(); if (!chargee) arrivee(); }, () => { if (!chargee) this._message('Planning indisponible.'); });
   }
 
   _majSemaine() {
