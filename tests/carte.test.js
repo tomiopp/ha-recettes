@@ -811,6 +811,7 @@ test('courses de la semaine : trois sections, ↑ rend un produit habituel (list
   assert.deepStrictEqual(titres(), ['Produits habituels · 2', 'À acheter · 1', 'Chez moi · 1']);
   assert.ok(ligne('Carottes') && ligne('Carottes').querySelector('input').checked, 'habituel utilisé par la recette : reste dans les habituels, coché'); // « carottes » fusionné avec « Carottes »
   assert.ok(ligne('lait') && !ligne('lait').querySelector('input').checked);
+  assert.match(ligne('gros sel').querySelector('.d').textContent, /Bœuf carottes/); // chez moi : le nom de la recette de la semaine qui en a besoin
   assert.ok(!ligne('sucre'), 'chez moi : seulement les produits dont une recette de la semaine a besoin'); // « sucre » est dans a_la_maison mais aucune recette n'en veut
   assert.ok(ligne('joues').querySelector('[data-act="hab-add"]') && !ligne('gros sel').querySelector('[data-act="hab-add"]'));
   ligne('joues').querySelector('input').click(); // décochée à la main : l'état doit survivre au déplacement
