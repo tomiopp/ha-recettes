@@ -1000,6 +1000,21 @@ test('courses de la semaine : taper un produit déjà décoché dans une recette
   assert.ok(box().checked); // le geste « ajouter » recoche la ligne
 });
 
+test('courses de la semaine : un produit dans deux recettes affiche les deux besoins, ajoutés', async () => {
+  const lundi = new Date(); lundi.setHours(12, 0, 0, 0); lundi.setDate(lundi.getDate() - ((lundi.getDay() + 6) % 7) + 7);
+  const mardi = new Date(lundi); mardi.setDate(mardi.getDate() + 1);
+  const A = { ...PLAT, id: 'abc', nom: 'Soupe', ingredients: [{ texte: '2 courgettes', court: 'courgettes' }] }, B = { ...PLAT, id: 'def', nom: 'Gratin', ingredients: [{ texte: '300 g de courgettes', court: 'courgettes' }] };
+  const m = monter(async (d, s, data, cible) => (s === 'get_items' ? { response: { [cible.entity_id]: { items: [] } } } : { response: { recettes: [A, B] } }),
+    { calendrier: 'calendar.repas', liste_courses: 'todo.courses' },
+    { callApi: async () => [{ uid: 'u1', summary: 'Soupe', description: 'recette:abc', start: { dateTime: lundi.toISOString() } }, { uid: 'u2', summary: 'Gratin', description: 'recette:def', start: { dateTime: mardi.toISOString() } }], callWS: async () => ({}) });
+  await attendre(); await attendre();
+  const sh = m.carte.shadowRoot;
+  sh.querySelector('[data-act="courses-semaine"]').click(); await attendre(); await attendre(); await attendre();
+  const l = [...sh.querySelectorAll('.article')].filter((x) => x.querySelector('.n').textContent.trim() === 'courgettes');
+  assert.strictEqual(l.length, 1); // une seule ligne
+  assert.strictEqual(l[0].querySelector('.d').textContent, '2 courgettes + 300 g de courgettes'); // les besoins des deux recettes, l'un après l'autre
+});
+
 test('listes déroulantes : ouverture, fermeture, filtre par type', async () => {
   const rs = BIBLIO.map((r, i) => ({ ...r, tags: [i < 2 ? 'Entrée' : i < 3 ? 'dessert' : 'plat'] }));
   const m = monter(async () => ({ response: { recettes: rs } }));
