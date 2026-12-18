@@ -1193,7 +1193,6 @@ class RecettesCard extends HTMLElement {
       else if (nom.length < m.get(k).nom.length) m.get(k).nom = nom; // « échalote » plutôt que « échalotes » ; « gingembre » plutôt que « gingembre frais »
       if (!m.get(k).emoji && i.emoji) m.get(k).emoji = i.emoji;
       m.get(k).details.push(i.texte); m.get(k).recettes.add(r.nom);
-      const par = m.get(k).par || (m.get(k).par = new Map()); par.set(r.nom, [...(par.get(r.nom) || []), i.texte]); // ce que chaque recette demande de ce produit
     }
     if (!this._ouvertC) this._ouvertC = new Set();
     for (const nom of this._libresC || []) { // produits tapés à la main : toujours « à acheter », même s'ils sont chez moi
@@ -1217,7 +1216,7 @@ class RecettesCard extends HTMLElement {
       const bouton = fleche
         + (a.libre && !a.recettes.size && !a.hab ? `<button type="button" class="pastille chez fleche" data-act="libre-retire" data-nom="${nom}" aria-label="Retirer ${nom} de la liste">${svg(I.fermer, 18, 2.4)}</button>` : '')
         + (n ? `<button type="button" class="pastille chez voir" data-act="voir-recettes" data-k="${esc(a.k)}" aria-expanded="${!!ouvert}">${n} recette${n > 1 ? 's' : ''}</button>` : '');
-      return `<label class="article${d ? ' deja' : ''}"><input type="checkbox" value="${nom}" ${coche ? 'checked' : ''} ${d ? 'disabled' : ''}><span class="n">${a.emoji ? esc(a.emoji) + ' ' : ''}${nom}</span>${d ? '<em>déjà sur la liste</em>' : ''}<span class="d">${esc(n ? '' : a.recettes.size > 1 ? a.recettes.size + ' recettes' : a.recettes.size ? a.details.join(' · ') : a.libre ? 'ajouté à la main' : 'habituel')}</span>${this._c.chez_moi && !d && !maison && !a.hab ? `<button type="button" class="pastille chez" data-act="chez-add" data-nom="${nom}" aria-label="Toujours chez moi : ${nom}">Chez moi</button>` : ''}${bouton}</label>${ouvert ? `<div class="art-recettes">${[...a.par.keys()].map((r) => `<b>${esc(r)}</b>`).join('')}</div>` : ''}`;
+      return `<label class="article${d ? ' deja' : ''}"><input type="checkbox" value="${nom}" ${coche ? 'checked' : ''} ${d ? 'disabled' : ''}><span class="n">${a.emoji ? esc(a.emoji) + ' ' : ''}${nom}</span>${d ? '<em>déjà sur la liste</em>' : ''}<span class="d">${esc(n ? '' : a.recettes.size > 1 ? a.recettes.size + ' recettes' : a.recettes.size ? a.details.join(' · ') : a.libre ? 'ajouté à la main' : 'habituel')}</span>${this._c.chez_moi && !d && !maison && !a.hab ? `<button type="button" class="pastille chez" data-act="chez-add" data-nom="${nom}" aria-label="Toujours chez moi : ${nom}">Chez moi</button>` : ''}${bouton}</label>${ouvert ? `<div class="art-recettes">${[...a.recettes].map((r) => `<b>${esc(r)}</b>`).join('')}</div>` : ''}`;
     };
     z.innerHTML = (m.size || this._choixC ? sections.map((l, i) => { const saisieIci = i === 1 && this._choixC; return l.length || saisieIci ? `<h3>${['Produits habituels', 'À acheter', 'Chez moi'][i]} · ${l.length}</h3>${l.map(ligne).join('')}` : ''; }).join('') : '')
       + (m.size ? '' : '<p class="note" style="margin:0">Aucun ingrédient pour ces jours.</p>');
@@ -1244,7 +1243,8 @@ class RecettesCard extends HTMLElement {
   _libreAjouter() {
     const i = this._calque.querySelector('.libre-in'), nom = i && i.value.trim().replace(/\s+/g, ' '); if (!nom || !cle(nom)) return;
     if (!(this._libresC || []).some((x) => cle(x) === cle(nom))) this._libresC = [...(this._libresC || []), nom];
-    delete this._choixC[nom]; i.value = '';
+    for (const k of Object.keys(this._choixC)) if (cle(k) === cle(nom)) delete this._choixC[k]; // le choix est rangé sous le nom affiché de la ligne (celui de la recette), pas sous le texte tapé
+    i.value = '';
     this._majArticles(this._recettesC);
     const n = this._calque.querySelector('.libre-in'); if (n) n.focus(); // pour en taper plusieurs de suite
   }

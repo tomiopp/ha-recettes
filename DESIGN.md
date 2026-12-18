@@ -63,6 +63,13 @@ Règles de goût exprimées par l'utilisateur. Chaque commentaire garde la date 
   Pourquoi (supposé) : on voit ce qu'elles commandent.
   <!-- 2026-12-17 : « les afficher plutot a gauche et droite des dates de la semaines » -->
 
+## Courses de la semaine
+
+- **La barre « Ajouter un produit » est dans l'en-tête de la fenêtre, à droite du titre, avant la croix.**
+  Pourquoi : elle reste visible sans défiler et la saisie en cours survit au réaffichage de la liste. Un produit tapé arrive coché dans « À acheter », même s'il est chez moi.
+- **Dans « Chez moi », un bouton orange écrit « N recette(s) » et déplie juste les noms des recettes concernées.**
+  Pourquoi : une seule information par ligne (pas de compteur en double), lisible d'un coup d'œil. Il ne coche pas la ligne.
+
 ## Libellés
 
 - **Chaque filtre a un visuel et un libellé précis (« Type de plat », pas « Type »).**

@@ -984,6 +984,22 @@ test('courses de la semaine : barre de saisie dans « À acheter », produit coc
   assert.deepStrictEqual(appels.filter((a) => a[1] === 'add_item').map((a) => a[2].item).sort(), ['gros sel', 'joues', 'Carottes'].sort());
 });
 
+test('courses de la semaine : taper un produit déjà décoché dans une recette le recoche, sans doublon', async () => {
+  const lundi = new Date(); lundi.setHours(12, 0, 0, 0); lundi.setDate(lundi.getDate() - ((lundi.getDay() + 6) % 7) + 7);
+  const m = monter(async (d, s, data, cible) => (s === 'get_items' ? { response: { [cible.entity_id]: { items: [] } } } : { response: { recettes: [PLAT] } }),
+    { calendrier: 'calendar.repas', liste_courses: 'todo.courses' },
+    { callApi: async () => [{ uid: 'u1', summary: 'Bœuf carottes', description: 'recette:abc', start: { dateTime: lundi.toISOString() } }], callWS: async () => ({}) });
+  await attendre(); await attendre();
+  const sh = m.carte.shadowRoot, lignes = (n) => [...sh.querySelectorAll('.article')].filter((l) => l.querySelector('.n').textContent.trim().toLowerCase() === n);
+  sh.querySelector('[data-act="courses-semaine"]').click(); await attendre(); await attendre(); await attendre();
+  const box = () => lignes('carottes')[0].querySelector('input');
+  assert.ok(box().checked); box().click(); // on la décoche : le choix est gardé sous le nom de la recette
+  assert.ok(!box().checked);
+  sh.querySelector('.libre-in').value = 'carottes'; sh.querySelector('[data-act="libre-add"]').click(); // puis on la tape à la main
+  assert.strictEqual(lignes('carottes').length, 1); // pas de doublon
+  assert.ok(box().checked); // le geste « ajouter » recoche la ligne
+});
+
 test('listes déroulantes : ouverture, fermeture, filtre par type', async () => {
   const rs = BIBLIO.map((r, i) => ({ ...r, tags: [i < 2 ? 'Entrée' : i < 3 ? 'dessert' : 'plat'] }));
   const m = monter(async () => ({ response: { recettes: rs } }));
