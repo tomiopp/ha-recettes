@@ -98,6 +98,19 @@ def test_video_ratee_recette_gardee(tmp_path, monkeypatch):
     lancer(tmp_path, monkeypatch, scenario, {"https://e.fr/v.mp4": b"pas un mp4"})
 
 
+def test_photo_envoyee_en_base64(tmp_path, monkeypatch):
+    import base64, io
+    from PIL import Image
+    tampon = io.BytesIO(); Image.new("RGB", (8, 8), "red").save(tampon, "JPEG")
+    async def scenario(hass, appel):
+        rid = (await appel("ajouter", {**BASE, "photo_base64": base64.b64encode(tampon.getvalue()).decode()}))["id"]
+        [r] = (await appel("lister", {}))["recettes"]
+        assert r["photo"] and present(tmp_path, r["photo"])
+        mauvais = await appel("modifier", {"id": rid, "photo_base64": "%%%"})
+        assert "photo_base64" in mauvais["avertissement"]
+    lancer(tmp_path, monkeypatch, scenario, {})
+
+
 def test_couverture_tiree_de_la_video_et_remplacement(tmp_path, monkeypatch, mp4):
     async def scenario(hass, appel):
         rid = (await appel("ajouter", {**BASE, "photo_url": "https://e.fr/p.jpg"}))["id"]

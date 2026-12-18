@@ -20,6 +20,10 @@ ajouter:
       selector:
         text:
           type: url
+    photo_base64:
+      selector:
+        text:
+          multiline: true
     video_url:
       selector:
         text:
@@ -119,6 +123,10 @@ modifier:
       default: false
       selector:
         boolean:
+    photo_base64:
+      selector:
+        text:
+          multiline: true
     video_url:
       selector:
         text:

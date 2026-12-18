@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import asyncio
+import base64
+import binascii
 import logging
 import os
 import secrets
@@ -28,7 +30,7 @@ from . import lecture, modele, photo, proposer
 
 DOMAIN = "recettes"
 URL_CARTE = "/recettes_static"
-MEDIAS = ("photo_url", "video_url", "audio_url", "couverture_s", "supprimer_photo", "supprimer_video")
+MEDIAS = ("photo_url", "photo_base64", "video_url", "audio_url", "couverture_s", "supprimer_photo", "supprimer_video")
 
 CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
 _LOGGER = logging.getLogger(__name__)
@@ -138,7 +140,15 @@ async def _preparer_medias(hass: HomeAssistant, donnees: Donnees, data) -> Media
             _LOGGER.warning("Vidéo %s : %r", url, err)
             medias.avertissements.append("Vidéo non enregistrée : téléchargement impossible.")
     try:
-        if url := data.get("photo_url"):
+        if encodee := data.get("photo_base64"):  # photo sans adresse : octets envoyés avec l'appel
+            try:
+                octets = base64.b64decode(encodee, validate=True)
+            except (binascii.Error, ValueError) as err:
+                raise photo.ErreurPhoto("photo_base64 illisible") from err
+            if len(octets) > photo.OCTETS_MAX:
+                raise photo.ErreurPhoto(f"fichier trop lourd (plus de {photo.OCTETS_MAX // 1024 // 1024} Mo)")
+            medias.photo = await _ecrire_image(hass, donnees, octets)
+        elif url := data.get("photo_url"):
             medias.photo = await _ecrire_image(hass, donnees, await photo.telecharger(session, url))
         elif medias.video:
             chemin = os.path.join(donnees.dossier, os.path.basename(medias.video))
@@ -235,7 +245,7 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     async def modifier(call: ServiceCall) -> ServiceResponse:
         donnees = _donnees(hass)
         identifiant = call.data["id"]
-        if call.data.get("photo_url") and call.data["supprimer_photo"]:
+        if (call.data.get("photo_url") or call.data.get("photo_base64")) and call.data["supprimer_photo"]:
             raise _erreur("photo_contradictoire")
         if call.data.get("video_url") and call.data["supprimer_video"]:
             raise _erreur("video_contradictoire")
@@ -287,6 +297,7 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
 
     medias_ajout = {
         vol.Optional("photo_url"): modele.url,
+        vol.Optional("photo_base64"): vol.All(cv.string, vol.Length(max=photo.OCTETS_MAX * 4 // 3 + 16)),
         vol.Optional("video_url"): modele.url,
         vol.Optional("audio_url"): modele.url,
         vol.Optional("couverture_s", default=1): vol.All(vol.Coerce(float), vol.Range(min=0, max=600)),

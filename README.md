@@ -20,7 +20,7 @@ Base de recettes de cuisine stockée dans Home Assistant, avec photos et vidéos
 
 | Action | Rôle | Réponse |
 |---|---|---|
-| `recettes.ajouter` | Enregistre une recette (+ photo si `photo_url`) | `{id}` (+ `avertissement` si la photo a échoué : la recette est enregistrée quand même) |
+| `recettes.ajouter` | Enregistre une recette (+ photo si `photo_url`, ou `photo_base64` : octets de l'image encodés en base64, 10 Mo au plus) | `{id}` (+ `avertissement` si la photo a échoué : la recette est enregistrée quand même) |
 | `recettes.modifier` | Change les champs donnés (`photo_url` remplace la photo, `supprimer_photo: true` la retire) | `{id}` (+ `avertissement`) |
 | `recettes.supprimer` | Supprime la recette et sa photo | — |
 | `recettes.lister` | Toutes les recettes, triées par nom | `{recettes: [...]}` |
