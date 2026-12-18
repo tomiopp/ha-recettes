@@ -613,6 +613,7 @@ test('courses de la semaine : les habituels configurés sont proposés, décoch�
   await attendre(); await attendre();
   const sh = m.carte.shadowRoot, box = (n) => [...sh.querySelectorAll('.article')].find((l) => l.querySelector('.n').textContent === n);
   sh.querySelector('[data-act="courses-semaine"]').click(); await attendre(); await attendre();
+  assert.ok(!sh.querySelector('[data-act="jour-c"]') && !sh.querySelector('.jours-c')); // une seule liste pour la semaine, pas de choix de jours
   assert.ok(box('Lait') && !box('Lait').querySelector('input').checked && /habituel/.test(box('Lait').textContent));
   assert.ok(box('joues').querySelector('input').checked);
   sh.querySelector('[data-act="fermer-modal"]').click();

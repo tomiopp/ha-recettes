@@ -1127,7 +1127,7 @@ class RecettesCard extends HTMLElement {
     if (this._c.chez_moi) { const l = await this._lireChezMoi(); this._maisonListe = l && l.map((i) => i.summary); }
     if (this._vue !== vue) return; // écran changé pendant la lecture de la liste
     this._deja = deja;
-    this._modal(titre, `${semaine ? `<div><h3>Jours</h3><div class="puces jours-c">${semaine}</div></div>` : ''}<div class="articles"></div>`,
+    this._modal(titre, '<div class="articles"></div>',
       `<div class="pied"><span class="info"></span><button class="go" data-act="envoyer">${svg(I.panier, 22)}<span>Ajouter</span></button></div>`);
     this._majArticles(recettes);
   }
@@ -1171,7 +1171,7 @@ class RecettesCard extends HTMLElement {
     const auj = cleJour(new Date()), tous = joursDe(this._lundi).map(cleJour).filter((k) => k >= auj); // les jours passés n'ont plus de courses à faire
     this._joursC = new Set(this._repas.filter((e) => e.recette && !e.restes && tous.includes(e.jour) && this._recettes.some((r) => r.id === e.recette)).map((e) => e.jour));
     this._choixC = {};
-    this._courses(this._recettesDesJours(), 'Courses de la semaine', tous.map((k) => `<button class="pastille" data-act="jour-c" data-jour="${k}" aria-pressed="${this._joursC.has(k)}">${k === auj ? "Aujourd'hui" : majuscule(i18nJour(jourDe(k))).slice(0, 3) + '. ' + jourDe(k).getDate()}</button>`).join(''));
+    this._courses(this._recettesDesJours(), 'Courses de la semaine', true); // une seule liste pour toute la semaine : pas de choix de jours
   }
 
   _recettesDesJours() {
@@ -1559,7 +1559,6 @@ class RecettesCard extends HTMLElement {
     else if (act === 'parts-moins' || act === 'parts-plus') this._changerParts(act === 'parts-plus' ? 1 : -1);
     else if (act === 'courses') this._courses([this._mise(r, this._n)], `Courses · ${r.nom}`);
     else if (act === 'courses-semaine') this._coursesSemaine();
-    else if (act === 'jour-c') { const k = b.dataset.jour; this._joursC.has(k) ? this._joursC.delete(k) : this._joursC.add(k); b.setAttribute('aria-pressed', String(this._joursC.has(k))); this._majArticles(this._recettesDesJours()); }
     else if (act === 'envoyer') this._envoyer();
     else if (act === 'cuisiner') this._cuisine(r);
     else if (act === 'quitter') { ecrireSession(null); this._fiche(r, this._n); }
