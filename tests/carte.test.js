@@ -162,11 +162,14 @@ test('minuteur en cours visible aussi sur la fiche et la liste, jamais annulé e
   m.carte.hass = { ...m.hass };
   await attendre();
   const sh = m.carte.shadowRoot;
-  assert.match(sh.querySelector('.tete .chips').textContent, /Minuteur/);
+  const dock = () => sh.querySelector('.dock .dock-m');
+  assert.match(dock().textContent, /Minuteur/); // le bloc est dans la coquille : il reste d'une page à l'autre
   sh.querySelector('[data-act="fiche"]').click();
+  assert.ok(dock());
   sh.querySelector('[data-act="cuisiner"]').click();
+  assert.ok(dock());
   sh.querySelector('[data-act="quitter"]').click();
-  assert.match(sh.querySelector('.droite .chips').textContent, /Minuteur/);
+  assert.match(dock().textContent, /Minuteur/);
   assert.ok(!appels.some((a) => a[0] === 'timer'));
   sh.querySelector('[data-act="cuisiner"]').click();
   sh.querySelector('[data-act="suiv"]').click();
@@ -840,6 +843,33 @@ test('courses : « Sel, poivre » = deux produits ; une ligne longue avec virgul
   sh.querySelector('[data-act="fiche"]').click(); sh.querySelector('[data-act="courses"]').click(); await attendre(); await attendre(); await attendre();
   assert.deepStrictEqual(noms(), ['Sel', 'joues', 'poivre', 'yaourt vanille']);
   assert.ok([...sh.querySelectorAll('.article')].filter((l) => ['Sel', 'poivre'].includes(l.querySelector('.n').textContent)).every((l) => !l.querySelector('input').checked)); // chez moi : décochés
+});
+
+test('minuteurs : bloc à droite sur toutes les pages, plusieurs superposés, fenêtre agrandie avec réglages', async () => {
+  const appels = [];
+  const m = monter(async (d, s, data) => { appels.push([d, s, data]); return { response: { recettes: [RECETTE] } }; });
+  const fin = new Date(Date.now() + 600000).toISOString(), t = (id) => `timer.minuteur_recette_${id}`;
+  m.hass.states = { [t(1)]: { state: 'active', attributes: { finishes_at: fin, duration: '0:10:00' } }, [t(2)]: { state: 'paused', attributes: { remaining: '0:05:00', duration: '0:10:00' } }, [t(3)]: { state: 'idle', attributes: {} } };
+  m.carte.hass = { ...m.hass };
+  await attendre();
+  const sh = m.carte.shadowRoot, tim = (n) => JSON.parse(JSON.stringify(appels.filter((x) => x[0] === 'timer').map((x) => [x[1], x[2]]).slice(-n)));
+  assert.strictEqual(sh.querySelectorAll('.dock-m').length, 2); // actif et en pause, pas l'inactif
+  assert.match(sh.querySelectorAll('.dock-m .t')[0].textContent, /^(9:5\d|10:00)$/);
+  assert.strictEqual(sh.querySelectorAll('.dock-m .t')[1].textContent, '5:00'); // en pause : le temps restant, figé
+  assert.ok(sh.querySelectorAll('.dock-m')[1].classList.contains('pause'));
+  sh.querySelector('[data-act="p-semaine"]') && sh.querySelector('[data-act="p-semaine"]').click();
+  assert.strictEqual(sh.querySelectorAll('.dock-m').length, 2); // toujours là sur une autre page
+  sh.querySelector('.dock-m').click();
+  const cartes = sh.querySelectorAll('.min-carte'); assert.strictEqual(cartes.length, 2);
+  const bouton = (carte, faire) => carte.querySelector(`[data-do="${faire}"]`);
+  assert.ok(bouton(cartes[1], '60').disabled && bouton(cartes[1], 'reprise')); // en pause : pas de réglage de durée, « Reprendre » au lieu de « Pause »
+  bouton(cartes[0], '300').click(); bouton(cartes[0], '-60').click(); bouton(cartes[0], 'pause').click(); bouton(cartes[1], 'reprise').click(); bouton(cartes[1], 'stop').click();
+  await attendre();
+  assert.deepStrictEqual(tim(5), [
+    ['change', { entity_id: t(1), duration: '00:05:00' }], ['change', { entity_id: t(1), duration: '-00:01:00' }],
+    ['pause', { entity_id: t(1) }], ['start', { entity_id: t(2) }], ['cancel', { entity_id: t(2) }]]);
+  sh.querySelector('.min-nouveau [data-s="300"]').click(); await attendre();
+  assert.deepStrictEqual(tim(1), [['start', { entity_id: t(3), duration: '00:05:00' }]]); // nouveau minuteur sur le premier libre
 });
 
 test('menu : en-tête du planning rempli avant la réponse du calendrier, pastille sur l\'onglet actif', async () => {

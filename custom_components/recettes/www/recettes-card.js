@@ -68,7 +68,7 @@ const AVATARS = {
 const TRIS = { az: ['A → Z', '🔤'], recent: ['Récentes', '🆕'], rapide: ['Plus rapides', '⚡'], oublie: ['Pas faites depuis longtemps', '🕰️', 'Oubliées'] }; // 3e : libellé court du bouton
 const tempsTotal = (r) => (r.preparation_min || 0) + (r.cuisson_min || 0);
 // Éléments qui s'éclairent sous le doigt.
-const ECLAIRES = '.pastille:not(span), .pages button, .filtres button, .go, .fermer-m, .nav button, .onglets button, .retirer, .grille-creneaux button, .libre input, .m-champ, .parts button';
+const ECLAIRES = '.pastille:not(span), .pages button, .filtres button, .go, .fermer-m, .nav button, .onglets button, .retirer, .grille-creneaux button, .libre input, .m-champ, .parts button, .dock button, .min-carte button';
 const CRENEAUX = { midi: [12, 0, 'Midi'], soir: [19, 30, 'Soir'] };
 // Clé de regroupement des courses : « échalotes » = « échalote », « gingembre frais » = « gingembre » (mais « crème fraîche » reste telle quelle).
 // shortcut: pluriel = « s » ou « x » final retiré, sans dictionnaire ; une paire comme pâtes / pâté se confondrait.
@@ -105,6 +105,8 @@ const emoji = (i) => `<span class="em" aria-hidden="true">${esc(i.emoji || '')}<
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const minutes = (n) => (n >= 60 ? Math.floor(n / 60) + ' h' + (n % 60 ? ' ' + String(n % 60).padStart(2, '0') : '') : n + ' min');
 const duree = (s) => { s = Math.max(0, Math.round(s)); const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), x = s % 60; return h ? `${h}:${String(m).padStart(2, '0')}:${String(x).padStart(2, '0')}` : `${m}:${String(x).padStart(2, '0')}`; };
+const CIRC = 2 * Math.PI * 28; // l'anneau d'un minuteur (rayon 28 dans un cadre de 64)
+const anneau = () => `<svg class="anneau" viewBox="0 0 64 64" aria-hidden="true"><circle class="piste" cx="32" cy="32" r="28"/><circle class="reste" cx="32" cy="32" r="28" stroke-dasharray="${CIRC.toFixed(1)}" stroke-dashoffset="0"/></svg>`;
 const dureeHA = (s) => `${String(Math.floor(s / 3600)).padStart(2, '0')}:${String(Math.floor((s % 3600) / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
 const libelleDuree = (s) => (s >= 3600 ? minutes(Math.round(s / 60)) : s >= 60 ? Math.round(s / 60) + ' min' : s + ' s');
 const source = (url) => { try { const h = new URL(url).hostname.replace(/^www\./, ''); return /instagram/.test(h) ? 'Reel Instagram' : /tiktok/.test(h) ? 'TikTok' : /youtu/.test(h) ? 'YouTube' : h; } catch (e) { return ''; } };
@@ -159,7 +161,7 @@ h1{margin:0;font-size:46px;line-height:1.05;font-weight:800;letter-spacing:-.02e
 .rangs{gap:8px}.rangs .pastille{padding:0 12px;gap:6px}.rangs .deroule>button .ic{width:24px;font-size:19px}.rangs .deroule>button .ic img{width:26px;height:26px}
 .rangs .raz{color:var(--t2);width:44px;padding:0;justify-content:center;font-size:20px}.rangs .raz[hidden]{display:none}
 .compte{margin:6px 0 0;font-size:17px;color:var(--t2)}
-.outils{display:flex;align-items:center;gap:12px}.tete h1,.tete .pastille,.pages button{white-space:nowrap}
+.outils{display:flex;align-items:flex-start;gap:8px}.outils>.pastille,.outils>.chips{margin-top:4px}.tete h1,.tete .pastille,.pages button{white-space:nowrap}.tete h1{overflow:hidden;text-overflow:ellipsis}
 .cherche{width:300px;padding:0 0 0 16px}.cherche label{flex:1;min-width:0;height:100%;display:flex;align-items:center;gap:8px;cursor:text}.cherche:focus-within{box-shadow:inset 0 0 0 2px var(--acc)}
 .cherche input{flex:1;min-width:0;height:100%;border:0;background:transparent;font:inherit;font-size:16px;font-weight:500;color:var(--t);outline:none}
 .cherche input::placeholder{color:var(--t3)}.cherche input::-webkit-search-cancel-button{display:none}
@@ -230,18 +232,18 @@ h1{margin:0;font-size:46px;line-height:1.05;font-weight:800;letter-spacing:-.02e
 .nav .suiv{background:var(--acc);color:#231400;font-weight:800}
 .nav button[disabled]{opacity:.45}
 .chips{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}.chips:empty{display:none}
-.tete{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;margin-bottom:24px}.tete h1{margin:0}.tete .chips,.droite .chips{margin-top:0}
+.tete{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin-bottom:24px}.tete h1{margin:0}.tete .chips,.droite .chips{margin-top:0}
 .quitter{flex:none;width:52px;height:52px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;background:#FF3B30;color:#fff;box-shadow:0 2px 8px rgba(255,59,48,.35)}
-.chip{font-variant-numeric:tabular-nums;font-weight:700}.chip.annuler{background:rgba(255,105,97,.2);color:#8a1f18}
+.pastille.annuler{background:rgba(255,105,97,.2);color:#8a1f18}.dock[data-vue=cuisine]{bottom:auto;top:100px}.dock[data-vue=fiche]{bottom:118px}.dock{position:absolute;right:14px;bottom:18px;z-index:4;display:flex;flex-direction:column;align-items:flex-end;gap:10px;pointer-events:none}.dock button{pointer-events:auto;display:flex;flex-direction:column;align-items:center;color:var(--t);background:var(--verre-fort);-webkit-backdrop-filter:var(--flou);backdrop-filter:var(--flou);box-shadow:var(--bord),var(--ombre)}.dock-m{width:92px;padding:10px 6px 9px;gap:3px;border-radius:28px}.dock-m .anneau{width:64px;height:64px}.dock-m .t{font-size:15px}.dock-m .l{max-width:80px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:11px;font-weight:600;color:var(--t2)}.dock-plus{width:52px;height:52px;justify-content:center;border-radius:26px}.cadran{position:relative;display:grid;place-items:center}.cadran .t{position:absolute;font-weight:700;font-variant-numeric:tabular-nums}.anneau{transform:rotate(-90deg)}.anneau circle{fill:none;stroke-width:5;stroke-linecap:round}.anneau .piste{stroke:rgba(0,0,0,.08)}.anneau .reste{stroke:var(--acc);transition:stroke-dashoffset 1s linear}.pause .anneau .reste{stroke:var(--t3)}.min-m{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:16px}.min-nouveau{grid-column:1/-1}.min-nouveau h3{margin:0 0 10px}.min-carte{display:flex;flex-direction:column;align-items:center;gap:12px;padding:22px 16px 18px;border-radius:24px;background:var(--verre);box-shadow:var(--bord)}.min-carte .anneau{width:168px;height:168px}.min-carte .t{font-size:38px}.min-carte .l{font-size:15px;font-weight:600;color:var(--t2)}.min-actions{display:flex;flex-wrap:wrap;gap:8px;justify-content:center}
 .compte:empty::before{content:"\\a0"}
-.pages{isolation:isolate;display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:4px;padding:4px;border-radius:24px;background:rgba(0,0,0,.06)}
-.pages button{background:transparent;height:44px;padding:0 18px;border-radius:22px;font-size:15px;font-weight:600;color:#4a5059}.pages button{position:relative}.pages button[aria-pressed="true"]{color:var(--t);font-weight:700}.pages i{position:absolute;left:0;top:0;width:100%;height:100%;z-index:-1;border-radius:22px;background:#fff;box-shadow:0 1px 4px rgba(0,0,0,.08)}
+.pages{flex:none;isolation:isolate;display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:4px;padding:4px;border-radius:24px;background:rgba(0,0,0,.06)}
+.pages button{background:transparent;height:44px;padding:0 12px;border-radius:22px;font-size:15px;font-weight:600;color:#4a5059}.pages button{position:relative}.pages button[aria-pressed="true"]{color:var(--t);font-weight:700}.pages i{position:absolute;left:0;top:0;width:100%;height:100%;z-index:-1;border-radius:22px;background:#fff;box-shadow:0 1px 4px rgba(0,0,0,.08)}
 .semaine{position:absolute;inset:0;padding:40px 48px 32px;display:flex;flex-direction:column}
 .semaine h1{font-size:40px}
 .jours{flex:1;min-height:0;display:flex;flex-direction:column;overflow-y:auto}
 .autres{flex:1 0 auto;display:grid;grid-template-columns:repeat(7,minmax(0,1fr));grid-template-rows:auto minmax(180px,1fr) minmax(180px,1fr);column-gap:10px}
 .jour{display:grid;grid-row:span 3;grid-template-rows:subgrid;row-gap:8px;padding:10px}
-.fleches{display:flex;align-items:center;gap:8px;margin-top:8px}.fleches .compte{margin:0;min-width:220px;text-align:center}.fleches .pastille{width:44px;padding:0;justify-content:center}.fleches .vider{width:auto;padding:0 16px;margin-left:12px}.annulation .reste{display:inline-block;min-width:1ch;margin-left:6px;opacity:.55;font-variant-numeric:tabular-nums}.pastille:disabled{opacity:.35}
+.fleches{display:flex;align-items:center;gap:8px;margin-top:8px}.fleches .compte{margin:0;min-width:0;flex:0 1 220px;text-align:center;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.tete>div:first-child{flex:1 1 0;min-width:0}.tete>:last-child{flex:none}.fleches .pastille{width:44px;padding:0;justify-content:center}.fleches .vider{width:auto;padding:0 14px;margin-left:4px}.annulation .reste{display:inline-block;min-width:1ch;margin-left:6px;opacity:.55;font-variant-numeric:tabular-nums}.pastille:disabled{opacity:.35}
 .jour.passe{opacity:.55}.jour.auj{outline:2px solid rgba(214,120,0,.55);outline-offset:-2px}.auj .nomjour b{color:#8a4f00}.auj .nomjour span::before{content:"Aujourd'hui";display:block;font-weight:700;color:#8a4f00}
 .nomjour{display:flex;flex-direction:column;align-items:center;text-align:center;padding:6px 0 2px}.nomjour b{font-size:19px}.nomjour span{font-size:14px;color:var(--t3)}
 .creneau{position:relative;min-height:0;border-radius:16px;display:flex;flex-direction:column;align-items:stretch;background:rgba(255,255,255,.7);overflow:hidden}
@@ -373,7 +375,7 @@ class RecettesCard extends HTMLElement {
   _demarrer() {
     if (!this._c) this.setConfig({});
     const sh = this.shadowRoot || this.attachShadow({ mode: 'open' });
-    sh.innerHTML = `<style>${CSS}</style><div class="page"><div class="fond"></div><div class="voile"></div><div class="zone"></div><div class="calque"></div><div class="annulation" role="status"></div></div>`;
+    sh.innerHTML = `<style>${CSS}</style><div class="page"><div class="fond"></div><div class="voile"></div><div class="zone"></div><div class="dock" aria-label="Minuteurs"></div><div class="calque"></div><div class="annulation" role="status"></div></div>`;
     this._root = sh.querySelector('.zone');
     this._page = sh.querySelector('.page');
     this._fond = sh.querySelector('.fond');
@@ -1476,27 +1478,85 @@ class RecettesCard extends HTMLElement {
     return this._hass.callWS({ type: 'calendar/event/delete', entity_id: this._c.calendrier, uid: e.uid, ...(e.rid ? { recurrence_id: e.rid } : {}) }).then(() => e.congele && this._c.congelateur && this._hass.callService('todo', 'add_item', { item: e.titre, description: 'recette:' + e.recette }, { entity_id: this._c.congelateur }).catch(() => this._message('Repas retiré, mais pas remis dans la liste du congélateur.')));
   }
 
+  // ---- Minuteurs (entités timer de HA) : pastilles à droite de l'écran sur toutes les pages ; un toucher ouvre la fenêtre agrandie ----
+  _minuteurs() {
+    const hms = (t) => String(t || '0').split(':').reduce((a, x) => a * 60 + (+x || 0), 0); // « 0:10:00 » → 600
+    return this._c.minuteurs.map((id) => [id, this._hass.states[id]]).filter(([, st]) => st && (st.state === 'active' || st.state === 'paused')).map(([id, st]) => {
+      const pause = st.state === 'paused', reste = Math.max(0, pause ? hms(st.attributes.remaining) : st.attributes.finishes_at ? (new Date(st.attributes.finishes_at) - Date.now()) / 1000 : 0);
+      return { id, pause, reste, total: Math.max(hms(st.attributes.duration), reste) || 1, nom: this._libelles[id] || 'Minuteur' };
+    });
+  }
+
+  _libre() { return this._c.minuteurs.find((id) => { const st = this._hass.states[id]; return st && st.state !== 'active' && st.state !== 'paused' && !this._reserves.has(id); }); }
+
   _majChips() {
-    const zone = this._root && this._root.querySelector('.chips'); if (!zone || !this._hass) { this._arreterTic(); return; }
-    if (Date.now() < (this._messageJusqua || 0)) return;
-    const actifs = this._c.minuteurs.map((id) => [id, this._hass.states[id]]).filter(([id, st]) => st && st.state === 'active');
-    actifs.forEach(([id]) => this._reserves.delete(id));
-    const html = actifs.map(([id, st]) => {
-      const reste = st.attributes.finishes_at ? (new Date(st.attributes.finishes_at) - Date.now()) / 1000 : 0;
-      const annuler = this._confirme === id;
-      return `<button class="pastille chip${annuler ? ' annuler' : ''}" data-act="annuler" data-id="${id}">${svg(I.minuteur, 18, 2.2)}${annuler ? 'Annuler ?' : `${esc(this._libelles[id] || 'Minuteur')} · ${duree(reste)}`}</button>`;
-    }).join('');
-    if (html !== zone.dataset.html || zone.children.length !== actifs.length) { zone.innerHTML = html; zone.dataset.html = html; } // un toucher en cours n'est pas perdu
-    if (actifs.length && !this._tic) this._tic = setInterval(() => this._majChips(), 1000);
-    if (!actifs.length) this._arreterTic();
+    if (!this._root || !this._hass) { this._arreterTic(); return; }
+    const zone = this._root.querySelector('.chips'); // ne sert plus qu'aux messages
+    if (zone && zone.innerHTML && Date.now() >= (this._messageJusqua || 0)) { zone.innerHTML = ''; zone.dataset.html = ''; }
+    const ms = this._minuteurs();
+    ms.forEach((m) => this._reserves.delete(m.id));
+    this._majDock(ms); this._majFenetreMin(ms);
+    if (ms.some((m) => !m.pause) && !this._tic) this._tic = setInterval(() => this._majChips(), 1000);
+    if (!ms.some((m) => !m.pause)) this._arreterTic();
   }
   _arreterTic() { clearInterval(this._tic); this._tic = null; }
 
-  async _lancerMinuteur(sec) {
-    const libre = this._c.minuteurs.find((id) => { const st = this._hass.states[id]; return st && st.state !== 'active' && st.state !== 'paused' && !this._reserves.has(id); });
+  // Met à jour le temps et l'anneau sans reconstruire : un toucher en cours n'est pas perdu.
+  _majCadrans(z, ms) {
+    ms.forEach((m) => {
+      const c = z.querySelector(`[data-id="${m.id}"]`); if (!c) return;
+      c.querySelector('.t').textContent = duree(m.reste); c.querySelector('.reste').style.strokeDashoffset = (CIRC * (1 - m.reste / m.total)).toFixed(1);
+      c.classList.toggle('pause', m.pause);
+    });
+  }
+
+  _majDock(ms) {
+    const d = this._page.querySelector('.dock'), cle = ms.map((m) => m.id + m.nom).join('|');
+    d.dataset.vue = this._vue || ''; // en cuisine, le bas à droite est « Suivant » ; sur une fiche, « Commencer à cuisiner »
+    if (d.dataset.cle !== cle) {
+      d.dataset.cle = cle;
+      d.innerHTML = ms.map((m) => `<button class="dock-m" data-act="minuteurs" data-id="${esc(m.id)}" aria-label="${esc(m.nom)}"><span class="cadran">${anneau()}<span class="t"></span></span><span class="l">${esc(m.nom)}</span></button>`).join('')
+        + `<button class="dock-plus" data-act="minuteurs" aria-label="Minuteurs">${svg(I.minuteur, 24, 2)}</button>`;
+      this._apparaitre('.dock-m', 'translateX(24px)');
+    }
+    this._majCadrans(d, ms);
+  }
+
+  _ouvrirMinuteurs() { this._modal('Minuteurs', '<div class="min-m"></div>'); this._majFenetreMin(this._minuteurs(), true); }
+
+  _majFenetreMin(ms, force) {
+    const z = this._calque.querySelector('.min-m'); if (!z) return;
+    const cle = ms.map((m) => m.id + m.nom + m.pause).join('|') + (this._libre() ? '+' : '');
+    if (force || z.dataset.cle !== cle) {
+      z.dataset.cle = cle;
+      z.innerHTML = ms.map((m) => `<div class="min-carte" data-id="${esc(m.id)}"><span class="cadran">${anneau()}<span class="t"></span></span><span class="l">${esc(m.nom)}</span>
+        <div class="min-actions">
+          <button class="pastille" data-act="min" data-do="-60" data-id="${esc(m.id)}" ${m.pause ? 'disabled' : ''}>− 1 min</button>
+          <button class="pastille" data-act="min" data-do="${m.pause ? 'reprise' : 'pause'}" data-id="${esc(m.id)}">${m.pause ? 'Reprendre' : 'Pause'}</button>
+          <button class="pastille" data-act="min" data-do="60" data-id="${esc(m.id)}" ${m.pause ? 'disabled' : ''}>+ 1 min</button>
+          <button class="pastille" data-act="min" data-do="300" data-id="${esc(m.id)}" ${m.pause ? 'disabled' : ''}>+ 5 min</button>
+          <button class="pastille annuler" data-act="min" data-do="stop" data-id="${esc(m.id)}">Arrêter</button>
+        </div></div>`).join('')
+        + (this._libre() ? `<div class="min-nouveau"><h3>Nouveau minuteur</h3><div class="puces">${[60, 180, 300, 600, 900, 1200, 1800, 2700].map((s) => `<button class="pastille" data-act="min-lancer" data-s="${s}">${libelleDuree(s)}</button>`).join('')}</div></div>` : ms.length ? '' : '<p class="note" style="margin:0">Aucun minuteur disponible.</p>');
+    }
+    this._majCadrans(z, ms);
+  }
+
+  async _minuteurAction(b) {
+    const id = b.dataset.id, faire = b.dataset.do, svc = (s, d) => this._hass.callService('timer', s, { entity_id: id, ...d });
+    try {
+      if (faire === 'pause') await svc('pause');
+      else if (faire === 'reprise') await svc('start'); // sans durée : reprend
+      else if (faire === 'stop') await svc('cancel');
+      else await svc('change', { duration: (+faire < 0 ? '-' : '') + dureeHA(Math.abs(+faire)) }); // ± minutes sur un minuteur en cours
+    } catch (e) { this._message('Réglage impossible.'); }
+  }
+
+  async _lancerMinuteur(sec, nom) {
+    const libre = this._libre();
     if (!libre) return this._message('Les 3 minuteurs sont déjà utilisés.');
     this._reserves.add(libre); // deux touchers rapides ne doivent pas prendre le même minuteur
-    this._libelles[libre] = `Étape ${this._s.etape + 1}`;
+    this._libelles[libre] = nom || `Étape ${this._s.etape + 1}`;
     try { await this._hass.callService('timer', 'start', { entity_id: libre, duration: dureeHA(sec) }); }
     catch (e) { this._reserves.delete(libre); this._message('Minuteur non lancé.'); }
   }
@@ -1621,12 +1681,9 @@ class RecettesCard extends HTMLElement {
     else if (act === 'prec' && this._s.etape > 0) { this._s.etape--; ecrireSession(this._s); this._majEtape(); }
     else if (act === 'suiv') { if (this._s.etape < r.etapes.length - 1) { this._s.etape++; ecrireSession(this._s); this._majEtape(); } else { ecrireSession(null); this._fiche(r, this._n); if (this._c.congelateur) this._congeler(r); } }
     else if (act === 'minuteur') this._lancerMinuteur(+b.dataset.s);
-    else if (act === 'annuler') {
-      const id = b.dataset.id;
-      if (this._confirme === id) { this._confirme = null; this._hass.callService('timer', 'cancel', { entity_id: id }).catch(() => {}); }
-      else { this._confirme = id; clearTimeout(this._confirmeT); this._confirmeT = setTimeout(() => { this._confirme = null; this._majChips(); }, 4000); }
-      this._majChips();
-    }
+    else if (act === 'minuteurs') this._ouvrirMinuteurs();
+    else if (act === 'min') this._minuteurAction(b);
+    else if (act === 'min-lancer') this._lancerMinuteur(+b.dataset.s, 'Minuteur');
   }
 }
 
