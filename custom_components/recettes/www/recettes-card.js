@@ -308,7 +308,7 @@ lum-halo.fin{opacity:0}
 .go>lum-halo,.suiv>lum-halo,.actif>lum-halo,.puces [aria-pressed="true"]>lum-halo{background:radial-gradient(circle 180px at var(--x) var(--y),rgba(255,255,255,.34),rgba(255,255,255,.12) 50%,transparent)}
 input.presse,textarea.presse{background-image:radial-gradient(circle 220px at var(--x) var(--y),rgba(255,255,255,.7),rgba(255,255,255,.32) 45%,rgba(110,120,150,.06))}
 .cherche{transition:transform 160ms cubic-bezier(.23,1,.32,1)}
-.presse,.presse:active{transform:scale(1.05)}.go.presse,.go.presse:active,.nav button.presse:active{transform:scale(1.02)}input.presse,textarea.presse{transform:none}
+.presse,.presse:active{transform:scale(1.05)}.go.presse,.go.presse:active,.nav button.presse:active{transform:scale(1.02)}input.presse,textarea.presse,input.presse:active,textarea.presse:active{transform:none}
 .pages{touch-action:none}.pages.tire button{transform:none!important}
 .envol{position:absolute;z-index:4;pointer-events:none;background:#dfe3e8 center/cover no-repeat;transform-origin:0 0}
 .succes{position:absolute;left:50%;top:50%;width:120px;height:120px;margin:-60px;z-index:7;display:flex;align-items:center;justify-content:center;border-radius:34px;color:#1f8f47;background:rgba(255,255,255,.82);-webkit-backdrop-filter:blur(30px) saturate(1.8);backdrop-filter:blur(30px) saturate(1.8);box-shadow:0 20px 60px rgba(31,38,68,.22);pointer-events:none;animation:succes 1.3s both}
