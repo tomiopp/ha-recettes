@@ -270,7 +270,7 @@ h1{margin:0;font-size:46px;line-height:1.05;font-weight:800;letter-spacing:-.02e
 .mini{display:flex;flex-direction:column;text-align:left;padding:0;border-radius:16px;overflow:hidden;background:#fff}
 .mini .img{aspect-ratio:1;background:#dfe3e8 center/cover no-repeat}
 .mini span{margin:8px 10px 10px;font-size:14px;font-weight:600;line-height:1.25;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
-.grille-creneaux{display:grid;grid-template-columns:150px 1fr 1fr;gap:8px 10px;align-items:center}
+.plan-sem{display:flex;flex-direction:column;gap:10px}.plan-fl{align-self:center;gap:8px}.plan-titre{margin:0;text-align:center;font-size:17px;font-weight:700}.grille-creneaux{display:grid;grid-template-columns:150px 1fr 1fr;gap:8px 10px;align-items:center}
 .grille-creneaux b{font-size:16px}
 .grille-creneaux button{min-height:52px;border-radius:14px;padding:6px 14px;text-align:left;background:#fff;font-weight:600;font-size:15px;display:flex;align-items:center;gap:8px}
 .grille-creneaux button[disabled]{background:rgba(0,0,0,.04);color:var(--t3);font-weight:500}
@@ -803,8 +803,8 @@ class RecettesCard extends HTMLElement {
 
   // ---- Planning : calendrier local HA, un évènement par repas ----
   // Description de l'évènement : « recette:<id> [parts:N] [congele] » (congele : le repas vient du congélateur) ou « restes:<id> » ; sinon texte libre (Pizza, Resto).
-  async _chargerSemaine() {
-    const auj = new Date(); auj.setHours(0, 0, 0, 0); const l = this._lundi || auj; // la semaine affichée et aujourd'hui
+  async _chargerSemaine(lundi) {
+    const auj = new Date(); auj.setHours(0, 0, 0, 0); const l = lundi || this._lundi || auj; // la semaine affichée et aujourd'hui
     const d = new Date(Math.min(auj, l)); d.setDate(d.getDate() - 3); // 3 jours avant : pour proposer les restes
     const f = new Date(Math.max(auj, l)); f.setDate(f.getDate() + 7 + 28); // 4 semaines de plus : les flèches s'affichent sans attendre le réseau
     this._fin = f;
@@ -1115,11 +1115,30 @@ class RecettesCard extends HTMLElement {
     const vue = this._vue;
     try { await this._chargerSemaine(); } catch (err) { this._message('Planning indisponible.'); return; }
     if (this._vue !== vue || this._r !== r) return;
-    const jours = [...Array(7)].map((_, i) => { const d = new Date(); d.setDate(d.getDate() + i); return d; });
-    this._modal(`Planifier · ${r.nom}`, `<div class="grille-creneaux">${jours.map((d, i) => `<b>${i ? majuscule(i18nJour(d)) + ' ' + d.getDate() : "Aujourd'hui"}</b>${['midi', 'soir'].map((cr) => {
-      const e = this._repas.find((x) => x.jour === cleJour(d) && x.creneau === cr);
-      return e ? `<button disabled>${CRENEAUX[cr][2]} · ${esc(e.titre)}</button>` : `<button data-act="poser-ici" data-jour="${cleJour(d)}" data-cr="${cr}">${svg(I.agenda, 18)}${CRENEAUX[cr][2]}</button>`;
-    }).join('')}`).join('')}</div>`);
+    this._planSem = lundiDe(new Date()); // la semaine en cours, de lundi à dimanche
+    this._modal(`Planifier · ${r.nom}`, '<div class="plan-sem"></div>');
+    this._majPlanSem();
+  }
+
+  // Une semaine de lundi à dimanche ; ↑ et ↓ changent de semaine (pas de retour avant la semaine en cours, les jours passés sont grisés).
+  _majPlanSem() {
+    const z = this._calque.querySelector('.plan-sem'); if (!z) return;
+    const auj = cleJour(new Date()), ecart = Math.round((this._planSem - lundiDe(new Date())) / 604800000);
+    const fl = (d, icone, lib) => `<button class="pastille plan-fl" data-act="plan-sem" data-d="${d}" aria-label="${lib}" ${d < 0 && ecart <= 0 ? 'disabled' : ''}>${svg(icone, 20, 2.2)}${lib}</button>`;
+    z.innerHTML = `${fl(-1, I.fhaut, 'Semaine précédente')}<p class="plan-titre">${plage(this._planSem)}</p><div class="grille-creneaux">${joursDe(this._planSem).map((d) => `<b>${cleJour(d) === auj ? "Aujourd'hui" : majuscule(i18nJour(d)) + ' ' + d.getDate()}</b>${['midi', 'soir'].map((cr) => {
+      const k = cleJour(d), e = this._repas.find((x) => x.jour === k && x.creneau === cr);
+      return k < auj ? `<button disabled>${CRENEAUX[cr][2]}</button>` : e ? `<button disabled>${CRENEAUX[cr][2]} · ${esc(e.titre)}</button>` : `<button data-act="poser-ici" data-jour="${k}" data-cr="${cr}">${svg(I.agenda, 18)}${CRENEAUX[cr][2]}</button>`;
+    }).join('')}`).join('')}</div>${fl(1, I.fbas, 'Semaine suivante')}`;
+  }
+
+  async _changerPlanSem(delta) {
+    const l = new Date(this._planSem); l.setDate(l.getDate() + 7 * delta);
+    if (l < lundiDe(new Date())) return;
+    this._planSem = l; this._majPlanSem(); // la semaine s'affiche tout de suite, le calendrier suit si elle dépasse ce qui est chargé
+    const fin = new Date(l); fin.setDate(fin.getDate() + 7);
+    if (this._fin && fin <= this._fin) return;
+    try { await this._chargerSemaine(new Date(Math.max(l, this._lundi || 0))); } catch (err) { return this._message('Planning indisponible.'); }
+    if (this._planSem === l) this._majPlanSem();
   }
 
   // ---- Courses : liste HA (Alexa), noms courts, sans doublon ----
@@ -1671,6 +1690,7 @@ class RecettesCard extends HTMLElement {
     else if (act === 'congel-moins' || act === 'congel-plus') { this._k = Math.min(20, Math.max(1, this._k + (act === 'congel-plus' ? 1 : -1))); this._calque.querySelector('.parts span').textContent = this._k; }
     else if (act === 'congel-ok') this._congelOk();
     else if (act === 'planning') this._planning(r);
+    else if (act === 'plan-sem') this._changerPlanSem(+b.dataset.d);
     else if (act === 'idees') this._idees();
     else if (act === 'envie') { const k = b.dataset.k; this._envies.has(k) ? this._envies.delete(k) : this._envies.add(k); b.setAttribute('aria-pressed', String(this._envies.has(k))); }
     else if (act === 'proposer') this._proposer();

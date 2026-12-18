@@ -885,6 +885,32 @@ test('menu : en-tête du planning rempli avant la réponse du calendrier, pastil
   assert.strictEqual(sh.querySelectorAll('.pages i').length, 1);
 });
 
+test('fiche : « Planning » montre une semaine lundi → dimanche, ↑ ↓ changent de semaine, le calendrier suit au-delà du chargé', async () => {
+  const ws = [], urls = [], cle = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  const m = monter(async () => ({ response: { recettes: [RECETTE] } }), { calendrier: 'calendar.repas' }, { callApi: async (mt, u) => { urls.push(u); return []; }, callWS: async (x) => { ws.push(x); return {}; } });
+  await attendre(); await attendre();
+  const sh = m.carte.shadowRoot, lundi = new Date(); lundi.setHours(0, 0, 0, 0); lundi.setDate(lundi.getDate() - ((lundi.getDay() + 6) % 7));
+  sh.querySelector('[data-act="p-recettes"]').click(); await attendre(); sh.querySelector('[data-act="fiche"]').click();
+  sh.querySelector('[data-act="planning"]').click(); await attendre(); await attendre();
+  assert.strictEqual(sh.querySelectorAll('.plan-sem .grille-creneaux b').length, 7); // lundi → dimanche, toujours 7 jours
+  assert.match(sh.querySelector('.grille-creneaux b').textContent, /^(Lundi \d+|Aujourd'hui)$/);
+  assert.ok(sh.querySelector('[data-act="plan-sem"][data-d="-1"]').disabled); // pas de retour avant la semaine en cours
+  assert.strictEqual(sh.querySelectorAll('.grille-creneaux button').length, 14); // 7 jours × midi et soir
+  const titre0 = sh.querySelector('.plan-titre').textContent, avant = urls.length;
+  sh.querySelector('[data-act="plan-sem"][data-d="1"]').click(); await attendre();
+  const suivante = new Date(lundi); suivante.setDate(suivante.getDate() + 7);
+  assert.notStrictEqual(sh.querySelector('.plan-titre').textContent, titre0);
+  assert.strictEqual(sh.querySelector('[data-act="poser-ici"]').dataset.jour, cle(suivante)); // semaine suivante : rien de grisé, 1er créneau = lundi midi
+  assert.ok(!sh.querySelector('[data-act="plan-sem"][data-d="-1"]').disabled);
+  assert.strictEqual(urls.length, avant); // encore dans ce qui est chargé : pas de nouvel appel
+  for (let i = 0; i < 6; i++) { sh.querySelector('[data-act="plan-sem"][data-d="1"]').click(); await attendre(); }
+  assert.ok(urls.length > avant); // au-delà : le calendrier est relu
+  sh.querySelector('[data-act="plan-sem"][data-d="-1"]').click(); sh.querySelector('[data-act="plan-sem"][data-d="-1"]').click();
+  sh.querySelector('[data-act="poser-ici"]').click(); await attendre();
+  const dt = new Date(ws.find((x) => x.type === 'calendar/event/create').event.dtstart), attendue = new Date(lundi); attendue.setDate(attendue.getDate() + 7 * 5);
+  assert.strictEqual(cle(dt), cle(attendue)); // le créneau choisi est bien dans la semaine affichée (5 semaines plus loin)
+});
+
 test('menu : un seul nœud permanent, suit la page, masqué sans en-tête de page, pastille replacée au retour', async () => {
   const m = monter(async () => ({ response: { recettes: [RECETTE] } }), { calendrier: 'calendar.repas', congelateur: 'todo.c', chez_moi: 'todo.cm' }, { callApi: async () => [] });
   await attendre(); await attendre();
