@@ -58,7 +58,7 @@ def test_fusion_champ_obligatoire_a_none_refuse():
 def test_cuisine_emoji_et_etapes_des_ingredients():
     r = modele.valider({**MINIMALE, "cuisine": " Italienne ", "etapes": ["A.", "B."],
                         "ingredients": [{"texte": "2 carottes", "court": "carottes", "emoji": "🥕", "etapes": [2, 1, 2]}, "sel"]})
-    assert r["cuisine"] == "Italienne"
+    assert r["cuisine"] == ["Italienne"]  # une cuisine seule devient une liste
     assert r["ingredients"][0]["emoji"] == "🥕" and r["ingredients"][0]["etapes"] == [1, 2]
     assert "emoji" not in r["ingredients"][1] and "etapes" not in r["ingredients"][1]  # facultatifs
 
@@ -104,3 +104,9 @@ def test_profil_et_effort_valeurs_fermees_et_facultatives():
     for champ in ("profil", "effort"):
         with pytest.raises(vol.Invalid):
             modele.valider({**MINIMALE, champ: "autre"})
+
+
+def test_plusieurs_cuisines():
+    assert modele.valider({**MINIMALE, "cuisine": [" Italienne ", "Française", "Italienne"]})["cuisine"] == ["Italienne", "Française"]
+    with pytest.raises(vol.Invalid):
+        modele.valider({**MINIMALE, "cuisine": []})

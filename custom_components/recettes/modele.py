@@ -48,6 +48,11 @@ def _ingredient(valeur):
     return ing
 
 
+def _liste(valeur):
+    """Une cuisine seule (ancien format, texte) devient une liste d'une cuisine."""
+    return [valeur] if isinstance(valeur, str) else valeur
+
+
 def _sans_doublon(liste: list) -> list:
     return list(dict.fromkeys(liste))
 
@@ -67,7 +72,7 @@ RECETTE = vol.Schema(
         vol.Optional("tags", default=list): vol.All([NOM], _sans_doublon),
         # Liste vide = toute l'année.
         vol.Optional("saisons", default=list): vol.All([vol.In(SAISONS)], _sans_doublon),
-        vol.Optional("cuisine"): vol.All(str, vol.Strip, vol.Length(min=1, max=40)),
+        vol.Optional("cuisine"): vol.All(_liste, [vol.All(str, vol.Strip, vol.Length(min=1, max=40))], _sans_doublon, vol.Length(min=1, max=6)),
         vol.Optional("profil"): vol.In(PROFILS),
         vol.Optional("effort"): vol.In(EFFORTS),
         vol.Optional("notes"): TEXTE,

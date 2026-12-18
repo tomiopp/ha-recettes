@@ -70,6 +70,15 @@ Règles de goût exprimées par l'utilisateur. Chaque commentaire garde la date 
 - **Dans « Chez moi », un bouton orange écrit « N recette(s) » et déplie juste les noms des recettes concernées.**
   Pourquoi : une seule information par ligne (pas de compteur en double), lisible d'un coup d'œil. Il ne coche pas la ligne.
 
+## Fiche recette
+
+- **Les étiquettes (type, personnes, cuisines, saisons) sont en haut à droite de la fiche, avec un bouton « Modifier ».**
+  Pourquoi : on les voit et on les change là où on regarde la recette ; les tags libres restent sous le titre.
+- **La fiche s'ouvre sur les parts de la recette (« recette pour X »), pas sur le nombre de convives.**
+  Pourquoi : les quantités affichées sont celles écrites par la recette ; − et + les adaptent.
+- **« Supprimer la recette » est dans la fenêtre « Étiquettes », en un toucher, avec « Annuler » pendant 5 s.**
+  Pourquoi : la recette n'est effacée du module (photo et vidéo comprises) qu'à la fin des 5 s ; avant, rien n'est perdu.
+
 ## Libellés
 
 - **Chaque filtre a un visuel et un libellé précis (« Type de plat », pas « Type »).**

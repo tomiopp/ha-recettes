@@ -62,9 +62,10 @@ ajouter:
           max: 1440
           unit_of_measurement: min
     cuisine:
-      example: "Italienne"
+      example: '["Italienne", "Française"]'
       selector:
         text:
+          multiple: true
     tags:
       selector:
         text:
@@ -169,9 +170,10 @@ modifier:
           max: 1440
           unit_of_measurement: min
     cuisine:
-      example: "Italienne"
+      example: '["Italienne", "Française"]'
       selector:
         text:
+          multiple: true
     tags:
       selector:
         text:

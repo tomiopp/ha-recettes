@@ -9,6 +9,8 @@ const SEUIL_FILTRES = 12; // en dessous, pas de filtre : la bibliothèque doit r
 const CLE_FILTRE = 'recettes-filtre';
 // Saisons à la française : déc.-fév. hiver, mars-mai printemps, juin-août été, sept.-nov. automne.
 const saisonDuMois = (m) => ['hiver', 'hiver', 'printemps', 'printemps', 'printemps', 'ete', 'ete', 'ete', 'automne', 'automne', 'automne', 'hiver'][m];
+const cuisinesDe = (r) => [].concat(r.cuisine || []); // une liste ; une ancienne recette garde un simple texte
+const puceEt = (g, v, lib, on) => `<button type="button" class="pastille" data-act="et-bascule" data-g="${g}" data-v="${esc(v)}" aria-pressed="${!!on}">${esc(lib)}</button>`;
 const sansAccent = (t) => String(t || '').toLowerCase().replace(/œ/g, 'oe').replace(/æ/g, 'ae').normalize('NFD').replace(/[\u0300-\u036f]/g, '');
 // Quantités : seul le nombre en tête de ligne (entier, virgule, fraction, fourchette « 120 à 150 ») est multiplié.
 // shortcut: « une pincée », « un oignon » et les nombres entre parenthèses restent tels quels ; les quantités des étapes aussi.
@@ -159,7 +161,7 @@ button{transition:transform 160ms cubic-bezier(.23,1,.32,1)}button:active{transf
 button:focus-visible{outline:3px solid #0A84FF;outline-offset:2px}
 .pastille{height:44px;padding:0 16px;border-radius:22px;display:inline-flex;align-items:center;gap:8px;background:rgba(255,255,255,.72);-webkit-backdrop-filter:blur(20px);backdrop-filter:blur(20px);font-weight:600;font-size:15px}
 .rond{width:44px;height:44px;padding:0;justify-content:center}
-.saison{height:30px;padding:0 12px;border-radius:15px;display:inline-flex;align-items:center;font-size:13px;font-weight:700}
+.etiq{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px}.pastille.petite{height:30px;padding:0 12px;font-size:13px}.saison{height:30px;padding:0 12px;border-radius:15px;display:inline-flex;align-items:center;font-size:13px;font-weight:700}
 h1{margin:0;font-size:46px;line-height:1.05;font-weight:800;letter-spacing:-.02em}
 .centre{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;font-size:18px;color:var(--t2);text-align:center;padding:40px}
 /* liste */
@@ -422,7 +424,7 @@ class RecettesCard extends HTMLElement {
       else if (e.target.matches('.cherche-m')) this._majMini(e.target.value);
     });
     this._page.addEventListener('change', (e) => { if (e.target.matches && e.target.matches('.article input')) { if (this._choixC) this._choixC[e.target.value] = e.target.checked; this._majPied(); } });
-    this._page.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.matches && e.target.matches('.libre input:not(.cherche-m)')) { if (e.target.classList.contains('chez-in')) this._chezAjouter(); else if (e.target.classList.contains('libre-in')) this._libreAjouter(); else this._poserLibre(); } });
+    this._page.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.matches && e.target.matches('.libre input:not(.cherche-m)')) { if (e.target.classList.contains('chez-in')) this._chezAjouter(); else if (e.target.classList.contains('libre-in')) this._libreAjouter(); else if (e.target.classList.contains('et-nv')) this._etCuisine(); else this._poserLibre(); } });
     this._page.addEventListener('keydown', (e) => { if (e.key === 'Escape') this._derouler(null); });
     this._page.addEventListener('pointerdown', (e) => {
       if (this._vue === 'cuisine') this._eveil(true);
@@ -460,7 +462,8 @@ class RecettesCard extends HTMLElement {
     try {
       const rep = await this._hass.callService('recettes', 'lister', {}, undefined, false, true);
       const sur = (u) => (/^\/local\/recettes\/[0-9a-f]{16}\.(webp|jpg|mp4)$/.test(u || '') ? u : undefined); // adresses du module seulement
-      this._recettes = ((rep && rep.response && rep.response.recettes) || []).map((r) => ({ ...r, photo: sur(r.photo), video: sur(r.video) }));
+      const sup = this._retrait && this._retrait.e.suppr;
+      this._recettes = ((rep && rep.response && rep.response.recettes) || []).filter((r) => !sup || r.id !== sup.id).map((r) => ({ ...r, photo: sur(r.photo), video: sur(r.video) }));
     } catch (err) {
       this._recettes = null;
       this._afficher(`<div class="centre"><b style="color:var(--t);font-size:22px">Recettes indisponibles</b><span>Le module Recettes ne répond pas.</span><button class="pastille verre" data-act="recharger">${svg(I.rafraichir)}Réessayer</button></div>`);
@@ -638,14 +641,21 @@ class RecettesCard extends HTMLElement {
     return (r.saisons || []).map((s) => { const t = TEINTE_SAISON[s] || ['rgba(0,0,0,.06)', '#3a3f47']; return `<span class="saison" style="background:${t[0]};color:${t[1]}">${SAISONS[s] || esc(s)}</span>`; }).join('');
   }
 
+  // « Type » et « personne » vivent dans `tags` (reconnus par leur nom) ; les autres tags restent libres.
+  _rangerTags(r) {
+    const t = r.tags || [], estPers = (x) => this._personnes().some((p) => sansAccent(p) === sansAccent(x)), type = t.find((x) => Object.hasOwn(TYPES, sansAccent(x)));
+    return { type, pers: t.filter(estPers), autres: t.filter((x) => x !== type && !estPers(x)) };
+  }
+
   _etiquettes(r) {
-    return (r.cuisine ? `<span class="saison" style="background:rgba(0,0,0,.07);color:#3a3f47">${esc(r.cuisine)}</span>` : '') + this._saisons(r);
+    const { type, pers } = this._rangerTags(r), gris = (t) => `<span class="saison" style="background:rgba(0,0,0,.07);color:#3a3f47">${esc(t)}</span>`;
+    return [type ? gris(TYPES[sansAccent(type)]) : '', ...pers.map(gris), ...cuisinesDe(r).map(gris)].join('') + this._saisons(r);
   }
 
   // Cuisines présentes, les plus fréquentes d'abord ; le filtre choisi qui n'existe plus retombe sur « Toutes ».
   _cuisines() {
     const m = new Map();
-    for (const r of this._recettes) if (r.cuisine) m.set(r.cuisine, (m.get(r.cuisine) || 0) + 1);
+    for (const r of this._recettes) for (const c of cuisinesDe(r)) m.set(c, (m.get(c) || 0) + 1);
     return [...m].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], 'fr')).map((x) => x[0]);
   }
   _cuisineActive() { const cs = this._cuisines(); return this._recettes.length >= SEUIL_FILTRES && cs.length >= 2 && cs.includes(this._cuisineF) ? this._cuisineF : 'tout'; } // même condition que la rangée de pastilles
@@ -720,10 +730,10 @@ class RecettesCard extends HTMLElement {
   // Recherche : nom, ingrédients et étiquettes, tous les mots, sans accents ; elle ignore le filtre de saison.
   _visibles() {
     const mots = sansAccent(this._recherche).split(/\s+/).filter(Boolean), rs = this._recettes;
-    if (mots.length) return rs.filter((r) => { const t = sansAccent([r.nom, r.cuisine || '', ...(r.tags || []), ...r.ingredients.map((i) => i.texte)].join(' ')); return mots.every((m) => t.includes(m)); });
+    if (mots.length) return rs.filter((r) => { const t = sansAccent([r.nom, ...cuisinesDe(r), ...(r.tags || []), ...r.ingredients.map((i) => i.texte)].join(' ')); return mots.every((m) => t.includes(m)); });
     const f = rs.length < SEUIL_FILTRES ? 'tout' : this._filtre, c = this._cuisineActive(), t = rs.length < SEUIL_FILTRES ? 'tout' : this._typeF;
     const p = this._persActive();
-    return rs.filter((r) => (p === 'tout' || (r.tags || []).some((x) => sansAccent(x) === sansAccent(p))) && (t === 'tout' || (r.tags || []).some((x) => sansAccent(x) === t)) && (f === 'tout' || !(r.saisons || []).length || r.saisons.includes(f)) && (c === 'tout' || r.cuisine === c)); // « toute l'année » va avec chaque saison
+    return rs.filter((r) => (p === 'tout' || (r.tags || []).some((x) => sansAccent(x) === sansAccent(p))) && (t === 'tout' || (r.tags || []).some((x) => sansAccent(x) === t)) && (f === 'tout' || !(r.saisons || []).length || r.saisons.includes(f)) && (c === 'tout' || cuisinesDe(r).includes(c))); // « toute l'année » va avec chaque saison
   }
 
   _majGrille() {
@@ -748,7 +758,7 @@ class RecettesCard extends HTMLElement {
       <button class="tuile verre" data-act="fiche" data-id="${esc(r.id)}">
         <div class="img" style="${r.photo ? `background-image:url('${esc(r.photo)}')` : ''}"></div>
         <div class="txt"><span class="nom">${esc(r.nom)}</span>
-        <span class="meta">${[(r.preparation_min || 0) + (r.cuisson_min || 0) ? minutes((r.preparation_min || 0) + (r.cuisson_min || 0)) : '', esc(r.cuisine || '')].filter(Boolean).join(' · ')}</span></div>
+        <span class="meta">${[(r.preparation_min || 0) + (r.cuisson_min || 0) ? minutes((r.preparation_min || 0) + (r.cuisson_min || 0)) : '', esc(cuisinesDe(r).join(', '))].filter(Boolean).join(' · ')}</span></div>
       </button>`).join('')
       : cherche ? `<div class="vide">Aucune recette pour « ${esc(cherche)} »<button class="pastille" data-act="effacer">Effacer la recherche</button></div>`
         : `<div class="vide">Aucune recette avec ces filtres<button class="pastille" data-act="tout-filtres">Voir tout</button></div>`;
@@ -1030,7 +1040,7 @@ class RecettesCard extends HTMLElement {
   _majMini(q) {
     const g = this._calque.querySelector('.mini-grille'); if (!g) return;
     const mots = sansAccent(q).split(/\s+/).filter(Boolean), ici = saisonDuMois(new Date().getMonth());
-    const rs = this._recettes.filter((r) => { const t = sansAccent([r.nom, r.cuisine || '', ...(r.tags || []), ...r.ingredients.map((i) => i.texte)].join(' ')); return mots.every((m) => t.includes(m)); })
+    const rs = this._recettes.filter((r) => { const t = sansAccent([r.nom, ...cuisinesDe(r), ...(r.tags || []), ...r.ingredients.map((i) => i.texte)].join(' ')); return mots.every((m) => t.includes(m)); })
       .sort((a, b) => Number(b.saisons && b.saisons.includes(ici)) - Number(a.saisons && a.saisons.includes(ici))); // de saison d'abord
     g.innerHTML = rs.length ? rs.map((r) => `<button class="mini" data-act="poser-recette" data-id="${esc(r.id)}"><div class="img" style="${r.photo ? `background-image:url('${r.photo}')` : ''}"></div><span>${esc(r.nom)}</span></button>`).join('')
       : `<p class="note" style="margin:0">Aucune recette pour « ${esc(q.trim())} »</p>`;
@@ -1386,7 +1396,61 @@ class RecettesCard extends HTMLElement {
     this._majCommandes();
   }
 
-  _defaut(r) { return r.parts ? this._c.convives || r.parts : null; } // pour combien on cuisine, sauf indication du planning
+  _etiquettesEditer(r) {
+    const { type, pers, autres } = this._rangerTags(r), cuis = cuisinesDe(r), toutes = [...new Set([...this._cuisines(), ...cuis])];
+    this._et = { id: r.id, autres };
+    this._modal(`Étiquettes · ${r.nom}`, `
+      <div><h3>Saison</h3><div class="puces">${Object.entries(SAISONS).map(([k, l]) => puceEt('saisons', k, l, (r.saisons || []).includes(k))).join('')}</div></div>
+      <div><h3>Cuisine</h3><div class="puces cuis">${toutes.map((c) => puceEt('cuisine', c, c, cuis.includes(c))).join('')}</div>
+        <div class="libre" style="margin-top:10px"><input class="et-nv" type="text" maxlength="40" placeholder="Autre cuisine" aria-label="Ajouter une cuisine" enterkeyhint="done" autocomplete="off"><button class="pastille" data-act="et-cuisine">Ajouter</button></div></div>
+      <div><h3>Type</h3><div class="puces">${Object.entries(TYPES).map(([k, l]) => puceEt('type', l, l, type && sansAccent(type) === k)).join('')}</div></div>
+      ${this._personnes().length ? `<div><h3>Personne</h3><div class="puces">${this._personnes().map((p) => puceEt('pers', p, p, pers.some((x) => sansAccent(x) === sansAccent(p)))).join('')}</div></div>` : ''}
+      <p class="m-err" role="alert" style="margin:0"></p>`,
+      `<div class="pied"><button class="pastille annuler" data-act="recette-suppr">Supprimer la recette</button><span class="info"></span><button class="go" data-act="et-ok">Enregistrer</button></div>`);
+  }
+
+  _etBascule(b) {
+    const on = b.getAttribute('aria-pressed') !== 'true';
+    if (b.dataset.g === 'type') for (const x of this._calque.querySelectorAll('[data-g="type"]')) x.setAttribute('aria-pressed', 'false'); // un seul type
+    b.setAttribute('aria-pressed', String(on));
+  }
+
+  _etCuisine() {
+    const i = this._calque.querySelector('.et-nv'), v = i.value.trim().replace(/\s+/g, ' '); if (!v) return;
+    const z = this._calque.querySelector('.cuis'), deja = [...z.children].find((x) => sansAccent(x.dataset.v) === sansAccent(v));
+    if (deja) deja.setAttribute('aria-pressed', 'true'); else z.insertAdjacentHTML('beforeend', puceEt('cuisine', v, v, true));
+    i.value = ''; i.focus();
+  }
+
+  async _etEnregistrer() {
+    const q = (g) => [...this._calque.querySelectorAll(`[data-g="${g}"][aria-pressed="true"]`)].map((x) => x.dataset.v), err = this._calque.querySelector('.m-err'), b = this._calque.querySelector('[data-act="et-ok"]');
+    const cuisine = q('cuisine'), data = { id: this._et.id, saisons: q('saisons'), cuisine: cuisine.length ? cuisine : null, tags: [...this._et.autres, ...q('type'), ...q('pers')] }; // null : plus de cuisine
+    b.disabled = true; b.textContent = 'Enregistrement…'; err.textContent = '';
+    try { await this._hass.callService('recettes', 'modifier', data, undefined, false, true); } catch (e) { b.disabled = false; b.textContent = 'Enregistrer'; err.textContent = (e && e.message) || 'Enregistrement impossible.'; return; }
+    const r = this._recettes.find((x) => x.id === data.id);
+    if (r) { r.saisons = data.saisons; r.tags = data.tags; if (cuisine.length) r.cuisine = cuisine; else delete r.cuisine; }
+    this._fermerModal();
+    if (r && this._vue === 'fiche') this._fiche(r, this._n);
+    this._message('Étiquettes enregistrées');
+  }
+
+  // Une recette supprimée disparaît tout de suite, mais n'est effacée du module qu'après 5 s : « Annuler » la rend sans rien perdre (photo, vidéo).
+  _supprimerRecette() {
+    const r = this._recettes.find((x) => x.id === this._et.id); if (!r) return;
+    this._fermerModal();
+    const rang = this._recettes.indexOf(r);
+    this._recettes = this._recettes.filter((x) => x !== r);
+    if (this._origine === 'semaine' && this._c.calendrier) this._semaine(true); else this._liste();
+    this._proposerAnnulation({ suppr: r, rang }, Promise.resolve(true), 'Recette supprimée');
+  }
+
+  _validerSuppr() {
+    const r = this._retrait && this._retrait.e.suppr; if (!r) return;
+    this._retrait = null;
+    this._hass.callService('recettes', 'supprimer', { id: r.id }).catch(() => { this._recettes = [...this._recettes, r]; this._message('Suppression impossible : la recette reste.'); });
+  }
+
+  _defaut(r) { return r.parts || null; } // « recette pour X » : on ouvre sur X parts (le planning peut en imposer d'autres)
   _suffixe(n) { return n ? ` parts:${n}` : ''; }
   _mise(r, n) { return n && r.parts && n !== r.parts ? { ...r, ingredients: r.ingredients.map((i) => ({ ...i, texte: echelle(i.texte, n / r.parts) })) } : r; }
 
@@ -1416,8 +1480,8 @@ class RecettesCard extends HTMLElement {
         ${r.video ? this._commandes() : ''}
       </div>
       <div class="droite">
-        <div class="ligne"><span>${src ? `<span class="src">${src}</span>` : ''}</span><span style="display:flex;gap:8px">${this._etiquettes(r)}</span></div>
-        <div><h1>${esc(r.nom)}</h1>${(r.tags || []).length ? `<p class="sous">${r.tags.map(esc).join(' · ')}</p>` : ''}</div>
+        <div class="ligne"><span>${src ? `<span class="src">${src}</span>` : ''}</span><span class="etiq">${this._etiquettes(r)}<button class="pastille petite" data-act="etiquettes" aria-label="Modifier les étiquettes de la recette">Modifier</button></span></div>
+        <div><h1>${esc(r.nom)}</h1>${this._rangerTags(r).autres.length ? `<p class="sous">${this._rangerTags(r).autres.map(esc).join(' · ')}</p>` : ''}</div>
         <div class="infos verre">${infos.map(([k, v]) => (k === 'Parts' ? this._parts(r) : `<div><small>${k}</small><b>${esc(v)}</b></div>`)).join('')}</div>
         <div class="ingr verre"><h2>Ingrédients <span>· ${r.ingredients.length}</span></h2><ul>${m.ingredients.map((i) => `<li>${emoji(i)}<span>${esc(i.texte)}</span></li>`).join('')}</ul></div>
         <div class="actions">
@@ -1499,9 +1563,10 @@ class RecettesCard extends HTMLElement {
   // Pastilles des minuteurs en cours : seule partie mise à jour à chaque changement d'état et chaque seconde.
   _proposerAnnulation(e, fini, texte = 'Repas retiré') {
     const z = this._page.querySelector('.annulation');
+    this._validerSuppr(); // une suppression encore en attente est confirmée
     this._retrait = { e, fini };
     z.innerHTML = `<span>${esc(texte)}</span><button data-act="annuler-retrait">Annuler<span class="reste" aria-hidden="true">5</span></button>`; z.classList.add('on');
-    clearTimeout(this._finRetrait); this._finRetrait = setTimeout(() => this._oublierRetrait(), 5000);
+    clearTimeout(this._finRetrait); this._finRetrait = setTimeout(() => { this._validerSuppr(); this._oublierRetrait(); }, 5000);
     clearInterval(this._ticRetrait); let n = 5; this._ticRetrait = setInterval(() => { const s = z.querySelector('.reste'); if (s) s.textContent = --n; }, 1000); // le compte à rebours : 5, 4, 3…
   }
 
@@ -1513,6 +1578,7 @@ class RecettesCard extends HTMLElement {
   async _annulerRetrait() {
     const r = this._retrait; if (!r) return;
     this._oublierRetrait();
+    if (r.e.suppr) { this._recettes.splice(r.e.rang, 0, r.e.suppr); if (this._vue === 'liste') this._liste(); else if (this._vue === 'semaine') this._semaine(true); return; }
     if (!(await r.fini)) return; // le retrait a échoué : rien à remettre
     if (r.e.chez) {
       try { await this._hass.callService('todo', 'add_item', { item: r.e.chez }, { entity_id: this._c.chez_moi }); } catch (err) { return this._message('Impossible de remettre ce produit.'); }
@@ -1709,6 +1775,11 @@ class RecettesCard extends HTMLElement {
     else if (act === 'congel-moins' || act === 'congel-plus') { this._k = Math.min(20, Math.max(1, this._k + (act === 'congel-plus' ? 1 : -1))); this._calque.querySelector('.parts span').textContent = this._k; }
     else if (act === 'congel-ok') this._congelOk();
     else if (act === 'planning') this._planning(r);
+    else if (act === 'etiquettes') this._etiquettesEditer(this._r);
+    else if (act === 'et-bascule') this._etBascule(b);
+    else if (act === 'et-cuisine') this._etCuisine();
+    else if (act === 'et-ok') this._etEnregistrer();
+    else if (act === 'recette-suppr') this._supprimerRecette();
     else if (act === 'plan-sem') this._changerPlanSem(+b.dataset.d);
     else if (act === 'idees') this._idees();
     else if (act === 'envie') { const k = b.dataset.k; this._envies.has(k) ? this._envies.delete(k) : this._envies.add(k); b.setAttribute('aria-pressed', String(this._envies.has(k))); }

@@ -58,7 +58,7 @@ minuteurs: [timer.minuteur_recette_1, timer.minuteur_recette_2, timer.minuteur_r
 calendrier: calendar.repas          # facultatif : écran « Cette semaine » (midi / soir, 7 jours), calendrier local HA
 liste_courses: todo.liste_courses  # facultatif : bouton Courses (fiche et semaine), liste de tâches HA
 a_la_maison: [sel, poivre, huile]  # facultatif : ingrédients décochés par défaut
-convives: 3                        # facultatif : parts par défaut de la fiche, et écran Idées
+convives: 3                        # facultatif : nombre de convives de l'écran Idées (la fiche s'ouvre sur les parts de la recette)
 habituels: [lait, œufs, café]      # facultatif : proposés (décochés) dans les courses de la semaine, section « Produits habituels »
 # habituels: todo.habituels        # ou une liste HA : une flèche ↑ sur les produits « À acheter » les y ajoute, ↓ les retire
 congelateur: todo.congelateur      # facultatif : liste HA « un article = un repas congelé »
@@ -72,6 +72,8 @@ chez_moi: todo.chez_moi            # facultatif : liste HA « un article = un pr
 **Courses de la semaine** : une barre « Ajouter un produit à acheter » dans la section « À acheter » ajoute un produit tapé à la main (coché d'office, retirable par ×, même s'il est chez moi). Dans la section « Chez moi », chaque ligne affiche le nombre de recettes de la semaine qui en ont besoin ; le bouton chevron déplie les recettes concernées et la quantité demandée par chacune.
 
 **Congélateur** : si `congelateur` est donné, une page « Congélateur » à côté de Planning et Recettes liste les repas congelés (« Sorti » retire l'article).
+
+**Étiquettes et suppression** : sur la fiche, les étiquettes (type, personnes, cuisines, saisons) sont en haut à droite ; « Modifier » ouvre une fenêtre pour les changer (plusieurs cuisines et saisons possibles ; `cuisine` est une liste, un texte seul reste lu) et les enregistre via `recettes.modifier`. « Supprimer la recette », dans cette fenêtre, la retire aussitôt de l'écran ; le module ne l'efface (`recettes.supprimer`, photo et vidéo comprises) qu'après 5 s, et « Annuler » la rend intacte.
 
 **Restes** (écran Idées) : seulement pour les plats portant l'une des étiquettes `mijoté`, `gratin`, `sauce`, `curry`, `soupe` ou `ragoût` (viande grillée ou poêlée : non), et jamais pour `pâtes`. Une cuisson qui a ses restes est proposée pour 2 × `convives`.
 

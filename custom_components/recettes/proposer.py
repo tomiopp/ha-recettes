@@ -94,7 +94,7 @@ def consigne(recettes: list[dict], repas: list[dict], libres, lundi: date, aujou
     for r in pour_un_repas(recettes):
         total = (r.get("preparation_min") or 0) + (r.get("cuisson_min") or 0)
         lignes.append(" | ".join([
-            r["id"], r["nom"], r.get("cuisine", "?"), r.get("profil", "?"), r.get("effort", "?"),
+            r["id"], r["nom"], "/".join([r["cuisine"]] if isinstance(r.get("cuisine"), str) else r.get("cuisine") or ["?"]), r.get("profil", "?"), r.get("effort", "?"),
             f"{total} min" if total else "?", "/".join(r.get("saisons") or ["toute l'année"]),
             f"cuisinée il y a {(aujourdhui - derniere[r['id']]).days} j" if r["id"] in derniere else "pas faite depuis longtemps",
             ", ".join(i["court"] for i in r["ingredients"][:6]),

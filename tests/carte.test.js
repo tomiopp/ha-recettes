@@ -1015,6 +1015,54 @@ test('courses de la semaine : un produit dans deux recettes affiche les deux bes
   assert.strictEqual(l[0].querySelector('.d').textContent, '2 courgettes + 300 g de courgettes'); // les besoins des deux recettes, l'un après l'autre
 });
 
+test('fiche : « recette pour X » ouvre la fiche sur X parts, malgré les convives', async () => {
+  const plat = { ...PLAT, parts: 4, ingredients: [{ texte: '400 g de carottes', court: 'carottes' }] };
+  const m = monter(async () => ({ response: { recettes: [plat] } }), { convives: 6 });
+  await attendre(); await attendre();
+  const sh = m.carte.shadowRoot;
+  sh.querySelector('[data-act="fiche"]').click();
+  assert.match(sh.querySelector('.ingr ul').textContent, /^400 g de carottes/); // quantités d'origine
+  assert.strictEqual(sh.querySelector('.parts span').textContent, '4');
+  assert.doesNotMatch(sh.querySelector('.infos').textContent, /recette pour/);
+});
+
+test('fiche : étiquettes en haut à droite, modifiables (saisons, cuisines, type, personnes), enregistrées par le module', async () => {
+  const appels = [], plat = { ...PLAT, tags: ['Plat', 'mijoté', 'Thomas'], saisons: ['hiver'], cuisine: 'Italienne' };
+  const m = monter(async (d, s, data) => { appels.push([d, s, data]); return { response: { recettes: [plat] } }; }, { personnes: ['Thomas', 'Elodie'] });
+  await attendre(); await attendre();
+  const sh = m.carte.shadowRoot, haut = () => [...sh.querySelectorAll('.etiq .saison')].map((x) => x.textContent);
+  sh.querySelector('[data-act="fiche"]').click();
+  assert.deepStrictEqual(haut(), ['Plat', 'Thomas', 'Italienne', 'Hiver']); // type, personne, cuisine, saison
+  assert.strictEqual(sh.querySelector('.sous').textContent, 'mijoté'); // sous le titre : seulement les tags libres
+  sh.querySelector('[data-act="etiquettes"]').click();
+  const bascule = (g, v) => sh.querySelector(`[data-g="${g}"][data-v="${v}"]`).click();
+  bascule('saisons', 'printemps'); bascule('type', 'Dessert'); bascule('pers', 'Elodie');
+  assert.strictEqual(sh.querySelector('[data-g="type"][data-v="Plat"]').getAttribute('aria-pressed'), 'false'); // un seul type : « Dessert » remplace « Plat »
+  sh.querySelector('.et-nv').value = 'Française'; sh.querySelector('[data-act="et-cuisine"]').click(); // une seconde cuisine
+  sh.querySelector('[data-act="et-ok"]').click(); await attendre(); await attendre();
+  const mod = appels.find((a) => a[1] === 'modifier');
+  assert.deepStrictEqual(JSON.parse(JSON.stringify(mod[2])), { id: 'abc', saisons: ['hiver', 'printemps'], cuisine: ['Italienne', 'Française'], tags: ['mijoté', 'Dessert', 'Thomas', 'Elodie'] });
+  assert.deepStrictEqual(haut(), ['Dessert', 'Thomas', 'Elodie', 'Italienne', 'Française', 'Hiver', 'Printemps']); // la fiche est à jour sans recharger
+});
+
+test('recette supprimée : disparaît aussitôt, « Annuler » la rend, sinon le module l\'efface après 5 s', async () => {
+  const appels = [], deux = [PLAT, { ...PLAT, id: 'def', nom: 'Gratin' }];
+  const m = monter(async (d, s, data) => { appels.push([s, data]); return { response: { recettes: deux } }; });
+  await attendre(); await attendre();
+  const sh = m.carte.shadowRoot, tuiles = () => sh.querySelectorAll('[data-act="fiche"]').length, reel = m.w.setTimeout.bind(m.w);
+  m.w.setTimeout = (f, ms, ...a) => reel(f, ms === 5000 ? 20 : ms, ...a); // le délai de 5 s, accéléré
+  sh.querySelector('[data-act="fiche"]').click(); sh.querySelector('[data-act="etiquettes"]').click();
+  sh.querySelector('[data-act="recette-suppr"]').click(); await attendre();
+  assert.strictEqual(tuiles(), 1); assert.match(sh.querySelector('.annulation').textContent, /Recette supprimée/);
+  assert.ok(!appels.some((a) => a[0] === 'supprimer')); // rien n'est effacé pendant les 5 s
+  sh.querySelector('[data-act="annuler-retrait"]').click(); await attendre();
+  assert.strictEqual(tuiles(), 2); await new Promise((r) => reel(r, 60));
+  assert.ok(!appels.some((a) => a[0] === 'supprimer')); // annulé : jamais effacée
+  sh.querySelector('[data-act="fiche"]').click(); sh.querySelector('[data-act="etiquettes"]').click(); sh.querySelector('[data-act="recette-suppr"]').click();
+  await new Promise((r) => reel(r, 60));
+  assert.deepStrictEqual(appels.filter((a) => a[0] === 'supprimer').map((a) => a[1].id), [PLAT.id]); // non annulé : effacée du module
+});
+
 test('listes déroulantes : ouverture, fermeture, filtre par type', async () => {
   const rs = BIBLIO.map((r, i) => ({ ...r, tags: [i < 2 ? 'Entrée' : i < 3 ? 'dessert' : 'plat'] }));
   const m = monter(async () => ({ response: { recettes: rs } }));
