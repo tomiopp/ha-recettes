@@ -64,6 +64,22 @@ const AVATARS = {
     <path d="M31.500 33.500q-1.600 3 .9 3.600" fill="none" stroke="#98603c" stroke-width="1.100" stroke-linecap="round"/>
     <circle cx="23" cy="36.500" r="3" fill="#d2604f" opacity=".3"/><circle cx="41" cy="36.500" r="3" fill="#d2604f" opacity=".3"/>
     <path d="M26.500 39q3 .200 5.500 1 2.500-.800 5.500-1-1.500 4.500-5.500 4.500t-5.500-4.500z" fill="#a9443f"/>`),
+  // chignon châtain, sourire doux, gilet vert sauge
+  mamans: visage(boule('peau', '#ffe3cd', '#f1bf98', '#cf8f66') + boule('haut', '#a9dccd', '#58ab98', '#2f6f61') + boule('poil', '#b27a52', '#7c4c2b', '#4b2a15'),
+    `<circle cx="32" cy="7.500" r="6.500" fill="url(#poil)"/>
+    <ellipse cx="32" cy="27" rx="16.500" ry="19" fill="url(#poil)"/>
+    <path d="M9 66c2-13 12-18 23-18s21 5 23 18z" fill="url(#haut)"/>
+    <path d="M32 48v18" stroke="#2f6f61" stroke-width="1" opacity=".6"/><circle cx="28.500" cy="56" r="1" fill="#e9f6f1"/><circle cx="35.500" cy="56" r="1" fill="#e9f6f1"/>
+    <path d="M24 49q8 9 16 0" fill="none" stroke="#f7d98a" stroke-width="1.200" stroke-linecap="round"/><circle cx="32" cy="54" r="1.700" fill="#f2b84b"/>
+    <path d="M27 40h10v9c-2 3-8 3-10 0z" fill="#d89c74"/>
+    <ellipse cx="32" cy="30.500" rx="13.500" ry="15.500" fill="url(#peau)"/>
+    <circle cx="18.500" cy="36" r="1.300" fill="#f2b84b"/><circle cx="45.500" cy="36" r="1.300" fill="#f2b84b"/>
+    <path d="M18.500 30c-.5-11 6-17 13.500-17s14 6 13.500 17c-5-1-11-5-13.500-10-3 5-8 9-13.500 10z" fill="url(#poil)"/>
+    <path d="M22.500 27q3-1.800 6-.4M35.500 26.600q3-1.400 6 .4" fill="none" stroke="#5a3519" stroke-width="1.200" stroke-linecap="round"/>
+    ${yeux('#6a4424', 3, '#3a2412')}
+    <path d="M31.500 33.500q-1.600 3 .9 3.600" fill="none" stroke="#c98660" stroke-width="1.100" stroke-linecap="round"/>
+    <circle cx="22.500" cy="37" r="3" fill="#ee8d7d" opacity=".35"/><circle cx="41.500" cy="37" r="3" fill="#ee8d7d" opacity=".35"/>
+    <path d="M27 40q5 4.500 10 0" fill="none" stroke="#b0504a" stroke-width="1.500" stroke-linecap="round"/>`),
 };
 const TRIS = { az: ['A → Z', '🔤'], recent: ['Récentes', '🆕'], rapide: ['Plus rapides', '⚡'], oublie: ['Pas faites depuis longtemps', '🕰️', 'Oubliées'] }; // 3e : libellé court du bouton
 const tempsTotal = (r) => (r.preparation_min || 0) + (r.cuisson_min || 0);

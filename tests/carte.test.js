@@ -1143,6 +1143,16 @@ test('filtre par personne : noms donnés par la config, étiquettes des recettes
   assert.strictEqual(s.querySelectorAll('.tuile').length, 12);
 });
 
+test('filtre par personne : avatar « Mamans »', async () => {
+  const rs = Array.from({ length: 12 }, (_, i) => ({ ...RECETTE, id: 'm' + i, nom: 'M' + i, saisons: [], tags: ['plat', i < 3 ? 'Mamans' : 'Thomas'] }));
+  const m = monter(async () => ({ response: { recettes: rs } }), { personnes: ['Thomas', 'Mamans'] });
+  await attendre();
+  const s = m.carte.shadowRoot;
+  assert.ok(s.querySelector('[data-p="Mamans"] img'));
+  s.querySelector('[data-p="Mamans"]').click();
+  assert.strictEqual(s.querySelectorAll('.tuile').length, 3);
+});
+
 test('liste déroulante animée : masquée à la fin du fondu, rouvrable pendant la fermeture', async () => {
   const m = monter(async () => ({ response: { recettes: BIBLIO } }));
   const fins = [];
