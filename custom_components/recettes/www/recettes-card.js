@@ -171,7 +171,7 @@ h1{margin:0;font-size:46px;line-height:1.05;font-weight:800;letter-spacing:-.02e
 .filtres button{height:44px;flex:none;padding:0 16px;border-radius:16px;display:flex;align-items:center;justify-content:space-between;gap:12px;white-space:nowrap;background:transparent;font-size:15px;font-weight:600;color:#4a5059}
 .filtres button[aria-pressed="true"]{background:rgba(0,0,0,.07);color:var(--t);font-weight:700}
 .filtres .ici{font-size:12px;font-weight:700;color:#8a4f00}
-.conge-liste{display:flex;flex-direction:column;gap:10px}.conge-ligne{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:14px 20px;border-radius:20px;background:rgba(255,255,255,.7)}.conge-ligne b{display:block;font-size:18px;color:var(--t)}.conge-ligne span{font-size:15px;color:var(--t2)}
+.conge-liste{display:flex;flex-direction:column;gap:10px}.conge-ligne{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:14px 20px;border-radius:20px;background:rgba(255,255,255,.7)}.chez-ajout{margin:0 0 14px}.article .chez{flex:none;height:36px;padding:0 14px;font-size:14px}.conge-ligne b{display:block;font-size:18px;color:var(--t)}.conge-ligne span{font-size:15px;color:var(--t2)}
 .vide{grid-column:1/-1;padding:64px 0;display:flex;flex-direction:column;align-items:center;gap:16px;font-size:18px;color:var(--t2)}
 .grille{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:16px}
 .tuile{display:flex;flex-direction:column;text-align:left;padding:0;overflow:hidden}
@@ -335,7 +335,7 @@ const ecrireSession = (s) => { SESSION = s; try { s ? sessionStorage.setItem(CLE
 
 class RecettesCard extends HTMLElement {
   setConfig(config) {
-    this._c = Object.assign({ minuteurs: ['timer.minuteur_recette_1', 'timer.minuteur_recette_2', 'timer.minuteur_recette_3'], satellite: null, calendrier: null, liste_courses: null, convives: null, ia: null, boite: null, congelateur: null }, config);
+    this._c = Object.assign({ minuteurs: ['timer.minuteur_recette_1', 'timer.minuteur_recette_2', 'timer.minuteur_recette_3'], satellite: null, calendrier: null, liste_courses: null, convives: null, ia: null, boite: null, congelateur: null, chez_moi: null }, config);
   }
   getCardSize() { return 12; }
 
@@ -401,7 +401,7 @@ class RecettesCard extends HTMLElement {
       else if (e.target.matches('.cherche-m')) this._majMini(e.target.value);
     });
     this._page.addEventListener('change', (e) => { if (e.target.matches && e.target.matches('.article input')) { if (this._choixC) this._choixC[e.target.value] = e.target.checked; this._majPied(); } });
-    this._page.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.matches && e.target.matches('.libre input:not(.cherche-m)')) this._poserLibre(); });
+    this._page.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.matches && e.target.matches('.libre input:not(.cherche-m)')) { if (e.target.classList.contains('chez-in')) this._chezAjouter(); else this._poserLibre(); } });
     this._page.addEventListener('keydown', (e) => { if (e.key === 'Escape') this._derouler(null); });
     this._page.addEventListener('pointerdown', (e) => {
       if (this._vue === 'cuisine') this._eveil(true);
@@ -731,7 +731,54 @@ class RecettesCard extends HTMLElement {
 
   _nav(actif) {
     if (!this._c.calendrier) return '';
-    return `<div class="pages" role="group" aria-label="Page"><button data-act="p-semaine" aria-pressed="${actif === 'semaine'}">Planning</button><button data-act="p-recettes" aria-pressed="${actif === 'liste'}">Recettes</button>${this._c.congelateur ? `<button data-act="p-congel" aria-pressed="${actif === 'congel'}">Congélateur</button>` : ''}</div>`;
+    return `<div class="pages" role="group" aria-label="Page"><button data-act="p-semaine" aria-pressed="${actif === 'semaine'}">Planning</button><button data-act="p-recettes" aria-pressed="${actif === 'liste'}">Recettes</button>${this._c.congelateur ? `<button data-act="p-congel" aria-pressed="${actif === 'congel'}">Congélateur</button>` : ''}${this._c.chez_moi ? `<button data-act="p-chez" aria-pressed="${actif === 'chezmoi'}">Chez moi</button>` : ''}</div>`;
+  }
+
+  // Page « Chez moi » : la liste durable des produits toujours à la maison (liste de tâches HA, une ligne = un produit ; décochés dans les courses).
+  async _lireChezMoi() {
+    try { return (await this._hass.callService('todo', 'get_items', { status: ['needs_action'] }, { entity_id: this._c.chez_moi }, false, true)).response[this._c.chez_moi].items; } catch (err) { return null; }
+  }
+
+  async _chezmoi() {
+    this._vue = 'chezmoi'; this._eveil(false);
+    this._afficher(`<div class="liste"><div class="tete"><div><h1>Chez moi</h1><p class="compte"></p></div><div class="outils">${this._nav('chezmoi')}</div></div>
+      <div class="libre chez-ajout"><input class="chez-in" type="text" maxlength="60" placeholder="Ajouter un produit (huile, thym…)" aria-label="Produit toujours à la maison" enterkeyhint="done" autocomplete="off"><button class="pastille" data-act="chez-saisie">Ajouter</button></div>
+      <div class="conge-liste chez-liste"></div></div>`);
+    this._majChez(await this._lireChezMoi());
+  }
+
+  _majChez(items) {
+    const z = this._root.querySelector('.chez-liste'); if (!z || this._vue !== 'chezmoi') return;
+    const tri = items && [...items].sort((a, b) => a.summary.localeCompare(b.summary, 'fr'));
+    this._maisonListe = tri && tri.map((i) => i.summary);
+    this._root.querySelector('.compte').textContent = !tri ? '' : tri.length ? `${tri.length} produit${tri.length > 1 ? 's' : ''}` : 'Vide';
+    z.innerHTML = !tri ? '<div class="vide">Liste « Chez moi » indisponible</div>'
+      : !tri.length ? '<div class="vide">Aucun produit pour l\'instant</div>'
+      : tri.map((i) => `<div class="conge-ligne"><div><b>${esc(i.summary)}</b></div><button class="pastille" data-act="chez-retirer" data-uid="${esc(i.uid)}" data-nom="${esc(i.summary)}" aria-label="Retirer ${esc(i.summary)}">Retirer</button></div>`).join('');
+    this._apparaitre('.conge-ligne, .conge-liste .vide');
+  }
+
+  async _chezAjouter() {
+    const i = this._root.querySelector('.chez-in'), nom = i && i.value.trim().replace(/\s+/g, ' '); if (!nom) return;
+    if ((this._maisonListe || []).some((s) => cle(s) === cle(nom))) return this._message('Déjà dans la liste');
+    try { await this._hass.callService('todo', 'add_item', { item: nom }, { entity_id: this._c.chez_moi }); } catch (err) { return this._message('Impossible d\'ajouter : la liste ne répond pas.'); }
+    i.value = ''; this._majChez(await this._lireChezMoi());
+  }
+
+  async _chezRetirer(b) {
+    const nom = b.dataset.nom;
+    try { await this._hass.callService('todo', 'remove_item', { item: b.dataset.uid }, { entity_id: this._c.chez_moi }); } catch (err) { return this._message('Impossible de retirer ce produit.'); }
+    this._majChez(await this._lireChezMoi());
+    this._proposerAnnulation({ chez: nom }, Promise.resolve(true), 'Retiré de chez moi');
+  }
+
+  // Depuis la fenêtre Courses : le produit rejoint la liste et se décoche.
+  async _chezDepuisCourses(b) {
+    const nom = b.dataset.nom;
+    try { await this._hass.callService('todo', 'add_item', { item: nom }, { entity_id: this._c.chez_moi }); } catch (err) { return this._message('Impossible : la liste « Chez moi » ne répond pas.'); }
+    if (this._maisonListe) this._maisonListe.push(nom);
+    if (this._choixC) this._choixC[nom] = false;
+    b.closest('.article').querySelector('input').checked = false; b.outerHTML = '<em>chez moi</em>'; this._majPied();
   }
 
   // Page Congélateur : la liste HA, un article = un repas pour la famille.
@@ -1065,7 +1112,8 @@ class RecettesCard extends HTMLElement {
   }
 
   // ---- Courses : liste HA (Alexa), noms courts, sans doublon ----
-  _maison(k) { return (this._c.a_la_maison || MAISON).map(cle).some((x) => k === x || k.startsWith(x + ' ') || k.endsWith(' ' + x)); }
+  // Avec `chez_moi`, la liste de tâches HA fait foi (sauf si elle est illisible : on retombe sur `a_la_maison` ou les 7 produits par défaut).
+  _maison(k) { return ((this._c.chez_moi && this._maisonListe) || this._c.a_la_maison || MAISON).map(cle).some((x) => k === x || k.startsWith(x + ' ') || k.endsWith(' ' + x)); }
 
   async _courses(recettes, titre, semaine) {
     if (!semaine) this._choixC = null;
@@ -1076,6 +1124,7 @@ class RecettesCard extends HTMLElement {
       const l = rep && rep.response && rep.response[this._c.liste_courses];
       deja = new Set(((l && l.items) || []).map((x) => cle(x.summary)));
     } catch (err) { /* liste illisible : on enverra quand même, sans détection des doublons */ }
+    if (this._c.chez_moi) { const l = await this._lireChezMoi(); this._maisonListe = l && l.map((i) => i.summary); }
     if (this._vue !== vue) return; // écran changé pendant la lecture de la liste
     this._deja = deja;
     this._modal(titre, `${semaine ? `<div><h3>Jours</h3><div class="puces jours-c">${semaine}</div></div>` : ''}<div class="articles"></div>`,
@@ -1097,7 +1146,7 @@ class RecettesCard extends HTMLElement {
     const as = [...m.values()].sort((a, b) => Number(this._maison(a.k) || !!a.hab) - Number(this._maison(b.k) || !!b.hab) || a.nom.localeCompare(b.nom, 'fr'));
     const choix = this._choixC || {};
     z.innerHTML = as.length ? as.map((a) => { const d = this._deja.has(a.k), coche = !d && (a.nom in choix ? choix[a.nom] : !this._maison(a.k) && !a.hab);
-      return `<label class="article${d ? ' deja' : ''}"><input type="checkbox" value="${esc(a.nom)}" ${coche ? 'checked' : ''} ${d ? 'disabled' : ''}><span class="n">${a.emoji ? esc(a.emoji) + ' ' : ''}${esc(a.nom)}</span>${d ? '<em>déjà sur la liste</em>' : ''}<span class="d">${esc(a.hab ? 'habituel' : a.recettes.size > 1 ? a.recettes.size + ' recettes' : a.details.join(' · '))}</span></label>`; }).join('')
+      return `<label class="article${d ? ' deja' : ''}"><input type="checkbox" value="${esc(a.nom)}" ${coche ? 'checked' : ''} ${d ? 'disabled' : ''}><span class="n">${a.emoji ? esc(a.emoji) + ' ' : ''}${esc(a.nom)}</span>${d ? '<em>déjà sur la liste</em>' : ''}<span class="d">${esc(a.hab ? 'habituel' : a.recettes.size > 1 ? a.recettes.size + ' recettes' : a.details.join(' · '))}</span>${this._c.chez_moi && !d && !this._maison(a.k) ? `<button type="button" class="pastille chez" data-act="chez-add" data-nom="${esc(a.nom)}" aria-label="Toujours chez moi : ${esc(a.nom)}">Chez moi</button>` : ''}</label>`; }).join('')
       : '<p class="note" style="margin:0">Aucun ingrédient pour ces jours.</p>';
     this._majPied();
   }
@@ -1351,10 +1400,10 @@ class RecettesCard extends HTMLElement {
   }
 
   // Pastilles des minuteurs en cours : seule partie mise à jour à chaque changement d'état et chaque seconde.
-  _proposerAnnulation(e, fini) {
+  _proposerAnnulation(e, fini, texte = 'Repas retiré') {
     const z = this._page.querySelector('.annulation');
     this._retrait = { e, fini };
-    z.innerHTML = '<span>Repas retiré</span><button data-act="annuler-retrait">Annuler</button>'; z.classList.add('on');
+    z.innerHTML = `<span>${esc(texte)}</span><button data-act="annuler-retrait">Annuler</button>`; z.classList.add('on');
     clearTimeout(this._finRetrait); this._finRetrait = setTimeout(() => this._oublierRetrait(), 5000);
   }
 
@@ -1367,6 +1416,11 @@ class RecettesCard extends HTMLElement {
     const r = this._retrait; if (!r) return;
     this._oublierRetrait();
     if (!(await r.fini)) return; // le retrait a échoué : rien à remettre
+    if (r.e.chez) {
+      try { await this._hass.callService('todo', 'add_item', { item: r.e.chez }, { entity_id: this._c.chez_moi }); } catch (err) { return this._message('Impossible de remettre ce produit.'); }
+      if (this._vue === 'chezmoi') this._majChez(await this._lireChezMoi());
+      return;
+    }
     const e = r.e;
     try {
       await this._chargerSemaine();
@@ -1467,6 +1521,10 @@ class RecettesCard extends HTMLElement {
     else if (act === 'sem-prec' || act === 'sem-suiv') this._changerSemaine(act === 'sem-suiv' ? 1 : -1);
     else if (act === 'p-recettes') this._liste();
     else if (act === 'p-congel') this._congelo();
+    else if (act === 'p-chez') this._chezmoi();
+    else if (act === 'chez-saisie') this._chezAjouter();
+    else if (act === 'chez-retirer') this._chezRetirer(b);
+    else if (act === 'chez-add') this._chezDepuisCourses(b);
     else if (act === 'congel-sorti') this._hass.callService('todo', 'remove_item', { item: b.dataset.uid }, { entity_id: this._c.congelateur }).then(() => this._congelo(), () => this._message('Impossible de retirer ce repas de la liste.'));
     else if (act === 'choisir') this._choisir(b.dataset.jour, b.dataset.cr);
     else if (act === 'fermer-modal') this._fermerModal();

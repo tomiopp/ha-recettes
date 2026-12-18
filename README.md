@@ -61,9 +61,12 @@ a_la_maison: [sel, poivre, huile]  # facultatif : ingrédients décochés par d�
 convives: 3                        # facultatif : parts par défaut de la fiche, et écran Idées
 habituels: [lait, œufs, café]      # facultatif : proposés (décochés) dans les courses de la semaine
 congelateur: todo.congelateur      # facultatif : liste HA « un article = un repas congelé »
+chez_moi: todo.chez_moi            # facultatif : liste HA « un article = un produit toujours à la maison » (remplace a_la_maison)
 ```
 
 **Parts** : la fiche recalcule les quantités (`+` / `−`). Un repas posé dans le planning garde ses parts dans la description de l'évènement : `recette:<id> parts:6`. Seul le nombre en tête de ligne est multiplié ; les quantités écrites dans les étapes ne le sont pas.
+
+**Chez moi** : si `chez_moi` est donné (une liste de tâches HA, une ligne = un produit), une page « Chez moi » permet d'ajouter et de retirer les produits toujours à la maison. Dans les courses, ils sont décochés au départ (un produit est reconnu s'il est égal au nom, ou le commence ou le finit ; pluriels ignorés), et un bouton « Chez moi » sur une ligne l'ajoute à la liste. `chez_moi` remplace `a_la_maison` ; si la liste est illisible, la carte retombe sur `a_la_maison`. Seules les lignes « à faire » comptent, et l'IA de « Idées » ignore cette liste.
 
 **Congélateur** : si `congelateur` est donné, une page « Congélateur » à côté de Planning et Recettes liste les repas congelés (« Sorti » retire l'article).
 

@@ -698,6 +698,60 @@ test('congélateur : page dédiée, vide puis avec ses repas, « Sorti » retire
   assert.match(sh.querySelector('.conge-liste').textContent, /est vide/);
 });
 
+test('chez moi : page triée, ajout, doublon refusé, retrait avec « Annuler », absente sans l\'option', async () => {
+  const appels = []; let items = [{ uid: 't1', summary: 'thym' }, { uid: 'h1', summary: 'huile' }];
+  const m = monter(async (d, s, data, cible) => {
+    appels.push([d, s, data, cible]);
+    if (s === 'get_items') return { response: { 'todo.chez': { items } } };
+    if (s === 'add_item') { items = [...items, { uid: 'n' + items.length, summary: data.item }]; return {}; }
+    if (s === 'remove_item') { items = items.filter((i) => i.uid !== data.item); return {}; }
+    return { response: { recettes: [PLAT] } };
+  }, { calendrier: 'calendar.repas', chez_moi: 'todo.chez' }, { callApi: async () => [], callWS: async () => ({}) });
+  await attendre(); await attendre();
+  const sh = m.carte.shadowRoot, noms = () => [...sh.querySelectorAll('.chez-liste b')].map((b) => b.textContent), ajouts = () => appels.filter((a) => a[1] === 'add_item');
+  sh.querySelector('[data-act="p-chez"]').click(); await attendre(); await attendre();
+  assert.deepStrictEqual(noms(), ['huile', 'thym']);
+  assert.match(sh.querySelector('.compte').textContent, /2 produits/);
+  const champ = sh.querySelector('.chez-in');
+  champ.value = 'Sauge'; sh.querySelector('[data-act="chez-saisie"]').click(); await attendre(); await attendre(); await attendre();
+  assert.deepStrictEqual(ajouts().map((a) => [a[2].item, a[3].entity_id]), [['Sauge', 'todo.chez']]);
+  assert.deepStrictEqual(noms(), ['huile', 'Sauge', 'thym']);
+  sh.querySelector('.chez-in').value = 'Thyms'; sh.querySelector('[data-act="chez-saisie"]').click(); await attendre(); await attendre();
+  assert.strictEqual(ajouts().length, 1); // « thyms » = « thym » : pas de doublon
+  sh.querySelector('[data-act="chez-retirer"]').click(); await attendre(); await attendre(); await attendre();
+  assert.deepStrictEqual(appels.filter((a) => a[1] === 'remove_item').map((a) => a[2].item), ['h1']);
+  assert.deepStrictEqual(noms(), ['Sauge', 'thym']);
+  assert.ok(sh.querySelector('.annulation.on') && /Retiré de chez moi/.test(sh.querySelector('.annulation').textContent));
+  sh.querySelector('[data-act="annuler-retrait"]').click(); await attendre(); await attendre(); await attendre();
+  assert.deepStrictEqual(ajouts().pop()[2].item, 'huile');
+  assert.deepStrictEqual(noms(), ['huile', 'Sauge', 'thym']);
+  const sans = monter(async () => ({ response: { recettes: [PLAT] } }), { calendrier: 'calendar.repas' }, { callApi: async () => [], callWS: async () => ({}) });
+  await attendre();
+  assert.ok(!sans.carte.shadowRoot.querySelector('[data-act="p-chez"]'));
+});
+
+test('courses avec chez moi : la liste HA remplace a_la_maison, « Chez moi » décoche et ajoute', async () => {
+  const appels = [], ing = (...cs) => cs.map((c) => ({ texte: `1 ${c}`, court: c }));
+  const plat = { ...PLAT, ingredients: ing('thyms', 'gingembre') };
+  const m = monter(async (d, s, data, cible) => {
+    appels.push([d, s, data, cible]);
+    if (s === 'get_items') return { response: { [cible.entity_id]: { items: cible.entity_id === 'todo.chez' ? [{ uid: 't1', summary: 'thym' }] : [] } } };
+    return { response: { recettes: [plat] } };
+  }, { liste_courses: 'todo.courses', chez_moi: 'todo.chez', a_la_maison: ['gingembre'] }); // a_la_maison est ignorée
+  await attendre();
+  const sh = m.carte.shadowRoot;
+  sh.querySelector('[data-act="fiche"]').click();
+  sh.querySelector('[data-act="courses"]').click(); await attendre(); await attendre(); await attendre();
+  const ligne = (n) => [...sh.querySelectorAll('.article')].find((l) => l.querySelector('.n').textContent === n);
+  assert.ok(!ligne('thyms').querySelector('input').checked && !ligne('thyms').querySelector('.chez')); // dans la liste : décoché, pas de bouton
+  assert.ok(ligne('gingembre').querySelector('input').checked && ligne('gingembre').querySelector('.chez'));
+  ligne('gingembre').querySelector('.chez').click(); await attendre(); await attendre();
+  const ajout = appels.find((a) => a[1] === 'add_item');
+  assert.deepStrictEqual([ajout[2].item, ajout[3].entity_id], ['gingembre', 'todo.chez']);
+  assert.ok(!ligne('gingembre').querySelector('input').checked && !ligne('gingembre').querySelector('.chez') && /chez moi/.test(ligne('gingembre').textContent));
+  assert.ok(sh.querySelector('[data-act="envoyer"]').disabled); // plus rien à acheter
+});
+
 test('menu : en-tête du planning rempli avant la réponse du calendrier, pastille sur l\'onglet actif', async () => {
   const m = monter(async () => ({ response: { recettes: [RECETTE] } }), { calendrier: 'calendar.repas' }, { callApi: () => new Promise(() => {}) });
   await attendre();
