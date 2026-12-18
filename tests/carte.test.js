@@ -783,6 +783,8 @@ test('planning : « Vider » retire tous les repas de la semaine en un clic, « 
   assert.deepStrictEqual(ws.filter((x) => x.type === 'calendar/event/delete').map((x) => x.uid).sort(), ['u1', 'u2']);
   assert.ok(!/Pizza|Resto/.test(sh.querySelector('.jours').textContent));
   assert.match(sh.querySelector('.annulation').textContent, /2 repas retirés/);
+  assert.strictEqual(sh.querySelector('.annulation .reste').textContent, '5'); // compte à rebours du « Annuler »
+  assert.ok(sh.querySelector('.fleches [data-act="sem-suiv"] + [data-act="vider-semaine"]')); // « Vider » juste à droite de la flèche suivante
   sh.querySelector('[data-act="annuler-retrait"]').click(); await attendre(); await attendre(); await attendre(); await attendre();
   assert.deepStrictEqual(ws.filter((x) => x.type === 'calendar/event/create').map((x) => x.event.summary).sort(), ['Pizza', 'Resto']);
   assert.match(sh.querySelector('.jours').textContent, /Pizza.*Resto/s);

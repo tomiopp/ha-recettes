@@ -240,7 +240,7 @@ h1{margin:0;font-size:46px;line-height:1.05;font-weight:800;letter-spacing:-.02e
 .jours{flex:1;min-height:0;display:flex;flex-direction:column;overflow-y:auto}
 .autres{flex:1 0 auto;display:grid;grid-template-columns:repeat(7,minmax(0,1fr));grid-template-rows:auto minmax(180px,1fr) minmax(180px,1fr);column-gap:10px}
 .jour{display:grid;grid-row:span 3;grid-template-rows:subgrid;row-gap:8px;padding:10px}
-.fleches{display:flex;align-items:center;gap:8px;margin-top:8px}.fleches .compte{margin:0;min-width:220px;text-align:center}.fleches .pastille{width:44px;padding:0;justify-content:center}.pastille:disabled{opacity:.35}
+.fleches{display:flex;align-items:center;gap:8px;margin-top:8px}.fleches .compte{margin:0;min-width:220px;text-align:center}.fleches .pastille{width:44px;padding:0;justify-content:center}.fleches .vider{width:auto;padding:0 16px;margin-left:12px}.annulation .reste{display:inline-block;min-width:1ch;margin-left:6px;opacity:.55;font-variant-numeric:tabular-nums}.pastille:disabled{opacity:.35}
 .jour.passe{opacity:.55}.jour.auj{outline:2px solid rgba(214,120,0,.55);outline-offset:-2px}.auj .nomjour b{color:#8a4f00}.auj .nomjour span::before{content:"Aujourd'hui";display:block;font-weight:700;color:#8a4f00}
 .nomjour{display:flex;flex-direction:column;align-items:center;text-align:center;padding:6px 0 2px}.nomjour b{font-size:19px}.nomjour span{font-size:14px;color:var(--t3)}
 .creneau{position:relative;min-height:0;border-radius:16px;display:flex;flex-direction:column;align-items:stretch;background:rgba(255,255,255,.7);overflow:hidden}
@@ -815,8 +815,8 @@ class RecettesCard extends HTMLElement {
     this._vue = 'semaine'; this._origine = 'semaine'; this._eveil(false);
     if (!garder || !this._lundi) { this._lundi = lundiDe(new Date()); this._lundi.setDate(this._lundi.getDate() + 7); }
     this._afficher(`<div class="semaine">
-      <div class="tete"><div><h1 class="t-sem"></h1><div class="fleches"><button class="pastille" data-act="sem-prec" aria-label="Semaine précédente">${svg(I.retour, 20, 2.2)}</button><p class="compte p-sem"></p><button class="pastille" data-act="sem-suiv" aria-label="Semaine suivante">${svg(I.suivant, 20, 2.2)}</button></div></div>
-        <div class="outils"><div class="chips"></div>${this._c.convives ? '<button class="pastille" data-act="idees">Idées</button>' : ''}${this._c.liste_courses ? `<button class="pastille" data-act="courses-semaine" aria-label="Courses de la semaine">${svg(I.panier)}Courses</button>` : ''}<button class="pastille" data-act="vider-semaine" aria-label="Retirer tous les repas de la semaine">${svg(I.fermer, 18, 2.4)}Vider</button>${this._nav('semaine')}</div></div>
+      <div class="tete"><div><h1 class="t-sem"></h1><div class="fleches"><button class="pastille" data-act="sem-prec" aria-label="Semaine précédente">${svg(I.retour, 20, 2.2)}</button><p class="compte p-sem"></p><button class="pastille" data-act="sem-suiv" aria-label="Semaine suivante">${svg(I.suivant, 20, 2.2)}</button><button class="pastille vider" data-act="vider-semaine" aria-label="Retirer tous les repas de la semaine">${svg(I.fermer, 18, 2.4)}Vider</button></div></div>
+        <div class="outils"><div class="chips"></div>${this._c.convives ? '<button class="pastille" data-act="idees">Idées</button>' : ''}${this._c.liste_courses ? `<button class="pastille" data-act="courses-semaine" aria-label="Courses de la semaine">${svg(I.panier)}Courses</button>` : ''}${this._nav('semaine')}</div></div>
       <div class="jours"></div></div>`);
     this._majEntete();
     this._relu = Date.now();
@@ -1408,12 +1408,13 @@ class RecettesCard extends HTMLElement {
   _proposerAnnulation(e, fini, texte = 'Repas retiré') {
     const z = this._page.querySelector('.annulation');
     this._retrait = { e, fini };
-    z.innerHTML = `<span>${esc(texte)}</span><button data-act="annuler-retrait">Annuler</button>`; z.classList.add('on');
+    z.innerHTML = `<span>${esc(texte)}</span><button data-act="annuler-retrait">Annuler<span class="reste" aria-hidden="true">5</span></button>`; z.classList.add('on');
     clearTimeout(this._finRetrait); this._finRetrait = setTimeout(() => this._oublierRetrait(), 5000);
+    clearInterval(this._ticRetrait); let n = 5; this._ticRetrait = setInterval(() => { const s = z.querySelector('.reste'); if (s) s.textContent = --n; }, 1000); // le compte à rebours : 5, 4, 3…
   }
 
   _oublierRetrait() {
-    clearTimeout(this._finRetrait); this._retrait = null;
+    clearTimeout(this._finRetrait); clearInterval(this._ticRetrait); this._retrait = null;
     this._page.querySelector('.annulation').classList.remove('on');
   }
 
