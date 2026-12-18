@@ -70,6 +70,10 @@ const tempsTotal = (r) => (r.preparation_min || 0) + (r.cuisson_min || 0);
 // Éléments qui s'éclairent sous le doigt.
 const ECLAIRES = '.pastille:not(span), .pages button, .filtres button, .go, .fermer-m, .nav button, .onglets button, .retirer, .grille-creneaux button, .libre input, .m-champ, .parts button';
 const CRENEAUX = { midi: [12, 0, 'Midi'], soir: [19, 30, 'Soir'] };
+// Clé de regroupement des courses : « échalotes » = « échalote », « gingembre frais » = « gingembre » (mais « crème fraîche » reste telle quelle).
+// shortcut: pluriel = « s » ou « x » final retiré, sans dictionnaire ; une paire comme pâtes / pâté se confondrait.
+const cle = (t) => { const w = sansAccent(t).split(/[^a-z0-9]+/).filter(Boolean);
+  return w.filter((x, i) => !(/^(frais|fraiches?)$/.test(x) && !/^(creme|fromage|lait|pates?)$/.test(w[i - 1] || ''))).map((x) => (x.length > 3 && /[sx]$/.test(x) && !/ss$/.test(x) ? x.slice(0, -1) : x)).join(' '); };
 const MAISON = ['sel', 'poivre', 'huile', "huile d'olive", 'sucre', 'farine', 'eau']; // « toujours à la maison » : décochés par défaut
 const cleJour = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 const jourDe = (cle) => { const [a, m, j] = cle.split('-').map(Number); return new Date(a, m - 1, j); };
@@ -1061,7 +1065,7 @@ class RecettesCard extends HTMLElement {
   }
 
   // ---- Courses : liste HA (Alexa), noms courts, sans doublon ----
-  _maison(k) { return (this._c.a_la_maison || MAISON).map(sansAccent).some((x) => k === x || k.startsWith(x + ' ') || k.endsWith(' ' + x)); }
+  _maison(k) { return (this._c.a_la_maison || MAISON).map(cle).some((x) => k === x || k.startsWith(x + ' ') || k.endsWith(' ' + x)); }
 
   async _courses(recettes, titre, semaine) {
     if (!semaine) this._choixC = null;
@@ -1070,7 +1074,7 @@ class RecettesCard extends HTMLElement {
     try {
       const rep = await this._hass.callService('todo', 'get_items', { status: ['needs_action'] }, { entity_id: this._c.liste_courses }, false, true);
       const l = rep && rep.response && rep.response[this._c.liste_courses];
-      deja = new Set(((l && l.items) || []).map((x) => sansAccent(x.summary).trim()));
+      deja = new Set(((l && l.items) || []).map((x) => cle(x.summary)));
     } catch (err) { /* liste illisible : on enverra quand même, sans détection des doublons */ }
     if (this._vue !== vue) return; // écran changé pendant la lecture de la liste
     this._deja = deja;
@@ -1082,12 +1086,13 @@ class RecettesCard extends HTMLElement {
   _majArticles(recettes) {
     const m = new Map();
     for (const r of recettes) for (const i of r.ingredients) {
-      const nom = String(i.court || i.texte).trim(), k = sansAccent(nom); if (!k) continue;
+      const nom = String(i.court || i.texte).trim(), k = cle(nom); if (!k) continue;
       if (!m.has(k)) m.set(k, { nom, k, details: [], recettes: new Set(), emoji: '' });
+      else if (nom.length < m.get(k).nom.length) m.get(k).nom = nom; // « échalote » plutôt que « échalotes » ; « gingembre » plutôt que « gingembre frais »
       if (!m.get(k).emoji && i.emoji) m.get(k).emoji = i.emoji;
       m.get(k).details.push(i.texte); m.get(k).recettes.add(r.nom);
     }
-    if (this._choixC) for (const h of this._c.habituels || []) { const k = sansAccent(h); if (k && !m.has(k)) m.set(k, { nom: h, k, details: [], recettes: new Set(), emoji: '', hab: true }); } // courses de la semaine seulement
+    if (this._choixC) for (const h of this._c.habituels || []) { const k = cle(h); if (k && !m.has(k)) m.set(k, { nom: h, k, details: [], recettes: new Set(), emoji: '', hab: true }); } // courses de la semaine seulement
     const z = this._calque.querySelector('.articles'); if (!z) return;
     const as = [...m.values()].sort((a, b) => Number(this._maison(a.k) || !!a.hab) - Number(this._maison(b.k) || !!b.hab) || a.nom.localeCompare(b.nom, 'fr'));
     const choix = this._choixC || {};
