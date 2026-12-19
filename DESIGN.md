@@ -72,11 +72,11 @@ Règles de goût exprimées par l'utilisateur. Chaque commentaire garde la date 
 
 ## Fiche recette
 
-- **Les étiquettes (type, personnes, cuisines, saisons) sont en haut à droite de la fiche, avec un bouton « Modifier ».**
-  Pourquoi : on les voit et on les change là où on regarde la recette ; les tags libres restent sous le titre.
+- **Les étiquettes (saison, cuisine, type de plat, personnes) sont en haut à droite de la fiche, en listes déroulantes du même format que la page Recettes, à cocher.**
+  Pourquoi : même geste partout ; chaque choix est enregistré aussitôt, sans fenêtre ni bouton « Enregistrer ». Les tags libres restent sous le titre.
 - **La fiche s'ouvre sur les parts de la recette (« recette pour X »), pas sur le nombre de convives.**
   Pourquoi : les quantités affichées sont celles écrites par la recette ; − et + les adaptent.
-- **« Supprimer la recette » est dans la fenêtre « Étiquettes », en un toucher, avec « Annuler » pendant 5 s.**
+- **« Supprimer » est à la suite des étiquettes, en haut à droite, en un toucher, avec « Annuler » pendant 5 s.**
   Pourquoi : la recette n'est effacée du module (photo et vidéo comprises) qu'à la fin des 5 s ; avant, rien n'est perdu.
 
 ## Libellés

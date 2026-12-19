@@ -73,7 +73,7 @@ chez_moi: todo.chez_moi            # facultatif : liste HA « un article = un pr
 
 **Congélateur** : si `congelateur` est donné, une page « Congélateur » à côté de Planning et Recettes liste les repas congelés (« Sorti » retire l'article).
 
-**Étiquettes et suppression** : sur la fiche, les étiquettes (type, personnes, cuisines, saisons) sont en haut à droite ; « Modifier » ouvre une fenêtre pour les changer (plusieurs cuisines et saisons possibles ; `cuisine` est une liste, un texte seul reste lu) et les enregistre via `recettes.modifier`. « Supprimer la recette », dans cette fenêtre, la retire aussitôt de l'écran ; le module ne l'efface (`recettes.supprimer`, photo et vidéo comprises) qu'après 5 s, et « Annuler » la rend intacte.
+**Étiquettes et suppression** : en haut à droite de la fiche, quatre listes déroulantes à cocher (saison, cuisine, type de plat, personnes ; plusieurs cuisines possibles, `cuisine` est une liste, un texte seul reste lu), chaque choix enregistré aussitôt via `recettes.modifier`. « Supprimer » retire la recette de l'écran ; le module ne l'efface (`recettes.supprimer`, photo et vidéo comprises) qu'après 5 s, et « Annuler » la rend intacte.
 
 **Restes** (écran Idées) : seulement pour les plats portant l'une des étiquettes `mijoté`, `gratin`, `sauce`, `curry`, `soupe` ou `ragoût` (viande grillée ou poêlée : non), et jamais pour `pâtes`. Une cuisson qui a ses restes est proposée pour 2 × `convives`.
 
