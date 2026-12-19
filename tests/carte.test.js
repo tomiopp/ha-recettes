@@ -1052,6 +1052,20 @@ test('fiche : étiquettes en listes déroulantes à cocher, enregistrées à cha
   assert.ok(sh.querySelector('.etiq [data-act="recette-suppr"]') && !sh.querySelector('[data-act="etiquettes"]')); // « Supprimer » à la place de « Modifier »
 });
 
+test('fiche : un enregistrement refusé n\'annule pas le choix fait juste après', async () => {
+  const plat = { ...PLAT, tags: [], saisons: ['hiver'], cuisine: 'Italienne' };
+  let refuser;
+  const m = monter(async (d, s, data) => { if (s === 'modifier' && data.saisons) await new Promise((ok, ko) => { refuser = ko; }); return { response: { recettes: [plat] } }; });
+  await attendre(); await attendre();
+  const sh = m.carte.shadowRoot, etiq = (g) => sh.querySelector(`.etiq [data-g="${g}"] b`).textContent;
+  sh.querySelector('[data-act="fiche"]').click();
+  sh.querySelector('.etiq [data-g="saisons"][data-v="ete"]').click(); // en attente
+  sh.querySelector('.etiq [data-g="cuisine"][data-v="Italienne"]').click(); await attendre(); // enregistré : plus de cuisine
+  refuser(new Error('refus')); await attendre(); await attendre();
+  assert.strictEqual(etiq('saisons'), 'Hiver');
+  assert.strictEqual(etiq('cuisine'), '—');
+});
+
 test('recette supprimée : disparaît aussitôt, « Annuler » la rend, sinon le module l\'efface après 5 s', async () => {
   const appels = [], deux = [PLAT, { ...PLAT, id: 'def', nom: 'Gratin' }];
   const m = monter(async (d, s, data) => { appels.push([s, data]); return { response: { recettes: deux } }; });

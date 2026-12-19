@@ -673,14 +673,14 @@ class RecettesCard extends HTMLElement {
   }
 
   async _etChoisir(g, v) {
-    const r = this._r, { type, pers, autres } = this._rangerTags(r), avant = { saisons: r.saisons, cuisine: r.cuisine, tags: r.tags }, egal = (x) => sansAccent(x) === sansAccent(v);
+    const r = this._r, { type, pers, autres } = this._rangerTags(r), avant = { saisons: r.saisons, cuisine: r.cuisine, tags: r.tags }, champ = g === 'saisons' || g === 'cuisine' ? g : 'tags', egal = (x) => sansAccent(x) === sansAccent(v);
     const bascule = (l) => (l.some(egal) ? l.filter((x) => !egal(x)) : [...l, v]), data = { id: r.id };
     if (g === 'saisons') r.saisons = data.saisons = bascule(r.saisons || []);
     else if (g === 'cuisine') { const c = bascule(cuisinesDe(r)); data.cuisine = c.length ? c : null; if (c.length) r.cuisine = c; else delete r.cuisine; } // null : plus de cuisine
     else r.tags = data.tags = [...autres, ...(g === 'type' ? (type && egal(type) ? [] : [v]) : type ? [type] : []), ...(g === 'pers' ? bascule(pers) : pers)]; // un seul type
     this._majEtiquettes();
     try { await this._hass.callService('recettes', 'modifier', data, undefined, false, true); } catch (e) {
-      Object.assign(r, avant); if (avant.cuisine === undefined) delete r.cuisine;
+      if (avant[champ] === undefined) delete r[champ]; else r[champ] = avant[champ]; // seulement le champ refusé : un autre choix a pu passer entre-temps
       this._majEtiquettes(); this._message((e && e.message) || 'Enregistrement impossible.');
     }
   }
