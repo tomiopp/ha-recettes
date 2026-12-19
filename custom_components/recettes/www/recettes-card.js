@@ -160,7 +160,7 @@ button{transition:transform 160ms cubic-bezier(.23,1,.32,1)}button:active{transf
 button:focus-visible{outline:3px solid #0A84FF;outline-offset:2px}
 .pastille{height:44px;padding:0 16px;border-radius:22px;display:inline-flex;align-items:center;gap:8px;background:rgba(255,255,255,.72);-webkit-backdrop-filter:blur(20px);backdrop-filter:blur(20px);font-weight:600;font-size:15px}
 .rond{width:44px;height:44px;padding:0;justify-content:center}
-.sous .src{vertical-align:middle;height:30px;border-radius:15px}.sous .src:not(:first-child){margin-left:10px}.etiq>.annuler{margin-left:auto}.etiq{position:relative;z-index:3;align-items:center;display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px}.etiq .pastille{padding:0 12px;gap:6px}.etiq .deroule>button .ic{width:24px;font-size:19px}.etiq .deroule>button .ic img{width:26px;height:26px}.etiq .filtres{left:auto;right:0;transform-origin:top right;max-height:420px;overflow-y:auto}.etiq .libre{padding:4px;gap:6px}.etiq .libre input{width:140px;height:44px}.coche{width:22px;height:22px;flex:none;border-radius:7px;box-shadow:inset 0 0 0 2px rgba(29,33,39,.35);display:inline-flex;align-items:center;justify-content:center;font-size:15px}[aria-pressed="true"]>.coche{background:var(--t);box-shadow:none;color:#fff}
+.etiq>.annuler{margin-left:auto}.etiq{position:relative;z-index:3;align-items:center;display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px}.etiq .pastille{padding:0 12px;gap:6px}.etiq .deroule>button .ic{width:24px;font-size:19px}.etiq .deroule>button .ic img{width:26px;height:26px}.etiq .filtres{left:auto;right:0;transform-origin:top right;max-height:420px;overflow-y:auto}.etiq .libre{padding:4px;gap:6px}.etiq .libre input{width:140px;height:44px}.coche{width:22px;height:22px;flex:none;border-radius:7px;box-shadow:inset 0 0 0 2px rgba(29,33,39,.35);display:inline-flex;align-items:center;justify-content:center;font-size:15px}[aria-pressed="true"]>.coche{background:var(--t);box-shadow:none;color:#fff}
 h1{margin:0;font-size:46px;line-height:1.05;font-weight:800;letter-spacing:-.02em}
 .centre{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;font-size:18px;color:var(--t2);text-align:center;padding:40px}
 /* liste */
@@ -660,8 +660,8 @@ class RecettesCard extends HTMLElement {
 
   // Sous le titre : les tags libres (mijoté, week-end…) puis l'origine (« Reel Instagram »).
   _sousTitre(r) {
-    const tags = this._rangerTags(r).autres.map(esc).join(' · '), src = r.source ? source(r.source) : '';
-    return tags || src ? `<p class="sous">${tags}${src ? `<span class="src">${src}</span>` : ''}</p>` : '';
+    const txt = [...this._rangerTags(r).autres, r.source ? source(r.source) : ''].filter(Boolean).map(esc).join(' · ');
+    return txt ? `<p class="sous">${txt}</p>` : '';
   }
 
   // Redessine les étiquettes en laissant ouverte la liste où l'on coche.
