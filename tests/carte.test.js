@@ -1160,7 +1160,9 @@ test('minuteur à la carte : heures, minutes et secondes choisies sur les roues'
   const lancer = () => sh.querySelector('.min-m [data-act="roue-lancer"]');
   assert.ok(lancer().disabled); // rien de choisi
   [1, 2, 5].forEach((v, u) => sh.querySelector(`.min-m .roue[data-u="${u}"] [data-v="${v}"]`).click());
-  assert.strictEqual(lancer().textContent, 'Lancer · 1:02:05');
+  assert.deepStrictEqual([...sh.querySelectorAll('.min-m .unite')].map((e) => e.textContent), ['heure', 'minutes', 'secondes']);
+  sh.querySelector('.min-m [data-act="roue-zero"]').click(); assert.ok(lancer().disabled);
+  [1, 2, 5].forEach((v, u) => sh.querySelector(`.min-m .roue[data-u="${u}"] [data-v="${v}"]`).click());
   lancer().click(); await attendre(); await attendre();
   assert.deepStrictEqual(appels.pop(), ['timer', 'start', '01:02:05']);
 });
