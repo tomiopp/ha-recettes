@@ -131,6 +131,7 @@ const VITESSES = [1, 1.5, 2];
 const APPUI_LONG_MS = 350; // avant de soulever un repas ; un doigt qui bouge plus tôt fait défiler ou change de page
 const sansMouvement = () => !!window.matchMedia && window.matchMedia('(prefers-reduced-motion:reduce)').matches;
 const I = {
+  poubelle: '<path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3"/>',
   retour: '<path d="M15 18l-6-6 6-6"/>', suivant: '<path d="M9 18l6-6-6-6"/>', fermer: '<path d="M6 6l12 12M18 6L6 18"/>',
   muet: '<path d="M11 5L6 9H3v6h3l5 4V5z"/><path d="M22 9l-6 6M16 9l6 6"/>', son: '<path d="M11 5L6 9H3v6h3l5 4V5z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/>',
   fhaut: '<path d="M12 19V5M5 12l7-7 7 7"/>', fbas: '<path d="M12 5v14M19 12l-7 7-7-7"/>',
@@ -654,7 +655,7 @@ class RecettesCard extends HTMLElement {
     return listes.map(([g, titre, icone, options]) => {
       const on = options.filter((o) => o[3]);
       return `<div class="deroule" data-g="${g}"><button class="pastille" data-act="menu" aria-expanded="false" aria-label="${titre} : ${on.length ? esc(on.map((o) => o[1]).join(', ')) : 'aucun choix'}"><span class="ic" aria-hidden="true">${on.length ? on[0][2] : icone}</span><b>${on.length ? esc(on.map((o) => o[1]).join(', ')) : '—'}</b>${svg(I.suivant, 16, 2.4)}</button><div class="filtres" role="group" aria-label="${titre}" hidden>${options.map(([v, lib, ic, coche]) => `<button data-act="et-choix" data-g="${g}" data-v="${esc(v)}" aria-pressed="${coche}"><span class="ic" aria-hidden="true">${ic}</span><span class="lib">${esc(lib)}</span><span class="coche" aria-hidden="true">${coche ? '✓' : ''}</span></button>`).join('')}${g === 'cuisine' ? autre : ''}</div></div>`;
-    }).join('') + '<button class="pastille annuler" data-act="recette-suppr">Supprimer</button>';
+    }).join('') + `<button class="pastille annuler" data-act="recette-suppr" aria-label="Supprimer la recette">${svg(I.poubelle, 20, 2)}</button>`;
   }
 
   // Sous le titre : les tags libres (mijoté, week-end…) puis l'origine (« Reel Instagram »).
