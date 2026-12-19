@@ -1167,6 +1167,19 @@ test('minuteur à la carte : heures, minutes et secondes choisies sur les roues'
   assert.deepStrictEqual(appels.pop(), ['timer', 'start', '01:02:05']);
 });
 
+test('menu : lâché entre deux pages, le curseur ne garde pas le décalage du glissement', async () => {
+  const m = monter(async () => ({ response: { recettes: [PLAT] } }), { calendrier: 'calendar.repas' }, { callApi: async () => [] });
+  await attendre(); await attendre();
+  const c = m.carte, nav = c.shadowRoot.querySelector('.pages'), boutons = [...nav.querySelectorAll('button')], p = nav.querySelector('i');
+  boutons.forEach((b, i) => { b.getBoundingClientRect = () => ({ left: i * 100, width: 100 }); });
+  const de = boutons.indexOf(p.parentElement), x = de * 100 + 50, vise = de === 0 ? x + 70 : x - 70; // un peu plus qu'à mi-chemin
+  c._prendreOnglet({ target: p.parentElement, pointerId: 1, clientX: x });
+  c._tirerOnglet({ pointerId: 1, clientX: vise });
+  assert.ok(p.style.transform);
+  c._lacherOnglet({ pointerId: 1 }, true);
+  assert.strictEqual(p.style.transform, '');
+});
+
 test('recette supprimée : disparaît aussitôt, « Annuler » la rend, sinon le module l\'efface après 5 s', async () => {
   const appels = [], deux = [PLAT, { ...PLAT, id: 'def', nom: 'Gratin' }];
   const m = monter(async (d, s, data) => { appels.push([s, data]); return { response: { recettes: deux } }; });

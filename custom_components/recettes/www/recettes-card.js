@@ -565,8 +565,8 @@ class RecettesCard extends HTMLElement {
     const o = this._tab; if (!o || e.pointerId !== o.id) return; this._tab = null;
     if (!o.actif) return;
     o.nav.classList.remove('tire');
+    const depuis = o.p.style.transform; o.p.style.transform = ''; // sinon le décalage du doigt s'ajoute à la nouvelle place
     if (valide && o.vise !== o.de) { this._lacheA = o.centre; o.vise.click(); } else {
-      const depuis = o.p.style.transform; o.p.style.transform = '';
       if (o.p.animate && !sansMouvement()) o.p.animate([{ transform: depuis, offset: 0 }], { duration: 250, easing: 'cubic-bezier(.32,.72,0,1)' });
     }
     this._finOnglet = Date.now(); // après le clic ci-dessus : seul celui du navigateur est ignoré
