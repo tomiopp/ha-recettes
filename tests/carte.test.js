@@ -864,6 +864,10 @@ test('minuteurs : bloc à droite sur toutes les pages, plusieurs superposés, fe
   assert.strictEqual(sh.querySelectorAll('.dock-m').length, 2); // toujours là sur une autre page
   sh.querySelector('.dock-m').click();
   const tiroir = () => sh.querySelector('.dock').classList.contains('ouvert');
+  m.hass.states = { ...m.hass.states, [t(3)]: { state: 'paused', attributes: { remaining: '4:05:00', duration: '4:05:00' } } }; m.carte.hass = { ...m.hass }; await attendre();
+  assert.strictEqual(sh.querySelectorAll('.dock-m .t')[2].textContent, '4h05'); // quatre heures : forme courte dans la languette
+  assert.strictEqual(sh.querySelectorAll('.min-carte .t')[2].textContent, '4:05:00');
+  m.hass.states = { ...m.hass.states, [t(3)]: { state: 'idle', attributes: {} } }; m.carte.hass = { ...m.hass }; await attendre();
   assert.ok(tiroir() && !sh.querySelector('.calque').children.length); // le bord s'étire, pas de nouvelle fenêtre
   sh.querySelector('[data-act="min-fermer"]').click(); assert.ok(!tiroir());
   sh.querySelector('.dock-m').click(); sh.querySelector('.zone').click(); assert.ok(!tiroir()); // un toucher sur la page referme
