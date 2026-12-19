@@ -1,25 +1,24 @@
-# Checklist EGM-lite : revue des fiches recette
+# Checklist EGM-lite : revue de la partie minuteur
 
-**Base de comparaison (avant exécution) :** commit `46b8103` sur `main`, arbre de travail propre hormis cette liste.
+**Base de comparaison (avant exécution) :** commit `44fcf7e` sur `main`, arbre de travail propre hormis cette liste.
 
-**Règle confirmée par Thomas :** la fiche, le planning et les courses partent sur « recette pour X », même au-dessus des 3 convives : les restes servent aux autres jours. Exception voulue, confirmée par Thomas : l'écran « Idées » planifie pour les `convives` (2 × avec restes) et reste tel quel. Aucun changement de code sur les parts.
-
-- [x] **P2 : refus d'un enregistrement d'étiquette** (`_etChoisir`) : ne remettre que le champ envoyé (`saisons`, `cuisine` ou `tags`), pas les trois. Limite acceptée : deux choix rapides sur le même champ, dont le premier échoue, peuvent encore afficher un état périmé jusqu'au rechargement.
-- [x] **Tests** dans [carte.test.js](tests/carte.test.js), à voir échouer avant le correctif :
-  - Saison puis cuisine cochées coup sur coup, la première refusée : la cuisine reste affichée.
-- [x] **Documentation** : dans [DESIGN.md](DESIGN.md) (section « Fiche recette »), préciser que planning et courses suivent aussi les parts de la recette, et pourquoi (les restes), sauf les repas posés par « Idées » (`convives`, 2 × avec restes).
-- [x] **Vérification** : `node --test tests/` (dernier résultat connu : 61 passés, 0 échec).
+- [x] **Sonnerie hors de la page Repas** (défaut P1) : faite côté Home Assistant, hors du dépôt. L'automatisation `automation.recettes_fin_de_minuteur` demande d'abord à l'Echo Dot du séjour « mets un minuteur de 2 secondes » (`alexa_devices.send_text_command`, `continue_on_error`), puis annonce sur la tablette comme avant.
+- [x] **P2 : la fermeture de la languette « traverse »** dans [recettes-card.js](custom_components/recettes/www/recettes-card.js) (`_clic`) : quand la languette est ouverte, un toucher hors de `.dock` et `.alarme` la referme et ne fait rien d'autre. Le menu de pages change aussi de page au relâchement du doigt (`_prendreOnglet` / `_lacherOnglet`, hors de `_clic`) : ce geste ne doit pas non plus agir quand la languette est ouverte.
+- [x] **Tests** dans [carte.test.js](tests/carte.test.js), à voir échouer avant le correctif : languette ouverte, toucher « fiche » d'une recette la referme sans ouvrir la fiche ; un second toucher l'ouvre.
+- [x] **Documentation** : dans [DESIGN.md](DESIGN.md) (minuteurs), préciser que ce premier toucher ne fait que refermer, et noter l'automatisation (Echo Dot).
+- [x] **Vérification** : `node --test tests/` (dernier résultat connu : 63 passés, 0 échec).
 
 ## Exclus avant revue (proposés, à confirmer)
 
-- P3 « deux types sur une recette » : la liste n'en montre qu'un, l'autre reste sous le titre.
-- P3 « suppression refusée » : la recette ne réapparaît qu'au prochain affichage de la liste.
-- Ancien défaut P1 « courses calculées sur les parts de la recette et non les 3 convives » : écarté par Thomas, c'est voulu.
+- P3 : les noms des minuteurs se perdent au redémarrage de Kiosk Satellite, et « Étape 3 » n'indique pas la recette.
+- P3 : la languette mord sur la colonne du dimanche ; le panneau défile à partir de deux minuteurs.
+- P3 : « Arrêter » et « + 1 min » agissent sur tous les minuteurs terminés.
+- Satellite vocal de la tablette indisponible depuis le 18 décembre : à remettre en route en redémarrant Kiosk Satellite.
 
 ## Risques non vérifiés
 
-- [⏳ ACK] Aucun enregistrement réel d'étiquette ni suppression réelle sur Home Assistant. Test empirique : cocher une étiquette, quitter la fiche, revenir.
-- [⏳ ACK] Rendu des fiches non confirmé sur la tablette.
+- [⏳ ACK] La sonnerie de l'Echo Dot n'a pas été déclenchée. Test empirique : lancer un minuteur d'une minute depuis la page Repas et écouter l'Echo.
+- [⏳ ACK] Son de l'alerte, réveil de l'écran et fluidité de la languette non confirmés sur la tablette.
 
 ---
 

@@ -1096,6 +1096,17 @@ test('minuteur terminé : alerte affichée jusqu\'à « Arrêter » ; une annula
   assert.strictEqual(zone().hidden, true);
 });
 
+test('languette ouverte : le premier toucher ailleurs ne fait que la refermer', async () => {
+  const m = monter(async () => ({ response: { recettes: [PLAT] } }));
+  await attendre(); await attendre();
+  const sh = m.carte.shadowRoot, ouvert = () => sh.querySelector('.dock').classList.contains('ouvert'), tuile = () => sh.querySelector('[data-act="fiche"]');
+  sh.querySelector('.dock-plus').click(); assert.ok(ouvert());
+  tuile().click();
+  assert.ok(!ouvert() && tuile() && !sh.querySelector('.droite')); // refermée, la fiche ne s'ouvre pas
+  tuile().click();
+  assert.ok(sh.querySelector('.droite'));
+});
+
 test('recette supprimée : disparaît aussitôt, « Annuler » la rend, sinon le module l\'efface après 5 s', async () => {
   const appels = [], deux = [PLAT, { ...PLAT, id: 'def', nom: 'Gratin' }];
   const m = monter(async (d, s, data) => { appels.push([s, data]); return { response: { recettes: deux } }; });

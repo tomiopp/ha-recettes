@@ -538,6 +538,7 @@ class RecettesCard extends HTMLElement {
 
   // La pastille du menu se saisit et se glisse ; l'onglet sous le doigt au lâcher est ouvert.
   _prendreOnglet(e) {
+    if (this._tiroir) return; // languette ouverte : ni glissement du menu, ni repas soulevé
     const nav = e.target.closest && e.target.closest('.pages'), p = nav && nav.querySelector('i');
     this._tab = p ? { nav, p, id: e.pointerId, x: e.clientX, actif: false } : null;
   }
@@ -969,7 +970,7 @@ class RecettesCard extends HTMLElement {
 
   // ---- Déplacer un repas : appui long, glisser, lâcher sur une autre case (occupée : les deux s'échangent) ----
   _appui(e) {
-    if (this._vue !== 'semaine' || this._port || this._pose || e.button) return;
+    if (this._tiroir || this._vue !== 'semaine' || this._port || this._pose || e.button) return;
     const c = e.target.closest('.creneau'); if (!c || !c.dataset.cle || e.target.closest('.retirer')) return;
     const p = this._port = { c, id: e.pointerId, x: e.clientX, y: e.clientY, actif: false, cible: null };
     p.t = setTimeout(() => {
@@ -1789,7 +1790,7 @@ class RecettesCard extends HTMLElement {
 
   _clic(e) {
     this._audioPret();
-    if (this._tiroir && !e.target.closest('.dock, .alarme')) this._ouvrirMinuteurs(false); // un toucher sur la page referme les minuteurs
+    if (this._tiroir && !e.target.closest('.dock, .alarme')) return this._ouvrirMinuteurs(false); // le premier toucher sur la page ne fait que refermer les minuteurs
     if (this._finOnglet && Date.now() - this._finOnglet < 400 && e.target.closest('.pages')) return;
     if (this._lecteur && e.target === this._lecteur) { // toucher n'importe où sur la vidéo, sauf le « clic » qui termine un glissement de la barre
       if (Date.now() - (this._finGlisse || 0) > 500) this._basculerLecture();
