@@ -271,7 +271,7 @@ h1{margin:0;font-size:46px;line-height:1.05;font-weight:800;letter-spacing:-.02e
 .pages button{background:transparent;height:44px;padding:0 12px;border-radius:22px;font-size:15px;font-weight:600;color:#4a5059}.pages button{position:relative}.pages button[aria-pressed="true"]{color:var(--t)}.pages i{position:absolute;left:0;top:0;width:100%;height:100%;z-index:-1;border-radius:22px;background:#fff;box-shadow:0 1px 4px rgba(0,0,0,.08)}
 .semaine{position:absolute;inset:0;padding:40px 48px 32px;display:flex;flex-direction:column}
 .semaine h1{font-size:40px}
-.jours{flex:1;min-height:0;display:flex;flex-direction:column;overflow-y:auto}
+.jours{flex:1;min-height:0;display:flex;flex-direction:column;overflow-y:auto;margin:-12px -24px -32px;padding:12px 24px 32px}
 .autres{flex:1 0 auto;display:grid;grid-template-columns:repeat(7,minmax(0,1fr));grid-template-rows:auto minmax(180px,1fr) minmax(180px,1fr);column-gap:10px}
 .jour{display:grid;grid-row:span 3;grid-template-rows:subgrid;row-gap:8px;padding:10px}
 .fleches{display:flex;align-items:center;gap:8px;margin-top:8px}.fleches .compte{margin:0;min-width:0;flex:0 1 220px;text-align:center;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.tete>div:first-child{flex:1 1 0;min-width:190px}.tete>:last-child{flex:0 1 auto;min-width:0}.outils>*{flex:none}.outils>.cherche{flex:0 1 300px;min-width:90px}.fleches .pastille{width:44px;padding:0;justify-content:center}.fleches .vider{width:auto;padding:0 14px;margin-left:4px}.annulation .reste{display:inline-block;min-width:1ch;margin-left:6px;opacity:.55;font-variant-numeric:tabular-nums}.pastille:disabled{opacity:.35}
