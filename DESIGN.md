@@ -73,7 +73,9 @@ Règles de goût exprimées par l'utilisateur. Chaque commentaire garde la date 
 ## Fiche recette
 
 - **Les étiquettes (saison, cuisine, type de plat, personnes) sont en haut à droite de la fiche, en listes déroulantes du même format que la page Recettes, à cocher.**
-  Pourquoi : même geste partout ; chaque choix est enregistré aussitôt, sans fenêtre ni bouton « Enregistrer ». Les tags libres restent sous le titre.
+  Pourquoi : même geste partout ; chaque choix est enregistré aussitôt, sans fenêtre ni bouton « Enregistrer ». Les tags libres et l'origine (« Reel Instagram ») restent sous le titre.
+- **Sur la fiche, les listes d'étiquettes n'écrivent pas leur nom : l'émoji et la valeur suffisent** (le nom reste pour les lecteurs d'écran).
+  Pourquoi : gagner de la place.
 - **La fiche s'ouvre sur les parts de la recette (« recette pour X »), pas sur le nombre de convives.**
   Pourquoi : les quantités affichées sont celles écrites par la recette ; − et + les adaptent.
 - **« Supprimer » est à la suite des étiquettes, en haut à droite, en un toucher, avec « Annuler » pendant 5 s.**

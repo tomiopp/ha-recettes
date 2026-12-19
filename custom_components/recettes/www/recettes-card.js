@@ -159,7 +159,7 @@ button{transition:transform 160ms cubic-bezier(.23,1,.32,1)}button:active{transf
 button:focus-visible{outline:3px solid #0A84FF;outline-offset:2px}
 .pastille{height:44px;padding:0 16px;border-radius:22px;display:inline-flex;align-items:center;gap:8px;background:rgba(255,255,255,.72);-webkit-backdrop-filter:blur(20px);backdrop-filter:blur(20px);font-weight:600;font-size:15px}
 .rond{width:44px;height:44px;padding:0;justify-content:center}
-.etiq>.src{align-self:center;margin-right:auto}.etiq>.annuler{margin-left:auto}.etiq{position:relative;z-index:3;align-items:center;display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px}.etiq .pastille{padding:0 12px;gap:6px}.etiq .deroule>button .ic{width:24px;font-size:19px}.etiq .deroule>button .ic img{width:26px;height:26px}.etiq .filtres{left:auto;right:0;transform-origin:top right;max-height:420px;overflow-y:auto}.etiq .libre{padding:4px;gap:6px}.etiq .libre input{width:140px;height:44px}.coche{width:22px;height:22px;flex:none;border-radius:7px;box-shadow:inset 0 0 0 2px rgba(29,33,39,.35);display:inline-flex;align-items:center;justify-content:center;font-size:15px}[aria-pressed="true"]>.coche{background:var(--t);box-shadow:none;color:#fff}
+.sous .src{vertical-align:middle;height:30px;border-radius:15px}.sous .src:not(:first-child){margin-left:10px}.etiq>.annuler{margin-left:auto}.etiq{position:relative;z-index:3;align-items:center;display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px}.etiq .pastille{padding:0 12px;gap:6px}.etiq .deroule>button .ic{width:24px;font-size:19px}.etiq .deroule>button .ic img{width:26px;height:26px}.etiq .filtres{left:auto;right:0;transform-origin:top right;max-height:420px;overflow-y:auto}.etiq .libre{padding:4px;gap:6px}.etiq .libre input{width:140px;height:44px}.coche{width:22px;height:22px;flex:none;border-radius:7px;box-shadow:inset 0 0 0 2px rgba(29,33,39,.35);display:inline-flex;align-items:center;justify-content:center;font-size:15px}[aria-pressed="true"]>.coche{background:var(--t);box-shadow:none;color:#fff}
 h1{margin:0;font-size:46px;line-height:1.05;font-weight:800;letter-spacing:-.02em}
 .centre{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;font-size:18px;color:var(--t2);text-align:center;padding:40px}
 /* liste */
@@ -653,8 +653,14 @@ class RecettesCard extends HTMLElement {
     const autre = '<div class="libre"><input class="et-nv" type="text" maxlength="40" placeholder="Autre cuisine" aria-label="Ajouter une cuisine" enterkeyhint="done" autocomplete="off"><button data-act="et-cuisine">Ajouter</button></div>';
     return listes.map(([g, titre, icone, options]) => {
       const on = options.filter((o) => o[3]);
-      return `<div class="deroule" data-g="${g}"><button class="pastille" data-act="menu" aria-expanded="false"><span class="ic" aria-hidden="true">${on.length ? on[0][2] : icone}</span>${titre} : <b>${on.length ? esc(on.map((o) => o[1]).join(', ')) : '—'}</b>${svg(I.suivant, 16, 2.4)}</button><div class="filtres" role="group" aria-label="${titre}" hidden>${options.map(([v, lib, ic, coche]) => `<button data-act="et-choix" data-g="${g}" data-v="${esc(v)}" aria-pressed="${coche}"><span class="ic" aria-hidden="true">${ic}</span><span class="lib">${esc(lib)}</span><span class="coche" aria-hidden="true">${coche ? '✓' : ''}</span></button>`).join('')}${g === 'cuisine' ? autre : ''}</div></div>`;
-    }).join('') + `${r.source && source(r.source) ? `<span class="src">${source(r.source)}</span>` : ''}<button class="pastille annuler" data-act="recette-suppr">Supprimer</button>`;
+      return `<div class="deroule" data-g="${g}"><button class="pastille" data-act="menu" aria-expanded="false" aria-label="${titre} : ${on.length ? esc(on.map((o) => o[1]).join(', ')) : 'aucun choix'}"><span class="ic" aria-hidden="true">${on.length ? on[0][2] : icone}</span><b>${on.length ? esc(on.map((o) => o[1]).join(', ')) : '—'}</b>${svg(I.suivant, 16, 2.4)}</button><div class="filtres" role="group" aria-label="${titre}" hidden>${options.map(([v, lib, ic, coche]) => `<button data-act="et-choix" data-g="${g}" data-v="${esc(v)}" aria-pressed="${coche}"><span class="ic" aria-hidden="true">${ic}</span><span class="lib">${esc(lib)}</span><span class="coche" aria-hidden="true">${coche ? '✓' : ''}</span></button>`).join('')}${g === 'cuisine' ? autre : ''}</div></div>`;
+    }).join('') + '<button class="pastille annuler" data-act="recette-suppr">Supprimer</button>';
+  }
+
+  // Sous le titre : les tags libres (mijoté, week-end…) puis l'origine (« Reel Instagram »).
+  _sousTitre(r) {
+    const tags = this._rangerTags(r).autres.map(esc).join(' · '), src = r.source ? source(r.source) : '';
+    return tags || src ? `<p class="sous">${tags}${src ? `<span class="src">${src}</span>` : ''}</p>` : '';
   }
 
   // Redessine les étiquettes en laissant ouverte la liste où l'on coche.
@@ -1474,7 +1480,7 @@ class RecettesCard extends HTMLElement {
       </div>
       <div class="droite">
         <div class="etiq">${this._etiquettes(r)}</div>
-        <div><h1>${esc(r.nom)}</h1>${this._rangerTags(r).autres.length ? `<p class="sous">${this._rangerTags(r).autres.map(esc).join(' · ')}</p>` : ''}</div>
+        <div><h1>${esc(r.nom)}</h1>${this._sousTitre(r)}</div>
         <div class="infos verre">${infos.map(([k, v]) => (k === 'Parts' ? this._parts(r) : `<div><small>${k}</small><b>${esc(v)}</b></div>`)).join('')}</div>
         <div class="ingr verre"><h2>Ingrédients <span>· ${r.ingredients.length}</span></h2><ul>${m.ingredients.map((i) => `<li>${emoji(i)}<span>${esc(i.texte)}</span></li>`).join('')}</ul></div>
         <div class="actions">
