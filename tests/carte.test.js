@@ -863,6 +863,11 @@ test('minuteurs : bloc à droite sur toutes les pages, plusieurs superposés, fe
   sh.querySelector('[data-act="p-semaine"]') && sh.querySelector('[data-act="p-semaine"]').click();
   assert.strictEqual(sh.querySelectorAll('.dock-m').length, 2); // toujours là sur une autre page
   sh.querySelector('.dock-m').click();
+  const tiroir = () => sh.querySelector('.dock').classList.contains('ouvert');
+  assert.ok(tiroir() && !sh.querySelector('.calque').children.length); // le bord s'étire, pas de nouvelle fenêtre
+  sh.querySelector('[data-act="min-fermer"]').click(); assert.ok(!tiroir());
+  sh.querySelector('.dock-m').click(); sh.querySelector('.zone').click(); assert.ok(!tiroir()); // un toucher sur la page referme
+  sh.querySelector('.dock-m').click();
   const cartes = sh.querySelectorAll('.min-carte'); assert.strictEqual(cartes.length, 2);
   const bouton = (carte, faire) => carte.querySelector(`[data-do="${faire}"]`);
   assert.ok(bouton(cartes[1], '60').disabled && bouton(cartes[1], 'reprise')); // en pause : pas de réglage de durée, « Reprendre » au lieu de « Pause »

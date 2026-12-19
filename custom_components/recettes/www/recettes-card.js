@@ -251,7 +251,19 @@ h1{margin:0;font-size:46px;line-height:1.05;font-weight:800;letter-spacing:-.02e
 .messages{position:absolute;left:50%;bottom:84px;translate:-50% 0;z-index:6;max-width:calc(100% - 48px);pointer-events:none}.messages:empty{display:none}.messages .pastille{height:auto;min-height:44px;padding:10px 18px;white-space:normal;text-align:center}
 .tete{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin-bottom:24px}.tete h1{margin:0 0 -.16em;padding-bottom:.16em}.tete[data-menu]{padding-right:calc(var(--mw,466px) + 12px)}
 .quitter{flex:none;width:52px;height:52px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;background:#FF3B30;color:#fff;box-shadow:0 2px 8px rgba(255,59,48,.35)}
-.pastille.annuler{background:rgba(255,105,97,.2);color:#8a1f18}.dock[data-vue=cuisine]{bottom:auto;top:100px}.dock[data-vue=fiche]{bottom:118px}.dock{position:absolute;right:14px;bottom:18px;z-index:4;display:flex;flex-direction:column;align-items:flex-end;gap:10px;pointer-events:none}.dock button{pointer-events:auto;display:flex;flex-direction:column;align-items:center;color:var(--t);background:var(--verre-fort);-webkit-backdrop-filter:var(--flou);backdrop-filter:var(--flou);box-shadow:var(--bord),var(--ombre)}.dock-m{width:92px;padding:10px 6px 9px;gap:3px;border-radius:28px}.dock-m .anneau{width:64px;height:64px}.dock-m .t{font-size:15px}.dock-m .l{max-width:80px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:11px;font-weight:600;color:var(--t2)}.dock-plus{width:52px;height:52px;justify-content:center;border-radius:26px}.cadran{position:relative;display:grid;place-items:center}.cadran .t{position:absolute;font-weight:700;font-variant-numeric:tabular-nums}.anneau{transform:rotate(-90deg)}.anneau circle{fill:none;stroke-width:5;stroke-linecap:round}.anneau .piste{stroke:rgba(0,0,0,.08)}.anneau .reste{stroke:var(--acc);transition:stroke-dashoffset 1s linear}.pause .anneau .reste{stroke:var(--t3)}.min-m{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:16px}.min-nouveau{grid-column:1/-1}.min-nouveau h3{margin:0 0 10px}.min-carte{display:flex;flex-direction:column;align-items:center;gap:12px;padding:22px 16px 18px;border-radius:24px;background:var(--verre);box-shadow:var(--bord)}.min-carte .anneau{width:168px;height:168px}.min-carte .t{font-size:38px}.min-carte .l{font-size:15px;font-weight:600;color:var(--t2)}.min-actions{display:flex;flex-wrap:wrap;gap:8px;justify-content:center}
+.pastille.annuler{background:rgba(255,105,97,.2);color:#8a1f18}.dock{position:absolute;top:0;bottom:0;right:0;width:33.333%;z-index:4;pointer-events:none;filter:drop-shadow(-3px 0 10px rgba(30,34,48,.2))}
+.forme{position:absolute;inset:0;pointer-events:auto;background:#fbfbfd;transition:clip-path .38s cubic-bezier(.32,.72,0,1)}
+.dock button{color:var(--t)}.languette button{background:none;box-shadow:none;border:0}
+.languette{position:absolute;right:0;top:50%;transform:translateY(-50%);width:56px;display:flex;flex-direction:column;align-items:center;gap:6px;transition:opacity .15s}
+.dock-m,.dock-plus{display:flex;flex-direction:column;align-items:center;justify-content:center;width:52px;min-height:56px}
+.dock-m .anneau{width:48px;height:48px}
+.dock-m .t{font-size:12px}
+.dock-m .l{max-width:52px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:10px;font-weight:600;color:var(--t2)}
+.tiroir{position:absolute;inset:0;display:flex;flex-direction:column;gap:16px;padding:40px 16px 24px;overflow-y:auto;opacity:0;visibility:hidden;transition:opacity .18s,visibility .18s}
+.tiroir-tete{display:flex;align-items:center;justify-content:space-between}.tiroir-tete h2{margin:0;font-size:22px}
+.tiroir-tete button{width:44px;height:44px;border-radius:22px;display:inline-flex;align-items:center;justify-content:center;background:rgba(0,0,0,.06)}
+.dock.ouvert .languette{opacity:0;visibility:hidden}.dock.ouvert .tiroir{opacity:1;visibility:visible;transition-delay:.18s}
+@media (prefers-reduced-motion:reduce){.forme,.languette,.tiroir{transition:none!important}}.cadran{position:relative;display:grid;place-items:center}.cadran .t{position:absolute;font-weight:700;font-variant-numeric:tabular-nums}.anneau{transform:rotate(-90deg)}.anneau circle{fill:none;stroke-width:5;stroke-linecap:round}.anneau .piste{stroke:rgba(0,0,0,.08)}.anneau .reste{stroke:var(--acc);transition:stroke-dashoffset 1s linear}.pause .anneau .reste{stroke:var(--t3)}.min-m{display:grid;grid-template-columns:minmax(0,1fr);gap:12px}.min-nouveau{grid-column:1/-1}.min-nouveau h3{margin:0 0 10px}.min-carte{display:flex;flex-direction:column;align-items:center;gap:12px;padding:22px 16px 18px;border-radius:24px;background:var(--verre);box-shadow:var(--bord)}.min-carte .anneau{width:104px;height:104px}.tiroir .min-carte{gap:8px;padding:12px;flex:none}.tiroir .min-carte .t{font-size:28px}.min-carte .t{font-size:38px}.min-carte .l{font-size:15px;font-weight:600;color:var(--t2)}.min-actions{display:flex;flex-wrap:wrap;gap:8px;justify-content:center}
 .compte:empty::before{content:"\\a0"}
 .pages{position:absolute;top:40px;right:48px;z-index:3;isolation:isolate;display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:4px;padding:4px;border-radius:24px;background:rgba(0,0,0,.06)}
 .pages button{background:transparent;height:44px;padding:0 12px;border-radius:22px;font-size:15px;font-weight:600;color:#4a5059}.pages button{position:relative}.pages button[aria-pressed="true"]{color:var(--t)}.pages i{position:absolute;left:0;top:0;width:100%;height:100%;z-index:-1;border-radius:22px;background:#fff;box-shadow:0 1px 4px rgba(0,0,0,.08)}
@@ -395,7 +407,7 @@ class RecettesCard extends HTMLElement {
   _demarrer() {
     if (!this._c) this.setConfig({});
     const sh = this.shadowRoot || this.attachShadow({ mode: 'open' });
-    sh.innerHTML = `<style>${CSS}</style><div class="page"><div class="fond"></div><div class="voile"></div><div class="zone"></div><div class="dock" aria-label="Minuteurs"></div><div class="alarme" role="alertdialog" aria-label="Minuteur terminé" hidden></div><div class="pages cache" role="group" aria-label="Page"><button data-act="p-semaine" aria-pressed="false">Planning</button><button data-act="p-recettes" aria-pressed="false">Recettes</button>${this._c.congelateur ? '<button data-act="p-congel" aria-pressed="false">Congélateur</button>' : ''}${this._c.chez_moi ? '<button data-act="p-chez" aria-pressed="false">Chez moi</button>' : ''}<i></i></div><div class="calque"></div><div class="messages"></div><div class="annulation" role="status"></div></div>`;
+    sh.innerHTML = `<style>${CSS}</style><div class="page"><div class="fond"></div><div class="voile"></div><div class="zone"></div><div class="dock"><div class="forme"><div class="languette"></div><div class="tiroir" role="region" aria-label="Minuteurs"><div class="tiroir-tete"><h2>Minuteurs</h2><button data-act="min-fermer" aria-label="Refermer les minuteurs">${svg(I.suivant, 20, 2.4)}</button></div><div class="min-m"></div></div></div></div><div class="alarme" role="alertdialog" aria-label="Minuteur terminé" hidden></div><div class="pages cache" role="group" aria-label="Page"><button data-act="p-semaine" aria-pressed="false">Planning</button><button data-act="p-recettes" aria-pressed="false">Recettes</button>${this._c.congelateur ? '<button data-act="p-congel" aria-pressed="false">Congélateur</button>' : ''}${this._c.chez_moi ? '<button data-act="p-chez" aria-pressed="false">Chez moi</button>' : ''}<i></i></div><div class="calque"></div><div class="messages"></div><div class="annulation" role="status"></div></div>`;
     this._root = sh.querySelector('.zone');
     this._page = sh.querySelector('.page');
     this._fond = sh.querySelector('.fond');
@@ -428,7 +440,7 @@ class RecettesCard extends HTMLElement {
     });
     this._page.addEventListener('change', (e) => { if (e.target.matches && e.target.matches('.article input')) { if (this._choixC) this._choixC[e.target.value] = e.target.checked; this._majPied(); } });
     this._page.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.matches && e.target.matches('.libre input:not(.cherche-m)')) { if (e.target.classList.contains('chez-in')) this._chezAjouter(); else if (e.target.classList.contains('libre-in')) this._libreAjouter(); else if (e.target.classList.contains('et-nv')) this._etCuisine(); else this._poserLibre(); } });
-    this._page.addEventListener('keydown', (e) => { if (e.key === 'Escape') this._derouler(null); });
+    this._page.addEventListener('keydown', (e) => { if (e.key === 'Escape') { this._derouler(null); this._ouvrirMinuteurs(false); } });
     this._page.addEventListener('pointerdown', (e) => {
       if (this._vue === 'cuisine') this._eveil(true);
       const b = e.target.closest('.barre'); if (!b) return;
@@ -1687,21 +1699,33 @@ class RecettesCard extends HTMLElement {
   }
 
   _majDock(ms) {
-    const d = this._page.querySelector('.dock'), cle = ms.map((m) => m.id + m.nom).join('|');
-    d.dataset.vue = this._vue || ''; // en cuisine, le bas à droite est « Suivant » ; sur une fiche, « Commencer à cuisiner »
-    if (d.dataset.cle !== cle) {
-      d.dataset.cle = cle;
-      d.innerHTML = ms.map((m) => `<button class="dock-m" data-act="minuteurs" data-id="${esc(m.id)}" aria-label="${esc(m.nom)}"><span class="cadran">${anneau()}<span class="t"></span></span><span class="l">${esc(m.nom)}</span></button>`).join('')
-        + `<button class="dock-plus" data-act="minuteurs" aria-label="Minuteurs">${svg(I.minuteur, 24, 2)}</button>`;
-      this._apparaitre('.dock-m', 'translateX(24px)');
+    const d = this._page.querySelector('.dock'), z = d.querySelector('.languette'), cle = ms.map((m) => m.id + m.nom).join('|') || '-';
+    if (z.dataset.cle !== cle) {
+      z.dataset.cle = cle;
+      z.innerHTML = ms.length ? ms.map((m) => `<button class="dock-m" data-act="minuteurs" data-id="${esc(m.id)}" aria-label="${esc(m.nom)}"><span class="cadran">${anneau()}<span class="t"></span></span><span class="l">${esc(m.nom)}</span></button>`).join('')
+        : `<button class="dock-plus" data-act="minuteurs" aria-label="Minuteurs">${svg(I.minuteur, 24, 2)}</button>`;
     }
-    this._majCadrans(d, ms);
+    this._majCadrans(z, ms);
+    this._majForme(ms.length);
   }
 
-  _ouvrirMinuteurs() { this._modal('Minuteurs', '<div class="min-m"></div>'); this._majFenetreMin(this._minuteurs(), true); }
+  // Le fond épouse le bord droit : repliée, une languette dont les bords s'amincissent ; ouverte, le même tracé étiré jusqu'au tiers de l'écran.
+  _majForme(n) {
+    const f = this._page.querySelector('.forme'), L = f.clientWidth || 341, H = f.clientHeight || 768, ouvert = !!this._tiroir;
+    const corps = ouvert ? H : Math.max(1, n) * 76 + 8, mou = ouvert ? 36 : 56, x = ouvert ? 0 : L - 56;
+    const haut = ouvert ? 0 : (H - corps) / 2 - mou * .7, bas = ouvert ? H : (H + corps) / 2 + mou * .7;
+    const trace = `path('M ${L} ${haut} C ${L} ${haut + mou * .55} ${x} ${haut + mou * .35} ${x} ${haut + mou} L ${x} ${bas - mou} C ${x} ${bas - mou * .35} ${L} ${bas - mou * .55} ${L} ${bas} Z')`;
+    if (f.dataset.trace !== trace) { f.dataset.trace = trace; f.style.clipPath = trace; }
+  }
+
+  _ouvrirMinuteurs(ouvrir = true) {
+    if (!!this._tiroir === ouvrir) return;
+    this._tiroir = ouvrir; this._page.querySelector('.dock').classList.toggle('ouvert', ouvrir);
+    const ms = this._minuteurs(); this._majFenetreMin(ms, true); this._majForme(ms.length);
+  }
 
   _majFenetreMin(ms, force) {
-    const z = this._calque.querySelector('.min-m'); if (!z) return;
+    const z = this._page.querySelector('.min-m'); if (!this._tiroir) return;
     const cle = ms.map((m) => m.id + m.nom + m.pause).join('|') + (this._libre() ? '+' : '');
     if (force || z.dataset.cle !== cle) {
       z.dataset.cle = cle;
@@ -1764,6 +1788,7 @@ class RecettesCard extends HTMLElement {
 
   _clic(e) {
     this._audioPret();
+    if (this._tiroir && !e.target.closest('.dock, .alarme')) this._ouvrirMinuteurs(false); // un toucher sur la page referme les minuteurs
     if (this._finOnglet && Date.now() - this._finOnglet < 400 && e.target.closest('.pages')) return;
     if (this._lecteur && e.target === this._lecteur) { // toucher n'importe où sur la vidéo, sauf le « clic » qui termine un glissement de la barre
       if (Date.now() - (this._finGlisse || 0) > 500) this._basculerLecture();
@@ -1865,6 +1890,7 @@ class RecettesCard extends HTMLElement {
     else if (act === 'suiv') { if (this._s.etape < r.etapes.length - 1) { this._s.etape++; ecrireSession(this._s); this._majEtape(); } else { ecrireSession(null); this._fiche(r, this._n); if (this._c.congelateur) this._congeler(r); } }
     else if (act === 'minuteur') this._lancerMinuteur(+b.dataset.s);
     else if (act === 'minuteurs') this._ouvrirMinuteurs();
+    else if (act === 'min-fermer') this._ouvrirMinuteurs(false);
     else if (act === 'al-stop') this._finAlarme();
     else if (act === 'al-plus') this._finAlarme(true);
     else if (act === 'min') this._minuteurAction(b);
