@@ -58,6 +58,8 @@ Règles de goût exprimées par l'utilisateur. Chaque commentaire garde la date 
 - **Les minuteurs ne sont pas dans l'en-tête : une languette collée au milieu du bord droit, sur toutes les pages, dont les bords s'amincissent jusqu'à disparaître. Un toucher étire ce fond vers la gauche jusqu'au tiers de l'écran, sans nouvelle fenêtre ; un toucher sur la page ou sur le chevron (au milieu du bord gauche du panneau) le referme, et ce toucher ne fait rien d'autre.**
   Pourquoi : des minuteurs dans l'en-tête repoussaient le menu hors de l'écran ; la languette épouse le bord au lieu de flotter sur la page. L'étirement anime `clip-path`.
 
+- **Sous les durées proposées, trois roues (heures, minutes, secondes) à la façon d'iOS, glissées au doigt, puis « Lancer ».**
+  Pourquoi : demande d'un minuteur précis. Le défilement est natif (`scroll-snap`) ; toucher un chiffre le choisit aussi.
 - **À la fin d'un minuteur, une alerte couvre l'écran (réveil qui sonne) avec un bip répété, jusqu'à « Arrêter » ou « + 1 min ». Le son se coupe seul après 2 min, l'alerte reste.**
   Pourquoi : sans signal, la fin passait inaperçue. Une annulation ne déclenche rien.
   Par défaut, un minuteur ne sonne que sur la tablette ; le bouton bleu « Alexa » sous le minuteur, dans la languette, l'envoie aussi à l'Echo (`input_boolean.alexa_minuteur_recette_1` à `3`, éteint à chaque lancement). Pour ceux-là, hors de la page Repas, c'est l'automatisation « Recettes : fin de minuteur » qui fait sonner l'Echo Dot du séjour (minuteur Alexa de 2 s), avec le nom que la carte a écrit dans `input_text.nom_minuteur_recette_1` à `3` (recette et étape ; « cuisine » sans recette). « Arrêter » et « + 1 min » font aussi taire l'Echo (`script.recettes_arreter_sonnerie`).

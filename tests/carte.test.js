@@ -1150,6 +1150,21 @@ test('minuteur : Alexa au choix, éteint à chaque lancement', async () => {
   assert.strictEqual(bouton().getAttribute('aria-pressed'), 'true');
 });
 
+test('minuteur à la carte : heures, minutes et secondes choisies sur les roues', async () => {
+  const appels = [], id = 'timer.minuteur_recette_1';
+  const m = monter(async (d, s, data) => { appels.push([d, s, data && data.duration]); return { response: { recettes: [] } }; });
+  await attendre();
+  const sh = m.carte.shadowRoot;
+  m.carte.hass = { ...m.hass, states: { [id]: { state: 'idle', attributes: {} } } };
+  sh.querySelector('.dock-plus').click();
+  const lancer = () => sh.querySelector('.min-m [data-act="roue-lancer"]');
+  assert.ok(lancer().disabled); // rien de choisi
+  [1, 2, 5].forEach((v, u) => sh.querySelector(`.min-m .roue[data-u="${u}"] [data-v="${v}"]`).click());
+  assert.strictEqual(lancer().textContent, 'Lancer · 1:02:05');
+  lancer().click(); await attendre(); await attendre();
+  assert.deepStrictEqual(appels.pop(), ['timer', 'start', '01:02:05']);
+});
+
 test('recette supprimée : disparaît aussitôt, « Annuler » la rend, sinon le module l\'efface après 5 s', async () => {
   const appels = [], deux = [PLAT, { ...PLAT, id: 'def', nom: 'Gratin' }];
   const m = monter(async (d, s, data) => { appels.push([s, data]); return { response: { recettes: deux } }; });

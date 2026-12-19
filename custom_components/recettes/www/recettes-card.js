@@ -124,6 +124,8 @@ const duree = (s) => { s = Math.max(0, Math.round(s)); const h = Math.floor(s / 
 const CIRC = 2 * Math.PI * 28; // l'anneau d'un minuteur (rayon 28 dans un cadre de 64)
 const anneau = () => `<svg class="anneau" viewBox="0 0 64 64" aria-hidden="true"><circle class="piste" cx="32" cy="32" r="28"/><circle class="reste" cx="32" cy="32" r="28" stroke-dasharray="${CIRC.toFixed(1)}" stroke-dashoffset="0"/></svg>`;
 const dureeHA = (s) => `${String(Math.floor(s / 3600)).padStart(2, '0')}:${String(Math.floor((s % 3600) / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
+const CRAN = 44; // hauteur d'une valeur dans les roues, comme dans le style
+const roues = () => `<div class="roues">${[['Heures', 'h', 24], ['Minutes', 'min', 60], ['Secondes', 's', 60]].map(([nom, unite, n], u) => `<div class="colonne"><span aria-hidden="true">${unite}</span><div class="roue" data-u="${u}" role="group" aria-label="${nom}">${Array.from({ length: n }, (_, v) => `<button data-act="roue" data-v="${v}">${String(v).padStart(2, '0')}</button>`).join('')}</div></div>`).join('')}</div><button class="pastille lancer" data-act="roue-lancer" disabled>Lancer</button>`;
 const libelleDuree = (s) => (s >= 3600 ? minutes(Math.round(s / 60)) : s >= 60 ? Math.round(s / 60) + ' min' : s + ' s');
 const source = (url) => { try { const h = new URL(url).hostname.replace(/^www\./, ''); return /instagram/.test(h) ? 'Reel Instagram' : /tiktok/.test(h) ? 'TikTok' : /youtu/.test(h) ? 'YouTube' : h; } catch (e) { return ''; } };
 const svg = (d, w = 20, sw = 2) => `<svg width="${w}" height="${w}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
@@ -251,7 +253,7 @@ h1{margin:0;font-size:46px;line-height:1.05;font-weight:800;letter-spacing:-.02e
 .messages{position:absolute;left:50%;bottom:84px;translate:-50% 0;z-index:6;max-width:calc(100% - 48px);pointer-events:none}.messages:empty{display:none}.messages .pastille{height:auto;min-height:44px;padding:10px 18px;white-space:normal;text-align:center}
 .tete{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin-bottom:24px}.tete h1{margin:0 0 -.16em;padding-bottom:.16em}.tete[data-menu]{padding-right:calc(var(--mw,466px) + 12px)}
 .quitter{flex:none;width:52px;height:52px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;background:#FF3B30;color:#fff;box-shadow:0 2px 8px rgba(255,59,48,.35)}
-.pastille.annuler{background:rgba(255,105,97,.2);color:#8a1f18}.tiroir .pastille.alexa{align-self:center;justify-content:center;min-width:140px;border:2px solid #0A84FF;background:#fff;color:#0062c4}.tiroir .pastille.alexa[aria-pressed="true"]{background:#0A84FF;color:#fff}.dock{position:absolute;top:0;bottom:0;right:0;width:33.333%;z-index:4;pointer-events:none;filter:drop-shadow(-3px 0 10px rgba(30,34,48,.2))}
+.pastille.annuler{background:rgba(255,105,97,.2);color:#8a1f18}.roues{display:flex;justify-content:center;gap:8px;margin-top:16px}.colonne{display:flex;flex-direction:column;align-items:center;gap:4px;font-size:13px;font-weight:700;color:var(--t2)}.roue{height:132px;width:68px;overflow-y:auto;scroll-snap-type:y mandatory;overscroll-behavior:contain;scrollbar-width:none;padding:0;border-radius:16px;background:linear-gradient(transparent 44px,rgba(0,0,0,.07) 44px 88px,transparent 88px) #fff;-webkit-mask-image:linear-gradient(transparent,#000 35%,#000 65%,transparent);mask-image:linear-gradient(transparent,#000 35%,#000 65%,transparent)}.roue::-webkit-scrollbar{display:none}.roue::before,.roue::after{content:'';display:block;height:44px}.roue button{display:block;width:100%;height:44px;scroll-snap-align:center;font-size:24px;font-variant-numeric:tabular-nums;color:var(--t2)}.roue button[aria-pressed="true"]{color:var(--t);font-weight:700}.tiroir .pastille.lancer{align-self:center;justify-content:center;min-width:180px;margin-top:12px;background:#fff;font-variant-numeric:tabular-nums}.tiroir .pastille.lancer:disabled{opacity:.45}.min-nouveau{display:flex;flex-direction:column}.tiroir .pastille.alexa{align-self:center;justify-content:center;min-width:140px;border:2px solid #0A84FF;background:#fff;color:#0062c4}.tiroir .pastille.alexa[aria-pressed="true"]{background:#0A84FF;color:#fff}.dock{position:absolute;top:0;bottom:0;right:0;width:33.333%;z-index:4;pointer-events:none;filter:drop-shadow(-3px 0 10px rgba(30,34,48,.2))}
 .forme{position:absolute;inset:0;pointer-events:auto;background:#fbfbfd;transition:clip-path .38s cubic-bezier(.32,.72,0,1)}
 .dock button{color:var(--t)}.languette button{background:none;box-shadow:none;border:0}
 .languette{position:absolute;right:0;top:50%;transform:translateY(-50%);width:56px;display:flex;flex-direction:column;align-items:center;gap:6px;transition:opacity .15s}
@@ -417,6 +419,7 @@ class RecettesCard extends HTMLElement {
     this._repas = [];
     this._reserves = new Set();
     this._libelles = {};
+    this._roues = [0, 0, 0]; // heures, minutes, secondes du minuteur à la carte
     this._actifs = new Map(); this._finis = new Map(); // minuteurs en cours, puis terminés mais pas encore arrêtés
     this._recherche = '';
     let f = null; try { f = JSON.parse(sessionStorage.getItem(CLE_FILTRE)); } catch (e) { /* stockage indisponible ou ancien format */ }
@@ -428,6 +431,7 @@ class RecettesCard extends HTMLElement {
     this._tri = f && Object.hasOwn(TRIS, f.o) ? f.o : 'az';
     this._page.addEventListener('pointerdown', (e) => { this._basSur = e.target; });
     this._page.addEventListener('click', (e) => this._clic(e));
+    this._page.addEventListener('scroll', (e) => this._roueTournee(e.target), true); // « scroll » ne remonte pas : écoute en capture
     this._page.addEventListener('pointerdown', (e) => { this._eclairer(e); this._prendreOnglet(e); });
     this._page.addEventListener('pointermove', (e) => { this._suivreLueur(e); this._tirerOnglet(e); });
     this._page.addEventListener('pointerup', (e) => { this._eteindre(); this._lacherOnglet(e, true); });
@@ -1752,9 +1756,30 @@ class RecettesCard extends HTMLElement {
           <button class="pastille" data-act="min" data-do="300" data-id="${esc(m.id)}" ${m.pause ? 'disabled' : ''}>+ 5 min</button>
           <button class="pastille annuler" data-act="min" data-do="stop" data-id="${esc(m.id)}">Arrêter</button>
         </div>${this._choixAlexa(m.id) ? `<button class="pastille alexa" data-act="min" data-do="alexa" data-id="${esc(m.id)}" aria-pressed="${this._versAlexa(m.id)}">${this._versAlexa(m.id) ? '✓ ' : ''}Alexa</button>` : ''}</div>`).join('')
-        + (this._libre() ? `<div class="min-nouveau"><h3>Nouveau minuteur</h3><div class="puces">${[60, 180, 300, 600, 900, 1200, 1800, 2700].map((s) => `<button class="pastille" data-act="min-lancer" data-s="${s}">${libelleDuree(s)}</button>`).join('')}</div></div>` : ms.length ? '' : '<p class="note" style="margin:0">Aucun minuteur disponible.</p>');
+        + (this._libre() ? `<div class="min-nouveau"><h3>Nouveau minuteur</h3><div class="puces">${[60, 180, 300, 600, 900, 1200, 1800, 2700].map((s) => `<button class="pastille" data-act="min-lancer" data-s="${s}">${libelleDuree(s)}</button>`).join('')}</div>${roues()}</div>` : ms.length ? '' : '<p class="note" style="margin:0">Aucun minuteur disponible.</p>');
+      this._poserRoues(z);
     }
     this._majCadrans(z, ms);
+  }
+
+  // Roues à la façon d'iOS : défilement natif, qui se cale sur une valeur (scroll-snap).
+  _poserRoues(z) {
+    z.querySelectorAll('.roue').forEach((r, u) => { r.scrollTop = this._roues[u] * CRAN; });
+    this._majLancer(z);
+  }
+  _roueTournee(r) {
+    if (!r.classList || !r.classList.contains('roue') || !r.clientHeight) return;
+    this._roues[+r.dataset.u] = Math.round(r.scrollTop / CRAN);
+    this._majLancer(r.closest('.min-m'));
+  }
+  _majLancer(z) {
+    const b = z.querySelector('[data-act="roue-lancer"]'); if (!b) return;
+    const s = this._dureeRoues(); b.disabled = !s; b.textContent = s ? `Lancer · ${duree(s)}` : 'Lancer';
+    z.querySelectorAll('.roue button').forEach((c) => c.setAttribute('aria-pressed', +c.dataset.v === this._roues[+c.parentNode.dataset.u]));
+  }
+  _dureeRoues() { const [h, m, s] = this._roues; return h * 3600 + m * 60 + s; }
+  _choisirCran(b) { // toucher un chiffre le choisit aussi, sans faire défiler
+    const r = b.parentNode; this._roues[+r.dataset.u] = +b.dataset.v; r.scrollTop = +b.dataset.v * CRAN; this._majLancer(r.closest('.min-m'));
   }
 
   async _minuteurAction(b) {
@@ -1916,6 +1941,8 @@ class RecettesCard extends HTMLElement {
     else if (act === 'al-plus') this._finAlarme(true);
     else if (act === 'min') this._minuteurAction(b);
     else if (act === 'min-lancer') this._lancerMinuteur(+b.dataset.s, 'Minuteur');
+    else if (act === 'roue') this._choisirCran(b);
+    else if (act === 'roue-lancer') this._lancerMinuteur(this._dureeRoues(), 'Minuteur');
   }
 }
 
