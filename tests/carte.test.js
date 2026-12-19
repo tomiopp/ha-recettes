@@ -1107,6 +1107,21 @@ test('languette ouverte : le premier toucher ailleurs ne fait que la refermer', 
   assert.ok(sh.querySelector('.droite'));
 });
 
+test('minuteur : le nom est écrit dans HA avant le départ et relu après un redémarrage', async () => {
+  const appels = [], champ = 'input_text.nom_minuteur_recette_1', id = 'timer.minuteur_recette_1';
+  const m = monter(async (d, s, data) => { appels.push([d, s, data && data.value]); return { response: { recettes: [PLAT] } }; });
+  await attendre(); await attendre();
+  const sh = m.carte.shadowRoot, etats = { [id]: { state: 'idle', attributes: {} }, [champ]: { state: '', attributes: {} } };
+  m.carte.hass = { ...m.hass, states: etats };
+  sh.querySelector('[data-act="fiche"]').click(); sh.querySelector('[data-act="cuisiner"]').click(); sh.querySelector('[data-act="suiv"]').click();
+  sh.querySelector('[data-act="minuteur"]').click(); await attendre(); await attendre();
+  assert.deepStrictEqual(appels.slice(-2), [['input_text', 'set_value', 'Bœuf carottes étape 2'], ['timer', 'start', undefined]]);
+  const neuve = monter(async () => ({ response: { recettes: [] } })); // tablette redémarrée : la carte ne sait plus rien
+  neuve.carte.hass = { ...neuve.hass, states: { [id]: { state: 'paused', attributes: { remaining: '0:05:00' } }, [champ]: { state: 'Bœuf carottes étape 2', attributes: {} } } };
+  await attendre();
+  assert.strictEqual(neuve.carte.shadowRoot.querySelector('.dock-m .l').textContent, 'Bœuf carottes étape 2');
+});
+
 test('recette supprimée : disparaît aussitôt, « Annuler » la rend, sinon le module l\'efface après 5 s', async () => {
   const appels = [], deux = [PLAT, { ...PLAT, id: 'def', nom: 'Gratin' }];
   const m = monter(async (d, s, data) => { appels.push([s, data]); return { response: { recettes: deux } }; });

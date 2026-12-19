@@ -369,7 +369,7 @@ const ecrireSession = (s) => { SESSION = s; try { s ? sessionStorage.setItem(CLE
 
 class RecettesCard extends HTMLElement {
   setConfig(config) {
-    this._c = Object.assign({ minuteurs: ['timer.minuteur_recette_1', 'timer.minuteur_recette_2', 'timer.minuteur_recette_3'], satellite: null, calendrier: null, liste_courses: null, convives: null, ia: null, boite: null, congelateur: null, chez_moi: null }, config);
+    this._c = Object.assign({ minuteurs: ['timer.minuteur_recette_1', 'timer.minuteur_recette_2', 'timer.minuteur_recette_3'], noms_minuteurs: ['input_text.nom_minuteur_recette_1', 'input_text.nom_minuteur_recette_2', 'input_text.nom_minuteur_recette_3'], satellite: null, calendrier: null, liste_courses: null, convives: null, ia: null, boite: null, congelateur: null, chez_moi: null }, config);
   }
   getCardSize() { return 12; }
 
@@ -1626,8 +1626,15 @@ class RecettesCard extends HTMLElement {
     const hms = (t) => String(t || '0').split(':').reduce((a, x) => a * 60 + (+x || 0), 0); // « 0:10:00 » → 600
     return this._c.minuteurs.map((id) => [id, this._hass.states[id]]).filter(([, st]) => st && (st.state === 'active' || st.state === 'paused')).map(([id, st]) => {
       const pause = st.state === 'paused', reste = Math.max(0, pause ? hms(st.attributes.remaining) : st.attributes.finishes_at ? (new Date(st.attributes.finishes_at) - Date.now()) / 1000 : 0);
-      return { id, pause, reste, total: Math.max(hms(st.attributes.duration), reste) || 1, nom: this._libelles[id] || 'Minuteur' };
+      return { id, pause, reste, total: Math.max(hms(st.attributes.duration), reste) || 1, nom: this._nomMinuteur(id) };
     });
+  }
+
+  // Le nom est aussi écrit dans Home Assistant : Alexa le prononce, et il survit au redémarrage de la tablette.
+  _champNom(id) { return this._c.noms_minuteurs[this._c.minuteurs.indexOf(id)]; }
+  _nomMinuteur(id) {
+    const st = this._hass.states[this._champNom(id)], v = st && !['unknown', 'unavailable'].includes(st.state) ? st.state : '';
+    return this._libelles[id] || v || 'Minuteur';
   }
 
   _libre() { return this._c.minuteurs.find((id) => { const st = this._hass.states[id]; return st && st.state !== 'active' && st.state !== 'paused' && !this._reserves.has(id); }); }
@@ -1651,7 +1658,7 @@ class RecettesCard extends HTMLElement {
       const st = this._hass.states[id]; if (!st) return;
       if (st.state === 'active') { this._actifs.set(id, Date.parse(st.attributes.finishes_at)); this._finis.delete(id); return; }
       const fin = this._actifs.get(id); this._actifs.delete(id);
-      if (st.state === 'idle' && Date.parse(st.last_changed) >= fin - 1000) this._finis.set(id, this._libelles[id] || 'Minuteur');
+      if (st.state === 'idle' && Date.parse(st.last_changed) >= fin - 1000) this._finis.set(id, this._nomMinuteur(id));
     });
     this._majAlarme();
   }
@@ -1758,7 +1765,10 @@ class RecettesCard extends HTMLElement {
     const libre = this._libre();
     if (!libre) return this._message('Les 3 minuteurs sont déjà utilisés.');
     this._reserves.add(libre); // deux touchers rapides ne doivent pas prendre le même minuteur
-    this._libelles[libre] = nom || `Étape ${this._s.etape + 1}`;
+    const titre = nom || `${this._r.nom} étape ${this._s.etape + 1}`, champ = this._champNom(libre);
+    this._libelles[libre] = titre;
+    // avant le départ, pour que l'automatisation de fin le trouve ; vide sans recette
+    if (champ && this._hass.states[champ]) await this._hass.callService('input_text', 'set_value', { entity_id: champ, value: nom ? '' : titre.slice(0, 100) }).catch(() => {});
     try { await this._hass.callService('timer', 'start', { entity_id: libre, duration: dureeHA(sec) }); }
     catch (e) { this._reserves.delete(libre); this._message('Minuteur non lancé.'); }
   }
