@@ -1066,6 +1066,27 @@ test('fiche : un enregistrement refusé n\'annule pas le choix fait juste après
   assert.strictEqual(etiq('cuisine'), '—');
 });
 
+test('minuteur terminé : alerte affichée jusqu\'à « Arrêter » ; une annulation n\'alerte pas', async () => {
+  const appels = [], id = 'timer.minuteur_recette_1';
+  const m = monter(async (d, s, data) => { appels.push([d, s, data]); return { response: { recettes: [PLAT] } }; });
+  await attendre();
+  const zone = () => m.carte.shadowRoot.querySelector('.alarme');
+  const etat = (state, extra) => { m.carte.hass = { ...m.hass, states: { [id]: { state, attributes: {}, ...extra } } }; };
+  const lancer = (ms) => { const fin = new Date(Date.now() + ms).toISOString(); etat('active', { attributes: { finishes_at: fin } }); return fin; };
+  lancer(600000); etat('idle', { last_changed: new Date().toISOString() }); // annulé avant l'heure
+  assert.strictEqual(zone().hidden, true);
+  const fin = lancer(0); etat('idle', { last_changed: fin });
+  assert.strictEqual(zone().hidden, false);
+  assert.match(zone().textContent, /C'est prêt/);
+  zone().querySelector('[data-act="al-plus"]').click();
+  assert.strictEqual(zone().hidden, true);
+  assert.deepStrictEqual(JSON.parse(JSON.stringify(appels.at(-1))), ['timer', 'start', { entity_id: id, duration: '00:01:00' }]);
+  etat('idle', { last_changed: fin }); // déjà traité : ne resonne pas
+  assert.strictEqual(zone().hidden, true);
+  etat('idle', { last_changed: lancer(0) }); zone().querySelector('[data-act="al-stop"]').click();
+  assert.strictEqual(zone().hidden, true);
+});
+
 test('recette supprimée : disparaît aussitôt, « Annuler » la rend, sinon le module l\'efface après 5 s', async () => {
   const appels = [], deux = [PLAT, { ...PLAT, id: 'def', nom: 'Gratin' }];
   const m = monter(async (d, s, data) => { appels.push([s, data]); return { response: { recettes: deux } }; });

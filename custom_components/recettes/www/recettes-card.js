@@ -343,6 +343,8 @@ input.presse,textarea.presse{background-image:radial-gradient(circle 220px at va
 .calque{background:none}.calque::before{content:'';position:absolute;inset:0;z-index:-1;background:rgba(30,34,48,.22);animation:assombrir .32s cubic-bezier(.32,.72,0,1)}
 .calque.sortie::before{animation:assombrir .22s cubic-bezier(.32,.72,0,1) reverse forwards}
 @keyframes assombrir{from{opacity:0}}
+.alarme:not([hidden]){position:absolute;inset:0;z-index:20;display:flex;align-items:center;justify-content:center;background:rgba(30,34,48,.55)}.al-carte{width:min(440px,90%);padding:32px 24px;border-radius:32px;text-align:center;background:#fff;box-shadow:0 20px 60px rgba(0,0,0,.35);animation:al-pouls 1.5s ease-in-out infinite}.al-carte h2{margin:8px 0 4px;font-size:32px}.al-carte p{margin:0 0 24px;font-size:18px}.al-carte>div{display:flex;justify-content:center;gap:12px}.al-carte button{height:56px;padding:0 28px;font-size:18px}.al-ic{display:inline-block;font-size:64px;animation:al-secoue 1.5s ease-in-out infinite}@keyframes al-pouls{50%{transform:scale(1.04)}}@keyframes al-secoue{0%,40%,100%{transform:rotate(0)}8%,24%{transform:rotate(-16deg)}16%,32%{transform:rotate(16deg)}}
+@media (prefers-reduced-motion:reduce){.al-carte,.al-ic{animation:none}}
 @media (prefers-reduced-motion:reduce){.presse,.presse:active{transform:none!important}}
 @media (prefers-reduced-motion:reduce){.ecran{animation:none}button:active,.tuile:active{transform:none}.creneau{transition:none}.annulation{transform:none!important}}
 @media (prefers-reduced-transparency:reduce){.verre,.pastille,.filtres,.modal,.pages,.nav button,.fermer-m,.retirer,.src{background:rgba(255,255,255,.94);-webkit-backdrop-filter:none;backdrop-filter:none}}
@@ -381,6 +383,7 @@ class RecettesCard extends HTMLElement {
     window.addEventListener('pagehide', this._surPagehide);
   }
   disconnectedCallback() {
+    this._taire(); // le son reprend au prochain affichage si l'alerte n'a pas été arrêtée
     this._lacher(null, false);
     this._eveil(false);
     if (this._recherche) { this._recherche = ''; const c = this._root && this._root.querySelector('.cherche input'); if (c) { c.value = ''; this._majGrille(); } }
@@ -392,7 +395,7 @@ class RecettesCard extends HTMLElement {
   _demarrer() {
     if (!this._c) this.setConfig({});
     const sh = this.shadowRoot || this.attachShadow({ mode: 'open' });
-    sh.innerHTML = `<style>${CSS}</style><div class="page"><div class="fond"></div><div class="voile"></div><div class="zone"></div><div class="dock" aria-label="Minuteurs"></div><div class="pages cache" role="group" aria-label="Page"><button data-act="p-semaine" aria-pressed="false">Planning</button><button data-act="p-recettes" aria-pressed="false">Recettes</button>${this._c.congelateur ? '<button data-act="p-congel" aria-pressed="false">Congélateur</button>' : ''}${this._c.chez_moi ? '<button data-act="p-chez" aria-pressed="false">Chez moi</button>' : ''}<i></i></div><div class="calque"></div><div class="messages"></div><div class="annulation" role="status"></div></div>`;
+    sh.innerHTML = `<style>${CSS}</style><div class="page"><div class="fond"></div><div class="voile"></div><div class="zone"></div><div class="dock" aria-label="Minuteurs"></div><div class="alarme" role="alertdialog" aria-label="Minuteur terminé" hidden></div><div class="pages cache" role="group" aria-label="Page"><button data-act="p-semaine" aria-pressed="false">Planning</button><button data-act="p-recettes" aria-pressed="false">Recettes</button>${this._c.congelateur ? '<button data-act="p-congel" aria-pressed="false">Congélateur</button>' : ''}${this._c.chez_moi ? '<button data-act="p-chez" aria-pressed="false">Chez moi</button>' : ''}<i></i></div><div class="calque"></div><div class="messages"></div><div class="annulation" role="status"></div></div>`;
     this._root = sh.querySelector('.zone');
     this._page = sh.querySelector('.page');
     this._fond = sh.querySelector('.fond');
@@ -402,6 +405,7 @@ class RecettesCard extends HTMLElement {
     this._repas = [];
     this._reserves = new Set();
     this._libelles = {};
+    this._actifs = new Map(); this._finis = new Map(); // minuteurs en cours, puis terminés mais pas encore arrêtés
     this._recherche = '';
     let f = null; try { f = JSON.parse(sessionStorage.getItem(CLE_FILTRE)); } catch (e) { /* stockage indisponible ou ancien format */ }
     const ici = saisonDuMois(new Date().getMonth()); // la saison a changé depuis le choix : retour sur la saison en cours
@@ -1621,11 +1625,57 @@ class RecettesCard extends HTMLElement {
     if (zone.innerHTML && Date.now() >= (this._messageJusqua || 0)) zone.innerHTML = '';
     const ms = this._minuteurs();
     ms.forEach((m) => this._reserves.delete(m.id));
+    this._suivreFins();
     this._majDock(ms); this._majFenetreMin(ms);
     if (ms.some((m) => !m.pause) && !this._tic) this._tic = setInterval(() => this._majChips(), 1000);
     if (!ms.some((m) => !m.pause)) this._arreterTic();
   }
   _arreterTic() { clearInterval(this._tic); this._tic = null; }
+
+  // Fin d'un minuteur : « en cours » puis « inactif » à l'heure prévue ou après. Une annulation arrive avant cette heure (les deux heures viennent de HA).
+  _suivreFins() {
+    this._c.minuteurs.forEach((id) => {
+      const st = this._hass.states[id]; if (!st) return;
+      if (st.state === 'active') { this._actifs.set(id, Date.parse(st.attributes.finishes_at)); this._finis.delete(id); return; }
+      const fin = this._actifs.get(id); this._actifs.delete(id);
+      if (st.state === 'idle' && Date.parse(st.last_changed) >= fin - 1000) this._finis.set(id, this._libelles[id] || 'Minuteur');
+    });
+    this._majAlarme();
+  }
+
+  _majAlarme() {
+    const z = this._page.querySelector('.alarme'), cle = [...this._finis].join('|');
+    if (z.dataset.cle !== cle) {
+      z.dataset.cle = cle; z.hidden = !cle; this._taire(); // un minuteur de plus qui finit : la sonnerie repart
+      z.innerHTML = cle ? `<div class="al-carte"><span class="al-ic" aria-hidden="true">⏰</span><h2>C'est prêt !</h2><p>${[...this._finis.values()].map(esc).join(' · ')}</p><div><button class="pastille" data-act="al-plus">+ 1 min</button><button class="go" data-act="al-stop">Arrêter</button></div></div>` : '';
+      if (cle) this._eveil(true);
+    }
+    if (cle && !this._sonnerie) { this._finSon = Date.now() + 120000; this._biper(); this._sonnerie = setInterval(() => this._biper(), 1500); } else if (!cle) this._taire();
+  }
+
+  // Le son n'est autorisé par le navigateur qu'après un toucher : on ouvre la sortie audio au premier.
+  _audioPret() {
+    const A = window.AudioContext || window.webkitAudioContext; if (!A) return;
+    if (!this._audio) this._audio = new A();
+    if (this._audio.state === 'suspended') this._audio.resume().catch(() => {});
+  }
+
+  _biper() {
+    if (Date.now() > this._finSon) return this._taire(true); // deux minutes : le son s'arrête, l'alerte reste affichée
+    this._audioPret(); const a = this._audio; if (!a) return;
+    [0, .22, .44].forEach((t) => {
+      const o = a.createOscillator(), g = a.createGain(), d = a.currentTime + t;
+      o.frequency.value = 880; g.gain.setValueAtTime(.001, d); g.gain.exponentialRampToValueAtTime(.5, d + .02); g.gain.exponentialRampToValueAtTime(.001, d + .16);
+      o.connect(g); g.connect(a.destination); o.start(d); o.stop(d + .18);
+    });
+  }
+
+  _taire(garder) { clearInterval(this._sonnerie); this._sonnerie = garder ? -1 : null; }
+
+  _finAlarme(encore) {
+    const ids = [...this._finis.keys()]; this._finis.clear(); this._majAlarme(); this._eveil(this._vue === 'cuisine');
+    if (encore) ids.forEach((id) => this._hass.callService('timer', 'start', { entity_id: id, duration: dureeHA(60) }).catch(() => this._message('Minuteur non lancé.')));
+  }
 
   // Met à jour le temps et l'anneau sans reconstruire : un toucher en cours n'est pas perdu.
   _majCadrans(z, ms) {
@@ -1713,6 +1763,7 @@ class RecettesCard extends HTMLElement {
   }
 
   _clic(e) {
+    this._audioPret();
     if (this._finOnglet && Date.now() - this._finOnglet < 400 && e.target.closest('.pages')) return;
     if (this._lecteur && e.target === this._lecteur) { // toucher n'importe où sur la vidéo, sauf le « clic » qui termine un glissement de la barre
       if (Date.now() - (this._finGlisse || 0) > 500) this._basculerLecture();
@@ -1814,6 +1865,8 @@ class RecettesCard extends HTMLElement {
     else if (act === 'suiv') { if (this._s.etape < r.etapes.length - 1) { this._s.etape++; ecrireSession(this._s); this._majEtape(); } else { ecrireSession(null); this._fiche(r, this._n); if (this._c.congelateur) this._congeler(r); } }
     else if (act === 'minuteur') this._lancerMinuteur(+b.dataset.s);
     else if (act === 'minuteurs') this._ouvrirMinuteurs();
+    else if (act === 'al-stop') this._finAlarme();
+    else if (act === 'al-plus') this._finAlarme(true);
     else if (act === 'min') this._minuteurAction(b);
     else if (act === 'min-lancer') this._lancerMinuteur(+b.dataset.s, 'Minuteur');
   }

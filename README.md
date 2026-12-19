@@ -79,7 +79,7 @@ chez_moi: todo.chez_moi            # facultatif : liste HA « un article = un pr
 
 **Congélateur** : en fin de mode cuisine, on choisit combien de repas congeler ; un créneau vide propose « Du congélateur » (`recette:<id> congele` dans l'évènement ; retirer le repas du planning le remet dans la liste).
 
-Cette semaine (si `calendrier`) → liste des recettes → fiche (vidéo en boucle sans le son) → mode cuisine (étapes, ingrédients à cocher, minuteurs HA détectés dans le texte de l'étape). Sur Kiosk Satellite, l'écran reste allumé pendant le mode cuisine.
+Cette semaine (si `calendrier`) → liste des recettes → fiche (vidéo en boucle sans le son) → mode cuisine (étapes, ingrédients à cocher, minuteurs HA détectés dans le texte de l'étape). À la fin d'un minuteur, la carte affiche une alerte et sonne (tant qu'elle est à l'écran ; le navigateur exige un premier toucher pour le son). Sur Kiosk Satellite, l'écran reste allumé pendant le mode cuisine.
 
 ## Tests
 

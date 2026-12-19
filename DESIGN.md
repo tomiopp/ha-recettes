@@ -57,6 +57,8 @@ Règles de goût exprimées par l'utilisateur. Chaque commentaire garde la date 
 
 - **Les minuteurs ne sont pas dans l'en-tête : un bloc flottant à droite de l'écran, sur toutes les pages, plusieurs minuteurs empilés ; un toucher ouvre une fenêtre agrandie avec les réglages. Il se décale pour ne jamais recouvrir « Suivant » ni « Commencer à cuisiner ».**
   Pourquoi : des minuteurs dans l'en-tête repoussaient le menu hors de l'écran.
+- **À la fin d'un minuteur, une alerte couvre l'écran (réveil qui sonne) avec un bip répété, jusqu'à « Arrêter » ou « + 1 min ». Le son se coupe seul après 2 min, l'alerte reste.**
+  Pourquoi : sans signal, la fin passait inaperçue. Une annulation ne déclenche rien.
   <!-- 2026-12-18 : « code un nouveau minuteur disponible sur toutes les pages et qui s'affichera sur la droite de l'ecran. possibilité d'appuyer dessus pour l'afficher en plus grand et proposer des reglages supplémentaires […] et penser a la superposition de plusieurs minuteurs si besoin » -->
 
 - **Les flèches précédent/suivant encadrent la valeur qu'elles changent.**
