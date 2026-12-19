@@ -369,7 +369,7 @@ const ecrireSession = (s) => { SESSION = s; try { s ? sessionStorage.setItem(CLE
 
 class RecettesCard extends HTMLElement {
   setConfig(config) {
-    this._c = Object.assign({ minuteurs: ['timer.minuteur_recette_1', 'timer.minuteur_recette_2', 'timer.minuteur_recette_3'], noms_minuteurs: ['input_text.nom_minuteur_recette_1', 'input_text.nom_minuteur_recette_2', 'input_text.nom_minuteur_recette_3'], satellite: null, calendrier: null, liste_courses: null, convives: null, ia: null, boite: null, congelateur: null, chez_moi: null }, config);
+    this._c = Object.assign({ minuteurs: ['timer.minuteur_recette_1', 'timer.minuteur_recette_2', 'timer.minuteur_recette_3'], noms_minuteurs: ['input_text.nom_minuteur_recette_1', 'input_text.nom_minuteur_recette_2', 'input_text.nom_minuteur_recette_3'], satellite: null, arret_sonnerie: 'script.recettes_arreter_sonnerie', calendrier: null, liste_courses: null, convives: null, ia: null, boite: null, congelateur: null, chez_moi: null }, config);
   }
   getCardSize() { return 12; }
 
@@ -1694,6 +1694,8 @@ class RecettesCard extends HTMLElement {
 
   _finAlarme(encore) {
     const ids = [...this._finis.keys()]; this._finis.clear(); this._majAlarme(); this._eveil(this._vue === 'cuisine');
+    const script = this._c.arret_sonnerie; // fait taire aussi l'enceinte (Echo Dot), s'il y en a une
+    if (ids.length && this._hass.states[script]) this._hass.callService('script', 'turn_on', { entity_id: script }).catch(() => this._message('Enceinte non arrêtée.'));
     if (encore) ids.forEach((id) => this._hass.callService('timer', 'start', { entity_id: id, duration: dureeHA(60) }).catch(() => this._message('Minuteur non lancé.')));
   }
 

@@ -1122,6 +1122,17 @@ test('minuteur : le nom est écrit dans HA avant le départ et relu après un re
   assert.strictEqual(neuve.carte.shadowRoot.querySelector('.dock-m .l').textContent, 'Bœuf carottes étape 2');
 });
 
+test('alerte de fin : Arrêter fait aussi taire l’enceinte', async () => {
+  const appels = [], id = 'timer.minuteur_recette_1', fin = new Date().toISOString(), script = 'script.recettes_arreter_sonnerie';
+  const m = monter(async (d, s, data) => { appels.push([d, s, data && data.entity_id]); return { response: { recettes: [] } }; });
+  await attendre();
+  const etats = (t) => ({ [id]: t, [script]: { state: 'off', attributes: {} } });
+  m.carte.hass = { ...m.hass, states: etats({ state: 'active', last_changed: fin, attributes: { finishes_at: fin, duration: '0:01:00' } }) };
+  m.carte.hass = { ...m.hass, states: etats({ state: 'idle', last_changed: fin, attributes: {} }) };
+  m.carte.shadowRoot.querySelector('[data-act="al-stop"]').click();
+  assert.deepStrictEqual(appels.pop(), ['script', 'turn_on', script]);
+});
+
 test('recette supprimée : disparaît aussitôt, « Annuler » la rend, sinon le module l\'efface après 5 s', async () => {
   const appels = [], deux = [PLAT, { ...PLAT, id: 'def', nom: 'Gratin' }];
   const m = monter(async (d, s, data) => { appels.push([s, data]); return { response: { recettes: deux } }; });
