@@ -1126,11 +1126,28 @@ test('alerte de fin : Arrêter fait aussi taire l’enceinte', async () => {
   const appels = [], id = 'timer.minuteur_recette_1', fin = new Date().toISOString(), script = 'script.recettes_arreter_sonnerie';
   const m = monter(async (d, s, data) => { appels.push([d, s, data && data.entity_id]); return { response: { recettes: [] } }; });
   await attendre();
-  const etats = (t) => ({ [id]: t, [script]: { state: 'off', attributes: {} } });
+  const etats = (t) => ({ [id]: t, [script]: { state: 'off', attributes: {} }, 'input_boolean.alexa_minuteur_recette_1': { state: 'on', attributes: {} } });
   m.carte.hass = { ...m.hass, states: etats({ state: 'active', last_changed: fin, attributes: { finishes_at: fin, duration: '0:01:00' } }) };
   m.carte.hass = { ...m.hass, states: etats({ state: 'idle', last_changed: fin, attributes: {} }) };
   m.carte.shadowRoot.querySelector('[data-act="al-stop"]').click();
   assert.deepStrictEqual(appels.pop(), ['script', 'turn_on', script]);
+});
+
+test('minuteur : Alexa au choix, éteint à chaque lancement', async () => {
+  const appels = [], id = 'timer.minuteur_recette_1', b = 'input_boolean.alexa_minuteur_recette_1';
+  const m = monter(async (d, s, data) => { appels.push([d, s, data && data.entity_id]); return { response: { recettes: [] } }; });
+  await attendre();
+  const sh = m.carte.shadowRoot, etats = (t, alexa) => ({ [id]: t, [b]: { state: alexa, attributes: {} } });
+  m.carte.hass = { ...m.hass, states: etats({ state: 'idle', attributes: {} }, 'on') };
+  sh.querySelector('.dock-plus').click(); sh.querySelector('[data-act="min-lancer"]').click(); await attendre(); await attendre();
+  assert.deepStrictEqual(appels.slice(-2), [['input_boolean', 'turn_off', b], ['timer', 'start', id]]);
+  m.carte.hass = { ...m.hass, states: etats({ state: 'paused', attributes: { remaining: '0:01:00' } }, 'off') };
+  const bouton = () => sh.querySelector('.min-m [data-do="alexa"]');
+  assert.strictEqual(bouton().getAttribute('aria-pressed'), 'false');
+  bouton().click(); await attendre();
+  assert.deepStrictEqual(appels.pop(), ['input_boolean', 'toggle', b]);
+  m.carte.hass = { ...m.hass, states: etats({ state: 'paused', attributes: { remaining: '0:01:00' } }, 'on') };
+  assert.strictEqual(bouton().getAttribute('aria-pressed'), 'true');
 });
 
 test('recette supprimée : disparaît aussitôt, « Annuler » la rend, sinon le module l\'efface après 5 s', async () => {

@@ -251,7 +251,7 @@ h1{margin:0;font-size:46px;line-height:1.05;font-weight:800;letter-spacing:-.02e
 .messages{position:absolute;left:50%;bottom:84px;translate:-50% 0;z-index:6;max-width:calc(100% - 48px);pointer-events:none}.messages:empty{display:none}.messages .pastille{height:auto;min-height:44px;padding:10px 18px;white-space:normal;text-align:center}
 .tete{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin-bottom:24px}.tete h1{margin:0 0 -.16em;padding-bottom:.16em}.tete[data-menu]{padding-right:calc(var(--mw,466px) + 12px)}
 .quitter{flex:none;width:52px;height:52px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;background:#FF3B30;color:#fff;box-shadow:0 2px 8px rgba(255,59,48,.35)}
-.pastille.annuler{background:rgba(255,105,97,.2);color:#8a1f18}.dock{position:absolute;top:0;bottom:0;right:0;width:33.333%;z-index:4;pointer-events:none;filter:drop-shadow(-3px 0 10px rgba(30,34,48,.2))}
+.pastille.annuler{background:rgba(255,105,97,.2);color:#8a1f18}.tiroir .pastille.alexa{align-self:center;justify-content:center;min-width:140px;border:2px solid #0A84FF;background:#fff;color:#0062c4}.tiroir .pastille.alexa[aria-pressed="true"]{background:#0A84FF;color:#fff}.dock{position:absolute;top:0;bottom:0;right:0;width:33.333%;z-index:4;pointer-events:none;filter:drop-shadow(-3px 0 10px rgba(30,34,48,.2))}
 .forme{position:absolute;inset:0;pointer-events:auto;background:#fbfbfd;transition:clip-path .38s cubic-bezier(.32,.72,0,1)}
 .dock button{color:var(--t)}.languette button{background:none;box-shadow:none;border:0}
 .languette{position:absolute;right:0;top:50%;transform:translateY(-50%);width:56px;display:flex;flex-direction:column;align-items:center;gap:6px;transition:opacity .15s}
@@ -369,7 +369,7 @@ const ecrireSession = (s) => { SESSION = s; try { s ? sessionStorage.setItem(CLE
 
 class RecettesCard extends HTMLElement {
   setConfig(config) {
-    this._c = Object.assign({ minuteurs: ['timer.minuteur_recette_1', 'timer.minuteur_recette_2', 'timer.minuteur_recette_3'], noms_minuteurs: ['input_text.nom_minuteur_recette_1', 'input_text.nom_minuteur_recette_2', 'input_text.nom_minuteur_recette_3'], satellite: null, arret_sonnerie: 'script.recettes_arreter_sonnerie', calendrier: null, liste_courses: null, convives: null, ia: null, boite: null, congelateur: null, chez_moi: null }, config);
+    this._c = Object.assign({ minuteurs: ['timer.minuteur_recette_1', 'timer.minuteur_recette_2', 'timer.minuteur_recette_3'], noms_minuteurs: ['input_text.nom_minuteur_recette_1', 'input_text.nom_minuteur_recette_2', 'input_text.nom_minuteur_recette_3'], satellite: null, arret_sonnerie: 'script.recettes_arreter_sonnerie', alexa_minuteurs: ['input_boolean.alexa_minuteur_recette_1', 'input_boolean.alexa_minuteur_recette_2', 'input_boolean.alexa_minuteur_recette_3'], calendrier: null, liste_courses: null, convives: null, ia: null, boite: null, congelateur: null, chez_moi: null }, config);
   }
   getCardSize() { return 12; }
 
@@ -1637,6 +1637,10 @@ class RecettesCard extends HTMLElement {
     return this._libelles[id] || v || 'Minuteur';
   }
 
+  // Alexa au choix, minuteur par minuteur : éteint au lancement, la tablette seule sonne.
+  _choixAlexa(id) { const e = this._c.alexa_minuteurs[this._c.minuteurs.indexOf(id)]; return this._hass.states[e] ? e : null; }
+  _versAlexa(id) { const e = this._choixAlexa(id); return !!e && this._hass.states[e].state === 'on'; }
+
   _libre() { return this._c.minuteurs.find((id) => { const st = this._hass.states[id]; return st && st.state !== 'active' && st.state !== 'paused' && !this._reserves.has(id); }); }
 
   _majChips() {
@@ -1695,7 +1699,7 @@ class RecettesCard extends HTMLElement {
   _finAlarme(encore) {
     const ids = [...this._finis.keys()]; this._finis.clear(); this._majAlarme(); this._eveil(this._vue === 'cuisine');
     const script = this._c.arret_sonnerie; // fait taire aussi l'enceinte (Echo Dot), s'il y en a une
-    if (ids.length && this._hass.states[script]) this._hass.callService('script', 'turn_on', { entity_id: script }).catch(() => this._message('Enceinte non arrêtée.'));
+    if (ids.some((id) => this._versAlexa(id)) && this._hass.states[script]) this._hass.callService('script', 'turn_on', { entity_id: script }).catch(() => this._message('Enceinte non arrêtée.'));
     if (encore) ids.forEach((id) => this._hass.callService('timer', 'start', { entity_id: id, duration: dureeHA(60) }).catch(() => this._message('Minuteur non lancé.')));
   }
 
@@ -1737,7 +1741,7 @@ class RecettesCard extends HTMLElement {
 
   _majFenetreMin(ms, force) {
     const z = this._page.querySelector('.min-m'); if (!this._tiroir) return;
-    const cle = ms.map((m) => m.id + m.nom + m.pause).join('|') + (this._libre() ? '+' : '');
+    const cle = ms.map((m) => m.id + m.nom + m.pause + this._versAlexa(m.id)).join('|') + (this._libre() ? '+' : '');
     if (force || z.dataset.cle !== cle) {
       z.dataset.cle = cle;
       z.innerHTML = ms.map((m) => `<div class="min-carte" data-id="${esc(m.id)}"><span class="cadran">${anneau()}<span class="t"></span></span><span class="l">${esc(m.nom)}</span>
@@ -1747,7 +1751,7 @@ class RecettesCard extends HTMLElement {
           <button class="pastille" data-act="min" data-do="60" data-id="${esc(m.id)}" ${m.pause ? 'disabled' : ''}>+ 1 min</button>
           <button class="pastille" data-act="min" data-do="300" data-id="${esc(m.id)}" ${m.pause ? 'disabled' : ''}>+ 5 min</button>
           <button class="pastille annuler" data-act="min" data-do="stop" data-id="${esc(m.id)}">Arrêter</button>
-        </div></div>`).join('')
+        </div>${this._choixAlexa(m.id) ? `<button class="pastille alexa" data-act="min" data-do="alexa" data-id="${esc(m.id)}" aria-pressed="${this._versAlexa(m.id)}">${this._versAlexa(m.id) ? '✓ ' : ''}Alexa</button>` : ''}</div>`).join('')
         + (this._libre() ? `<div class="min-nouveau"><h3>Nouveau minuteur</h3><div class="puces">${[60, 180, 300, 600, 900, 1200, 1800, 2700].map((s) => `<button class="pastille" data-act="min-lancer" data-s="${s}">${libelleDuree(s)}</button>`).join('')}</div></div>` : ms.length ? '' : '<p class="note" style="margin:0">Aucun minuteur disponible.</p>');
     }
     this._majCadrans(z, ms);
@@ -1756,7 +1760,8 @@ class RecettesCard extends HTMLElement {
   async _minuteurAction(b) {
     const id = b.dataset.id, faire = b.dataset.do, svc = (s, d) => this._hass.callService('timer', s, { entity_id: id, ...d });
     try {
-      if (faire === 'pause') await svc('pause');
+      if (faire === 'alexa') await this._hass.callService('input_boolean', 'toggle', { entity_id: this._choixAlexa(id) });
+      else if (faire === 'pause') await svc('pause');
       else if (faire === 'reprise') await svc('start'); // sans durée : reprend
       else if (faire === 'stop') await svc('cancel');
       else await svc('change', { duration: (+faire < 0 ? '-' : '') + dureeHA(Math.abs(+faire)) }); // ± minutes sur un minuteur en cours
@@ -1771,6 +1776,8 @@ class RecettesCard extends HTMLElement {
     this._libelles[libre] = titre;
     // avant le départ, pour que l'automatisation de fin le trouve ; vide sans recette
     if (champ && this._hass.states[champ]) await this._hass.callService('input_text', 'set_value', { entity_id: champ, value: nom ? '' : titre.slice(0, 100) }).catch(() => {});
+    const alexa = this._choixAlexa(libre); // nouveau minuteur : le choix précédent ne compte plus
+    if (alexa) await this._hass.callService('input_boolean', 'turn_off', { entity_id: alexa }).catch(() => {});
     try { await this._hass.callService('timer', 'start', { entity_id: libre, duration: dureeHA(sec) }); }
     catch (e) { this._reserves.delete(libre); this._message('Minuteur non lancé.'); }
   }

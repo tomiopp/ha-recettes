@@ -60,7 +60,7 @@ Règles de goût exprimées par l'utilisateur. Chaque commentaire garde la date 
 
 - **À la fin d'un minuteur, une alerte couvre l'écran (réveil qui sonne) avec un bip répété, jusqu'à « Arrêter » ou « + 1 min ». Le son se coupe seul après 2 min, l'alerte reste.**
   Pourquoi : sans signal, la fin passait inaperçue. Une annulation ne déclenche rien.
-  Hors de la page Repas, c'est l'automatisation « Recettes : fin de minuteur » qui fait sonner l'Echo Dot du séjour (minuteur Alexa de 2 s), avec le nom que la carte a écrit dans `input_text.nom_minuteur_recette_1` à `3` (recette et étape ; « cuisine » sans recette). « Arrêter » et « + 1 min » font aussi taire l'Echo (`script.recettes_arreter_sonnerie`).
+  Par défaut, un minuteur ne sonne que sur la tablette ; le bouton bleu « Alexa » sous le minuteur, dans la languette, l'envoie aussi à l'Echo (`input_boolean.alexa_minuteur_recette_1` à `3`, éteint à chaque lancement). Pour ceux-là, hors de la page Repas, c'est l'automatisation « Recettes : fin de minuteur » qui fait sonner l'Echo Dot du séjour (minuteur Alexa de 2 s), avec le nom que la carte a écrit dans `input_text.nom_minuteur_recette_1` à `3` (recette et étape ; « cuisine » sans recette). « Arrêter » et « + 1 min » font aussi taire l'Echo (`script.recettes_arreter_sonnerie`).
   <!-- 2026-12-18 : « code un nouveau minuteur disponible sur toutes les pages et qui s'affichera sur la droite de l'ecran. possibilité d'appuyer dessus pour l'afficher en plus grand et proposer des reglages supplémentaires […] et penser a la superposition de plusieurs minuteurs si besoin » -->
 
 - **Les flèches précédent/suivant encadrent la valeur qu'elles changent.**
