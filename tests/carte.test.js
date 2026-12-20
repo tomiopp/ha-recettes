@@ -1411,3 +1411,22 @@ test('DESIGN.md : la lumière au toucher reste blanche', () => {
     for (const [, r, , b] of l.matchAll(/rgba\((\d+),(\d+),(\d+)/g)) assert.ok(+r <= +b, l); // ni orange ni teinte chaude
   }
 });
+
+test('fiche : bouton appareil photo sans vidéo seulement, la photo remplace l’image', async () => {
+  const appels = [];
+  let plat = { ...PLAT, video: undefined, source: undefined };
+  const m = monter(async (d, s, data) => { appels.push([s, data]); return { response: { recettes: [plat] } }; });
+  await attendre(); await attendre();
+  const sh = m.carte.shadowRoot;
+  sh.querySelector('[data-act="fiche"]').click();
+  assert.ok(sh.querySelector('[data-act="photo"] + input[type=file][capture]'));
+  m.carte._reduire = async () => 'QUJD';
+  await m.carte._photographier({});
+  const [, data] = appels.find((a) => a[0] === 'modifier');
+  assert.deepStrictEqual([data.id, data.photo_base64], [plat.id, 'QUJD']);
+  assert.ok(sh.querySelector('[data-act="photo"]'), 'on reste sur la fiche');
+  for (const sans of [{ source: 'https://www.instagram.com/reel/x/' }, { video: '/local/recettes/0123456789abcdef.mp4' }]) {
+    m.carte._fiche({ ...plat, ...sans });
+    assert.strictEqual(sh.querySelector('[data-act="photo"]'), null);
+  }
+});

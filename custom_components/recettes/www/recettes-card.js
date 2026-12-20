@@ -138,6 +138,7 @@ const I = {
   muet: '<path d="M11 5L6 9H3v6h3l5 4V5z"/><path d="M22 9l-6 6M16 9l6 6"/>', son: '<path d="M11 5L6 9H3v6h3l5 4V5z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/>',
   fhaut: '<path d="M12 19V5M5 12l7-7 7 7"/>', fbas: '<path d="M12 5v14M19 12l-7 7-7-7"/>',
   panier: '<circle cx="9" cy="20" r="1.3"/><circle cx="18" cy="20" r="1.3"/><path d="M2 3h3l2.6 12.4a2 2 0 0 0 2 1.6h8.2a2 2 0 0 0 2-1.6L21.5 7H6"/>',
+  appareil: '<path d="M4 8h3l2-3h6l2 3h3a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13" r="3.5"/>',
   agenda: '<rect x="3" y="4.5" width="18" height="16" rx="3"/><path d="M3 9.5h18M8 3v3M16 3v3"/>',
   marmite: '<path d="M4 10h16v6a4 4 0 0 1-4 4H8a4 4 0 0 1-4-4v-6zM2 10h2M20 10h2M9 6V4M12 6V3M15 6V4"/>',
   minuteur: '<circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2M9 2h6"/>', coche: '<path d="M5 12l5 5 9-10"/>',
@@ -205,6 +206,7 @@ h1{margin:0;font-size:46px;line-height:1.05;font-weight:800;letter-spacing:-.02e
 .media{position:absolute;left:24px;top:24px;bottom:24px;width:480px;border-radius:28px;overflow:hidden;background:#dfe3e8}
 .media video,.media .img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;background:center 35%/cover no-repeat;-webkit-mask-image:linear-gradient(90deg,#000 78%,transparent);mask-image:linear-gradient(90deg,#000 78%,transparent)}
 .media .haut{position:absolute;left:16px;top:16px}
+.media .prise{position:absolute;left:0;right:0;top:16px;margin:0 auto;width:56px;justify-content:center;padding:0}
 .media .bas{position:absolute;left:16px;right:56px;bottom:16px;display:flex;align-items:center;gap:10px}
 .barre{flex:1;height:44px;display:flex;align-items:center;cursor:pointer;touch-action:none}.barre b{position:relative;flex:1;height:5px;border-radius:3px;background:rgba(255,255,255,.45)}.barre i{position:absolute;left:0;top:0;height:100%;width:0;border-radius:3px;background:#fff}.barre i::after{content:"";position:absolute;right:-8px;top:-5.5px;width:16px;height:16px;border-radius:50%;background:#fff;box-shadow:0 1px 4px rgba(0,0,0,.35)}
 .vitesse{min-width:56px;justify-content:center;padding:0 12px;font-variant-numeric:tabular-nums}
@@ -443,6 +445,7 @@ class RecettesCard extends HTMLElement {
       else if (e.target.matches('.cherche-m')) this._majMini(e.target.value);
     });
     this._page.addEventListener('change', (e) => { if (e.target.matches && e.target.matches('.article input')) { if (this._choixC) this._choixC[e.target.value] = e.target.checked; this._majPied(); } });
+    this._page.addEventListener('change', (e) => { if (e.target.type === 'file' && e.target.files[0]) { this._photographier(e.target.files[0]); e.target.value = ''; } });
     this._page.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.matches && e.target.matches('.libre input:not(.cherche-m)')) { if (e.target.classList.contains('chez-in')) this._chezAjouter(); else if (e.target.classList.contains('libre-in')) this._libreAjouter(); else if (e.target.classList.contains('et-nv')) this._etCuisine(); else this._poserLibre(); } });
     this._page.addEventListener('keydown', (e) => { if (e.key === 'Escape') { this._derouler(null); this._ouvrirMinuteurs(false); } });
     this._page.addEventListener('pointerdown', (e) => {
@@ -476,13 +479,36 @@ class RecettesCard extends HTMLElement {
     this._page.classList.toggle('soir', h >= 20 || h < 7); // clair atténué le soir
   }
 
+  async _lire() {
+    const rep = await this._hass.callService('recettes', 'lister', {}, undefined, false, true);
+    const sur = (u) => (/^\/local\/recettes\/[0-9a-f]{16}\.(webp|jpg|mp4)$/.test(u || '') ? u : undefined); // adresses du module seulement
+    const sup = this._retrait && this._retrait.e.suppr;
+    this._recettes = ((rep && rep.response && rep.response.recettes) || []).filter((r) => !sup || r.id !== sup.id).map((r) => ({ ...r, photo: sur(r.photo), video: sur(r.video) }));
+  }
+
+  // Photo réduite sur la tablette : un cliché entier dépasse la taille d'un message Home Assistant.
+  async _reduire(fichier) {
+    const img = await createImageBitmap(fichier), k = Math.min(1, 1200 / Math.max(img.width, img.height));
+    const c = document.createElement('canvas'); c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
+    c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+    return c.toDataURL('image/jpeg', 0.85).split(',')[1];
+  }
+
+  async _photographier(fichier) {
+    const id = this._r.id; this._message('Enregistrement de la photo…');
+    try {
+      const rep = (await this._hass.callService('recettes', 'modifier', { id, photo_base64: await this._reduire(fichier) }, undefined, false, true)).response;
+      await this._lire();
+      const r = this._recettes.find((x) => x.id === id);
+      if (r && this._vue === 'fiche' && this._r.id === id) this._fiche(r, this._n);
+      this._message((rep && rep.avertissement) || 'Photo enregistrée');
+    } catch (e) { this._message((e && e.message) || 'Photo non enregistrée.'); }
+  }
+
   async _charger() {
     if (!this._recettes) this._afficher(`<div class="centre">Chargement des recettes…</div>`);
     try {
-      const rep = await this._hass.callService('recettes', 'lister', {}, undefined, false, true);
-      const sur = (u) => (/^\/local\/recettes\/[0-9a-f]{16}\.(webp|jpg|mp4)$/.test(u || '') ? u : undefined); // adresses du module seulement
-      const sup = this._retrait && this._retrait.e.suppr;
-      this._recettes = ((rep && rep.response && rep.response.recettes) || []).filter((r) => !sup || r.id !== sup.id).map((r) => ({ ...r, photo: sur(r.photo), video: sur(r.video) }));
+      await this._lire();
     } catch (err) {
       this._recettes = null;
       this._afficher(`<div class="centre"><b style="color:var(--t);font-size:22px">Recettes indisponibles</b><span>Le module Recettes ne répond pas.</span><button class="pastille verre" data-act="recharger">${svg(I.rafraichir)}Réessayer</button></div>`);
@@ -1498,7 +1524,7 @@ class RecettesCard extends HTMLElement {
     this._afficher(`
       <div class="media">${this._video(r)}
         <div class="haut"><button class="pastille" data-act="liste">${svg(I.retour, 20, 2.2)}${this._origine === 'semaine' && this._c.calendrier ? 'Planning' : 'Recettes'}</button></div>
-        ${r.video ? this._commandes() : ''}
+        ${r.video ? this._commandes() : /instagram/i.test(r.source || '') ? '' : `<button class="pastille prise" data-act="photo" aria-label="Prendre une photo du plat">${svg(I.appareil, 24)}</button><input type="file" accept="image/*" capture="environment" hidden>`}
       </div>
       <div class="droite">
         <div class="etiq">${this._etiquettes(r)}</div>
@@ -1854,6 +1880,7 @@ class RecettesCard extends HTMLElement {
     const act = b.dataset.act, r = this._r;
     if (act === 'recharger') this._charger();
     else if (act === 'fiche') { const x = this._recettes.find((y) => y.id === b.dataset.id); if (x) this._ouvrirFiche(b, x); }
+    else if (act === 'photo') b.nextElementSibling.click();
     else if (act === 'liste') this._retour(); // recettes à jour (vidéo remplacée, nouvelle recette)
     else if (act === 'menu') this._derouler(b.parentElement);
     else if (act === 'filtre' || act === 'cuisine' || act === 'type' || act === 'personne' || act === 'tout-filtres') {
