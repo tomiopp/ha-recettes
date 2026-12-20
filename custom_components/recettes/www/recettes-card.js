@@ -291,7 +291,7 @@ h1{margin:0;font-size:46px;line-height:1.05;font-weight:800;letter-spacing:-.02e
 .retirer{position:absolute;top:8px;right:8px;width:44px;height:44px;padding:0;border-radius:22px;display:flex;align-items:center;justify-content:center;color:var(--t);background:rgba(255,255,255,.85);box-shadow:0 1px 4px rgba(0,0,0,.18)}
 .calque{position:absolute;inset:0;z-index:5;display:flex;align-items:center;justify-content:center;background:rgba(30,34,40,.28)}.calque:empty{display:none}
 .modal{width:min(900px,92%);max-height:88%;display:flex;flex-direction:column;gap:16px;padding:26px 30px;border-radius:28px;background:rgba(250,251,252,.97);box-shadow:0 20px 60px rgba(0,0,0,.18)}
-.modal:has(.defile+.annuler){width:min-content}.modal>.annuler{white-space:nowrap;justify-content:center}.modal:has(.defile+.annuler) h2{font-size:20px}
+.modal:has(.defile+.annuler){width:min-content}.modal>.annuler{white-space:nowrap;justify-content:center}.modal:has(.defile+.annuler) h2{font-size:20px}.modal:has(.defile+.annuler) .tete-m{align-items:flex-start}
 .modal .tete-m{display:flex;align-items:center;justify-content:space-between;gap:16px}.modal h2{font-size:26px;margin:0}
 .modal .note{margin:-8px 0 0;font-size:15px;color:var(--t2)}
 .fermer-m{width:44px;height:44px;flex:none;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;background:rgba(0,0,0,.07)}
