@@ -470,6 +470,15 @@ class RecettesCard extends HTMLElement {
     this._page.addEventListener('contextmenu', (e) => { if (e.target.closest && e.target.closest('.creneau')) e.preventDefault(); }); // menu de l'appui long
     // Repas soulevé : ni défilement ni changement de page pendant qu'on le déplace.
     for (const t of ['touchmove', 'touchend']) this._page.addEventListener(t, (e) => { if ((this._port && this._port.actif) || (this._tab && this._tab.actif)) { if (e.cancelable) e.preventDefault(); e.stopPropagation(); } }, { passive: false });
+    // Fiche recette : glisser le doigt vers le bas la ferme. Événements « touch » : le défilement n'annule pas leur fin.
+    this._page.addEventListener('touchstart', (e) => {
+      const t = e.touches[0], liste = e.target.closest && e.target.closest('.ingr ul');
+      this._bas = this._vue === 'fiche' && e.touches.length === 1 && !this._tiroir && !this._calque.firstChild && !(liste && liste.scrollTop > 0) && !e.target.closest('.deroule, .dock, .barre') ? [t.clientX, t.clientY] : null;
+    }, { passive: true });
+    this._page.addEventListener('touchend', (e) => {
+      const d = this._bas, t = e.changedTouches[0]; this._bas = null;
+      if (d && this._vue === 'fiche' && t.clientY - d[1] > 120 && t.clientY - d[1] > 2 * Math.abs(t.clientX - d[0])) this._retour();
+    });
     this._majSoir();
     this._charger();
   }

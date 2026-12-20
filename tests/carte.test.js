@@ -1430,3 +1430,22 @@ test('fiche : bouton appareil photo sans vidÃ©o seulement, la photo remplace lâ€
     assert.strictEqual(sh.querySelector('[data-act="photo"]'), null);
   }
 });
+
+test('fiche : glisser vers le bas la ferme, pas un geste court ou en travers', async () => {
+  const m = monter(async () => ({ response: { recettes: [PLAT] } }));
+  await attendre(); await attendre();
+  const sh = m.carte.shadowRoot;
+  sh.querySelector('[data-act="fiche"]').click();
+  const glisser = async (dx, dy) => {
+    const h = sh.querySelector('h1'), W = h.ownerDocument.defaultView;
+    const ev = (type, champ, x, y) => { const e = new W.Event(type, { bubbles: true, composed: true }); Object.defineProperty(e, champ, { value: [{ clientX: x, clientY: y }] }); return e; };
+    h.dispatchEvent(ev('touchstart', 'touches', 600, 100));
+    h.dispatchEvent(ev('touchend', 'changedTouches', 600 + dx, 100 + dy));
+    await attendre(); await attendre();
+  };
+  await glisser(0, 60); await glisser(200, 150); await glisser(0, -200);
+  assert.ok(sh.querySelector('.droite'), 'la fiche reste ouverte');
+  await glisser(20, 200);
+  assert.strictEqual(sh.querySelector('.droite'), null);
+});
+
