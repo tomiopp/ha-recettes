@@ -85,7 +85,7 @@ Règles de goût exprimées par l'utilisateur. Chaque commentaire garde la date 
 - **La fiche s'ouvre sur les parts de la recette (« recette pour X »), pas sur le nombre de convives.**
   Pourquoi : les quantités affichées sont celles écrites par la recette ; − et + les adaptent.
   Le planning et les courses suivent aussi ces parts, même au-dessus des 3 convives : les restes servent aux autres jours. Exception voulue : les repas posés par « Idées » sont prévus pour les `convives` (2 × avec restes).
-- **« Supprimer » est à la suite des étiquettes, en haut à droite, en un toucher, avec « Annuler » pendant 5 s.**
+- **Pas de corbeille sur la fiche : un appui long sur une recette de la liste propose « Supprimer la recette », avec « Annuler » pendant 5 s.**
   Pourquoi : la recette n'est effacée du module (photo et vidéo comprises) qu'à la fin des 5 s ; avant, rien n'est perdu.
 
 ## Libellés

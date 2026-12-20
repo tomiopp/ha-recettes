@@ -163,7 +163,7 @@ button{transition:transform 160ms cubic-bezier(.23,1,.32,1)}button:active{transf
 button:focus-visible{outline:3px solid #0A84FF;outline-offset:2px}
 .pastille{height:44px;padding:0 16px;border-radius:22px;display:inline-flex;align-items:center;gap:8px;background:rgba(255,255,255,.72);-webkit-backdrop-filter:blur(20px);backdrop-filter:blur(20px);font-weight:600;font-size:15px}
 .rond{width:44px;height:44px;padding:0;justify-content:center}
-.etiq>.annuler{margin-left:auto}.etiq{position:relative;z-index:3;align-items:center;display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px}.etiq .pastille{padding:0 12px;gap:6px}.etiq .deroule>button .ic{width:24px;font-size:19px}.etiq .deroule>button .ic img{width:26px;height:26px}.etiq .filtres{left:auto;right:0;transform-origin:top right;max-height:420px;overflow-y:auto}.etiq .libre{padding:4px;gap:6px}.etiq .libre input{width:140px;height:44px}.coche{width:22px;height:22px;flex:none;border-radius:7px;box-shadow:inset 0 0 0 2px rgba(29,33,39,.35);display:inline-flex;align-items:center;justify-content:center;font-size:15px}[aria-pressed="true"]>.coche{background:var(--t);box-shadow:none;color:#fff}
+.etiq{position:relative;z-index:3;align-items:center;display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px}.etiq .pastille{padding:0 12px;gap:6px}.etiq .deroule>button .ic{width:24px;font-size:19px}.etiq .deroule>button .ic img{width:26px;height:26px}.etiq .filtres{left:auto;right:0;transform-origin:top right;max-height:420px;overflow-y:auto}.etiq .libre{padding:4px;gap:6px}.etiq .libre input{width:140px;height:44px}.coche{width:22px;height:22px;flex:none;border-radius:7px;box-shadow:inset 0 0 0 2px rgba(29,33,39,.35);display:inline-flex;align-items:center;justify-content:center;font-size:15px}[aria-pressed="true"]>.coche{background:var(--t);box-shadow:none;color:#fff}
 h1{margin:0;font-size:46px;line-height:1.05;font-weight:800;letter-spacing:-.02em}
 .centre{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;font-size:18px;color:var(--t2);text-align:center;padding:40px}
 /* liste */
@@ -463,11 +463,14 @@ class RecettesCard extends HTMLElement {
       const d = e.key === 'ArrowRight' ? 5 : e.key === 'ArrowLeft' ? -5 : 0; if (!d) return;
       e.preventDefault(); v.currentTime = Math.min(v.duration, Math.max(0, v.currentTime + d)); this._majCommandes();
     });
+    this._page.addEventListener('pointerdown', (e) => this._appuiRecette(e));
+    this._page.addEventListener('pointermove', (e) => { const a = this._long; if (a && !a.fait && Math.hypot(e.clientX - a.x, e.clientY - a.y) > 10) this._lacheRecette(); });
+    for (const t of ['pointerup', 'pointercancel']) this._page.addEventListener(t, () => this._lacheRecette());
     this._page.addEventListener('pointerdown', (e) => this._appui(e));
     this._page.addEventListener('pointermove', (e) => this._porter(e));
     this._page.addEventListener('pointerup', (e) => this._lacher(e, true));
     this._page.addEventListener('pointercancel', (e) => this._lacher(e, false));
-    this._page.addEventListener('contextmenu', (e) => { if (e.target.closest && e.target.closest('.creneau')) e.preventDefault(); }); // menu de l'appui long
+    this._page.addEventListener('contextmenu', (e) => { if (e.target.closest && e.target.closest('.creneau, .tuile')) e.preventDefault(); }); // menu de l'appui long
     // Repas soulevé : ni défilement ni changement de page pendant qu'on le déplace.
     for (const t of ['touchmove', 'touchend']) this._page.addEventListener(t, (e) => { if ((this._port && this._port.actif) || (this._tab && this._tab.actif)) { if (e.cancelable) e.preventDefault(); e.stopPropagation(); } }, { passive: false });
     // Fiche recette : glisser le doigt vers le bas la ferme. Événements « touch » : le défilement n'annule pas leur fin.
@@ -711,7 +714,7 @@ class RecettesCard extends HTMLElement {
     return listes.map(([g, titre, icone, options]) => {
       const on = options.filter((o) => o[3]);
       return `<div class="deroule" data-g="${g}"><button class="pastille" data-act="menu" aria-expanded="false" aria-label="${titre} : ${on.length ? esc(on.map((o) => o[1]).join(', ')) : 'aucun choix'}"><span class="ic" aria-hidden="true">${on.length ? on[0][2] : icone}</span><b>${on.length ? esc(on.map((o) => o[1]).join(', ')) : '—'}</b>${svg(I.suivant, 16, 2.4)}</button><div class="filtres" role="group" aria-label="${titre}" hidden>${options.map(([v, lib, ic, coche]) => `<button data-act="et-choix" data-g="${g}" data-v="${esc(v)}" aria-pressed="${coche}"><span class="ic" aria-hidden="true">${ic}</span><span class="lib">${esc(lib)}</span><span class="coche" aria-hidden="true">${coche ? '✓' : ''}</span></button>`).join('')}${g === 'cuisine' ? autre : ''}</div></div>`;
-    }).join('') + `<button class="pastille annuler" data-act="recette-suppr" aria-label="Supprimer la recette">${svg(I.poubelle, 20, 2)}</button>`;
+    }).join('');
   }
 
   // Sous le titre : les tags libres (mijoté, week-end…) puis l'origine (« Reel Instagram »).
@@ -1493,11 +1496,12 @@ class RecettesCard extends HTMLElement {
   }
 
   // Une recette supprimée disparaît tout de suite, mais n'est effacée du module qu'après 5 s : « Annuler » la rend sans rien perdre (photo, vidéo).
-  _supprimerRecette() {
-    const r = this._recettes.find((x) => x.id === this._r.id); if (!r) return;
+  _supprimerRecette(id) {
+    const r = this._recettes.find((x) => x.id === id); if (!r) return;
     const rang = this._recettes.indexOf(r);
     this._recettes = this._recettes.filter((x) => x !== r);
-    if (this._origine === 'semaine' && this._c.calendrier) this._semaine(true); else this._liste();
+    const defil = this._root.querySelector('.liste').scrollTop;
+    this._fermerModal(); this._liste(); this._root.querySelector('.liste').scrollTop = defil;
     this._proposerAnnulation({ suppr: r, rang }, Promise.resolve(true), 'Recette supprimée');
   }
 
@@ -1868,8 +1872,27 @@ class RecettesCard extends HTMLElement {
     this._majCommandes();
   }
 
+  // Appui long sur une recette de la liste : proposer de la supprimer.
+  _appuiRecette(e) {
+    this._lacheRecette();
+    const c = this._vue === 'liste' && !this._tiroir && !e.button && !this._calque.firstChild && e.target.closest('.tuile'); if (!c) return;
+    const a = this._long = { x: e.clientX, y: e.clientY };
+    a.t = setTimeout(() => {
+      const r = this._recettes.find((x) => x.id === c.dataset.id); if (!r) return;
+      a.fait = true; this._touche = [a.x, a.y];
+      this._modal(r.nom, '', `<button class="pastille annuler" data-act="recette-suppr" data-id="${esc(r.id)}">${svg(I.poubelle, 20, 2)}Supprimer la recette</button>`);
+    }, APPUI_LONG_MS);
+  }
+
+  _lacheRecette() {
+    const a = this._long; if (!a) return;
+    clearTimeout(a.t); this._long = null;
+    if (a.fait) this._finLong = Date.now(); // le « clic » qui suit n'ouvre ni ne ferme rien
+  }
+
   _clic(e) {
     this._audioPret();
+    if (this._finLong && Date.now() - this._finLong < 400) { this._finLong = 0; return; } // un seul clic avalé
     if (this._tiroir && !e.target.closest('.dock, .alarme')) return this._ouvrirMinuteurs(false); // le premier toucher sur la page ne fait que refermer les minuteurs
     if (this._finOnglet && Date.now() - this._finOnglet < 400 && e.target.closest('.pages')) return;
     if (this._lecteur && e.target === this._lecteur) { // toucher n'importe où sur la vidéo, sauf le « clic » qui termine un glissement de la barre
@@ -1936,7 +1959,7 @@ class RecettesCard extends HTMLElement {
     else if (act === 'planning') this._planning(r);
     else if (act === 'et-choix') this._etChoisir(b.dataset.g, b.dataset.v);
     else if (act === 'et-cuisine') this._etCuisine();
-    else if (act === 'recette-suppr') this._supprimerRecette();
+    else if (act === 'recette-suppr') this._supprimerRecette(b.dataset.id);
     else if (act === 'plan-sem') this._changerPlanSem(+b.dataset.d);
     else if (act === 'idees') this._idees();
     else if (act === 'envie') { const k = b.dataset.k; this._envies.has(k) ? this._envies.delete(k) : this._envies.add(k); b.setAttribute('aria-pressed', String(this._envies.has(k))); }

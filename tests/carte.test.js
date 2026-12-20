@@ -1058,7 +1058,7 @@ test('fiche : étiquettes en listes déroulantes à cocher, enregistrées à cha
   assert.deepStrictEqual(etiq(), ['Hiver, Printemps', 'Française, Italienne', 'Dessert', 'Thomas, Elodie']); // dans l'ordre des listes
   panne = true; await choisir('saisons', 'ete'); await attendre();
   assert.strictEqual(etiq()[0], 'Hiver, Printemps'); // refusé par le module : la case revient
-  assert.ok(sh.querySelector('.etiq [data-act="recette-suppr"]') && !sh.querySelector('[data-act="etiquettes"]')); // « Supprimer » à la place de « Modifier »
+  assert.ok(!sh.querySelector('[data-act="recette-suppr"]') && !sh.querySelector('[data-act="etiquettes"]')); // plus de corbeille sur la fiche
 });
 
 test('fiche : un enregistrement refusé n\'annule pas le choix fait juste après', async () => {
@@ -1186,14 +1186,22 @@ test('recette supprimée : disparaît aussitôt, « Annuler » la rend, sinon le
   await attendre(); await attendre();
   const sh = m.carte.shadowRoot, tuiles = () => sh.querySelectorAll('[data-act="fiche"]').length, reel = m.w.setTimeout.bind(m.w);
   m.w.setTimeout = (f, ms, ...a) => reel(f, ms === 5000 ? 20 : ms, ...a); // le délai de 5 s, accéléré
-  sh.querySelector('[data-act="fiche"]').click();
+  const appuiLong = async () => {
+    const c = sh.querySelector('[data-act="fiche"]'), ev = (type) => new m.w.MouseEvent(type, { bubbles: true, composed: true });
+    c.dispatchEvent(ev('pointerdown'));
+    await new Promise((r) => reel(r, 700));
+    c.dispatchEvent(ev('pointerup')); c.click(); // le clic qui suit n'ouvre pas la recette
+    assert.ok(!sh.querySelector('.droite'));
+  };
+  await appuiLong();
   sh.querySelector('[data-act="recette-suppr"]').click(); await attendre();
   assert.strictEqual(tuiles(), 1); assert.match(sh.querySelector('.annulation').textContent, /Recette supprimée/);
   assert.ok(!appels.some((a) => a[0] === 'supprimer')); // rien n'est effacé pendant les 5 s
   sh.querySelector('[data-act="annuler-retrait"]').click(); await attendre();
   assert.strictEqual(tuiles(), 2); await new Promise((r) => reel(r, 60));
   assert.ok(!appels.some((a) => a[0] === 'supprimer')); // annulé : jamais effacée
-  sh.querySelector('[data-act="fiche"]').click(); sh.querySelector('[data-act="recette-suppr"]').click();
+  await new Promise((r) => reel(r, 450));
+  await appuiLong(); sh.querySelector('[data-act="recette-suppr"]').click();
   await new Promise((r) => reel(r, 60));
   assert.deepStrictEqual(appels.filter((a) => a[0] === 'supprimer').map((a) => a[1].id), [PLAT.id]); // non annulé : effacée du module
 });
