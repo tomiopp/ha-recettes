@@ -260,7 +260,7 @@ h1{margin:0;font-size:46px;line-height:1.05;font-weight:800;letter-spacing:-.02e
 .dock-m,.dock-plus{display:flex;flex-direction:column;align-items:center;justify-content:center;width:52px;min-height:56px}
 .dock-m .anneau{width:48px;height:48px}
 .dock-m .t{font-size:12px}
-.dock-m .l{max-width:52px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:10px;font-weight:600;color:var(--t2)}
+.dock-m .l{max-width:52px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:14px;font-weight:600;color:var(--t2)}
 .tiroir{position:absolute;inset:0;display:flex;flex-direction:column;gap:16px;padding:40px 16px 24px 48px;overflow-y:auto;opacity:0;visibility:hidden;transition:opacity .18s,visibility .18s}
 .tiroir-tete{display:flex;align-items:center;justify-content:space-between}.tiroir-tete h2{margin:0;font-size:22px}
 .tiroir-fermer{position:absolute;left:4px;top:50%;margin-top:-32px;width:36px;height:64px;border-radius:18px;display:inline-flex;align-items:center;justify-content:center;background:rgba(0,0,0,.06);opacity:0;visibility:hidden;transition:opacity .18s,visibility .18s}.dock.ouvert .tiroir-fermer{opacity:1;visibility:visible;transition-delay:.18s}
@@ -276,7 +276,7 @@ h1{margin:0;font-size:46px;line-height:1.05;font-weight:800;letter-spacing:-.02e
 .jour{display:grid;grid-row:span 3;grid-template-rows:subgrid;row-gap:8px;padding:10px}
 .fleches{display:flex;align-items:center;gap:8px;margin-top:8px}.fleches .compte{margin:0;min-width:0;flex:0 1 220px;text-align:center;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.tete>div:first-child{flex:1 1 0;min-width:190px}.tete>:last-child{flex:0 1 auto;min-width:0}.outils>*{flex:none}.outils>.cherche{flex:0 1 300px;min-width:90px}.fleches .pastille{width:44px;padding:0;justify-content:center}.fleches .vider{width:auto;padding:0 14px;margin-left:4px}.annulation .reste{display:inline-block;min-width:1ch;margin-left:6px;opacity:.55;font-variant-numeric:tabular-nums}.pastille:disabled{opacity:.35}
 .jour.passe{opacity:.55}.jour.auj{outline:2px solid rgba(214,120,0,.55);outline-offset:-2px}.auj .nomjour b{color:#8a4f00}.auj .nomjour span::before{content:"Aujourd'hui";display:block;font-weight:700;color:#8a4f00}
-.nomjour{display:flex;flex-direction:column;align-items:center;text-align:center;padding:6px 0 2px}.nomjour b{font-size:19px}.nomjour span{font-size:14px;color:var(--t3)}
+.nomjour{display:flex;flex-direction:column;align-items:center;text-align:center;padding:6px 0 2px}.nomjour b{font-size:19px}.nomjour span{font-size:16px;color:var(--t3)}
 .creneau{position:relative;min-height:0;border-radius:16px;display:flex;flex-direction:column;align-items:stretch;background:rgba(255,255,255,.7);overflow:hidden}
 .creneau.ajout{border:1.5px dashed rgba(0,0,0,.12);background:transparent;align-items:center;justify-content:center;gap:6px;padding:0 8px;text-align:center;flex-direction:column}
 .creneau.ajout .plus{color:var(--t3);font-size:15px;font-weight:600}
@@ -284,7 +284,7 @@ h1{margin:0;font-size:46px;line-height:1.05;font-weight:800;letter-spacing:-.02e
 .creneau .vign{flex:1 1 0;min-height:64px;aspect-ratio:auto}.creneau .plat.sans{justify-content:center;align-items:center;text-align:center}
 .vign{display:block;width:100%;aspect-ratio:4/3;flex:none;border-radius:12px;background:#dfe3e8 center/cover no-repeat}
 .creneau .txt{flex:none;display:flex;flex-direction:column;gap:2px;min-width:0}
-.lib{font-size:14px;font-weight:600;color:var(--t3)}
+.lib{font-size:14px;font-weight:600;color:var(--t3)}.creneau .lib{font-size:16px}
 .creneau .nom{font-size:15px;font-weight:700;line-height:1.2;overflow:hidden;display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical}
 .retirer{position:absolute;top:8px;right:8px;width:44px;height:44px;padding:0;border-radius:22px;display:flex;align-items:center;justify-content:center;color:var(--t);background:rgba(255,255,255,.85);box-shadow:0 1px 4px rgba(0,0,0,.18)}
 .calque{position:absolute;inset:0;z-index:5;display:flex;align-items:center;justify-content:center;background:rgba(30,34,40,.28)}.calque:empty{display:none}
