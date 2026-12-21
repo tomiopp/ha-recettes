@@ -29,6 +29,8 @@ const TYPES = { 'petit-dejeuner': 'Petit-déjeuner', entree: 'Entrée', plat: 'P
 const ICONES_SAISON = { hiver: '❄️', printemps: '🌸', ete: '☀️', automne: '🍂' };
 const ICONES_TYPE = { 'petit-dejeuner': '🥣', entree: '🥗', plat: '🍲', viande: '🥩', poisson: '🐟', soupe: '🍜', 'grande salade': '🥬', accompagnement: '🍚', sauce: '🥫', dessert: '🍰' };
 const ICONES_CUISINE = { francaise: '🇫🇷', italienne: '🇮🇹', espagnole: '🇪🇸', portugaise: '🇵🇹', grecque: '🇬🇷', indienne: '🇮🇳', chinoise: '🇨🇳', japonaise: '🇯🇵', coreenne: '🇰🇷', thai: '🇹🇭', thailandaise: '🇹🇭', vietnamienne: '🇻🇳', asiatique: '🥢', mexicaine: '🇲🇽', americaine: '🇺🇸', britannique: '🇬🇧', allemande: '🇩🇪', belge: '🇧🇪', suisse: '🇨🇭', marocaine: '🇲🇦', libanaise: '🇱🇧', orientale: '🧆', antillaise: '🌴', creole: '🌴' };
+// La Réunion n'a pas d'émoji (🇷🇪 affiche le tricolore) : drapeau « Lö Mahavéli » dessiné, volcan et cinq rayons.
+ICONES_CUISINE['974'] = `<img src="data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 20"><path fill="#0067b9" d="M0 0h30v20H0z"/><path fill="#ffd100" d="M15 11 0 5V2zM15 11 6 0h4zM15 11 13.5 0h3zM15 11 20 0h4zM15 11 30 2v3z"/><path fill="#da291c" d="M0 20 15 11 30 20z"/></svg>')}" width="30" height="20" alt="">`;
 // Avatars en relief : dégradés éclairés d'en haut à gauche. En image « data: » pour que leurs identifiants ne se mélangent pas.
 const boule = (id, clair, moyen, fonce) => `<radialGradient id="${id}" cx=".36" cy=".3" r=".8"><stop offset="0" stop-color="${clair}"/><stop offset=".55" stop-color="${moyen}"/><stop offset="1" stop-color="${fonce}"/></radialGradient>`;
 const yeux = (iris, h, cil) => [[25.5, -1], [38.5, 1]].map(([x, c]) => { // h : ouverture ; cil : trait de paupière
