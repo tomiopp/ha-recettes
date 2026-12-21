@@ -474,17 +474,43 @@ class RecettesCard extends HTMLElement {
     this._page.addEventListener('contextmenu', (e) => { if (e.target.closest && e.target.closest('.creneau, .tuile')) e.preventDefault(); }); // menu de l'appui long
     // Repas soulevé : ni défilement ni changement de page pendant qu'on le déplace.
     for (const t of ['touchmove', 'touchend']) this._page.addEventListener(t, (e) => { if ((this._port && this._port.actif) || (this._tab && this._tab.actif)) { if (e.cancelable) e.preventDefault(); e.stopPropagation(); } }, { passive: false });
-    // Fiche recette : glisser le doigt vers le bas la ferme. Événements « touch » : le défilement n'annule pas leur fin.
+    // Fiche recette : la page suit le doigt vers le bas ; assez loin ou d'un coup sec elle se ferme, sinon elle revient.
     this._page.addEventListener('touchstart', (e) => {
       const t = e.touches[0], liste = e.target.closest && e.target.closest('.ingr ul');
-      this._bas = this._vue === 'fiche' && e.touches.length === 1 && !this._tiroir && !this._calque.firstChild && !(liste && liste.scrollTop > 0) && !e.target.closest('.deroule, .dock, .barre') ? [t.clientX, t.clientY] : null;
+      this._revenir(); // un second doigt repose la page
+      this._bas = this._vue === 'fiche' && e.touches.length === 1 && !this._tiroir && !this._calque.firstChild && !(liste && liste.scrollTop > 0) && !e.target.closest('.deroule, .dock, .barre') ? { x: t.clientX, y: t.clientY, dy: 0, v: 0, t: e.timeStamp, el: null } : null;
     }, { passive: true });
-    this._page.addEventListener('touchend', (e) => {
-      const d = this._bas, t = e.changedTouches[0]; this._bas = null;
-      if (d && this._vue === 'fiche' && t.clientY - d[1] > 120 && t.clientY - d[1] > 2 * Math.abs(t.clientX - d[0])) this._retour();
+    this._page.addEventListener('touchmove', (e) => {
+      const g = this._bas; if (!g) return;
+      const t = e.touches[0], dx = t.clientX - g.x, dy = t.clientY - g.y;
+      if (!g.el) {
+        const vers = dy > 0 && dy > Math.abs(dx);
+        if (vers && e.cancelable) e.preventDefault(); // avant que le navigateur ne prenne le geste pour un défilement
+        if (Math.hypot(dx, dy) < 10) return;
+        if (!vers) { this._bas = null; return; }
+        g.el = this._root.firstChild; g.el.style.animation = 'none'; // l'apparition, terminée, retiendrait la transformation
+      }
+      if (e.cancelable) e.preventDefault();
+      e.stopPropagation();
+      if (e.timeStamp > g.t) g.v = (dy - g.dy) / (e.timeStamp - g.t); // px/ms
+      g.dy = dy; g.t = e.timeStamp;
+      const d = Math.max(0, dy);
+      g.el.style.transform = `translateY(${d}px) scale(${1 - Math.min(d / 800, 1) * 0.12})`;
+    }, { passive: false });
+    this._page.addEventListener('touchend', () => {
+      const g = this._bas; if (!g || !g.el) { this._bas = null; return; }
+      if (this._vue === 'fiche' && g.v > -0.3 && (g.dy > 160 || (g.v > 0.5 && g.dy > 40))) { this._bas = null; this._retour(); } else this._revenir();
     });
+    this._page.addEventListener('touchcancel', () => this._revenir());
     this._majSoir();
     this._charger();
+  }
+
+  // Geste abandonné : la fiche reprend sa place en douceur.
+  _revenir() {
+    const g = this._bas; this._bas = null; if (!g || !g.el) return;
+    const de = g.el.style.transform; g.el.style.transform = '';
+    if (g.el.animate && !sansMouvement()) g.el.animate([{ transform: de, offset: 0 }], { duration: 300, easing: 'cubic-bezier(.32,.72,0,1)' });
   }
 
   _majSoir() {

@@ -1439,21 +1439,30 @@ test('fiche : bouton appareil photo sans vidéo seulement, la photo remplace l�
   }
 });
 
-test('fiche : glisser vers le bas la ferme, pas un geste court ou en travers', async () => {
+test('fiche : la page suit le doigt, se ferme assez loin ou d’un coup sec, revient sinon', async () => {
   const m = monter(async () => ({ response: { recettes: [PLAT] } }));
   await attendre(); await attendre();
   const sh = m.carte.shadowRoot;
   sh.querySelector('[data-act="fiche"]').click();
-  const glisser = async (dx, dy) => {
-    const h = sh.querySelector('h1'), W = h.ownerDocument.defaultView;
-    const ev = (type, champ, x, y) => { const e = new W.Event(type, { bubbles: true, composed: true }); Object.defineProperty(e, champ, { value: [{ clientX: x, clientY: y }] }); return e; };
-    h.dispatchEvent(ev('touchstart', 'touches', 600, 100));
-    h.dispatchEvent(ev('touchend', 'changedTouches', 600 + dx, 100 + dy));
+  const h = () => sh.querySelector('h1'), W = sh.ownerDocument.defaultView, ecran = () => h().closest('.ecran');
+  const ev = (type, x, y, ms) => { const e = new W.Event(type, { bubbles: true, composed: true, cancelable: true }), p = [{ clientX: x, clientY: y }]; Object.defineProperties(e, { touches: { value: p }, changedTouches: { value: p }, timeStamp: { value: ms } }); h().dispatchEvent(e); return e; };
+  const glisser = async (points) => { // [dx, dy, ms]
+    ev('touchstart', 600, 100, 0);
+    for (const [dx, dy, ms] of points) ev('touchmove', 600 + dx, 100 + dy, ms);
+    const suivi = ecran().style.transform;
+    ev('touchend', 600, 100, 9999);
     await attendre(); await attendre();
+    return suivi;
   };
-  await glisser(0, 60); await glisser(200, 150); await glisser(0, -200);
+  assert.match(await glisser([[0, 30, 200], [0, 90, 600]]), /translateY\(90px\) scale/); // suit le doigt
+  assert.strictEqual(await glisser([[200, 50, 200]]), ''); // en travers
+  assert.strictEqual(await glisser([[0, -200, 200]]), ''); // vers le haut
+  await glisser([[0, 250, 300], [0, 200, 350]]); // ramené d'un coup vers le haut
   assert.ok(sh.querySelector('.droite'), 'la fiche reste ouverte');
-  await glisser(20, 200);
+  assert.strictEqual(ecran().style.transform, '');
+  await glisser([[0, 20, 20], [0, 80, 60]]); // coup sec, court
+  assert.strictEqual(sh.querySelector('.droite'), null);
+  sh.querySelector('[data-act="fiche"]').click();
+  await glisser([[0, 100, 400], [0, 200, 900]]); // lent mais loin
   assert.strictEqual(sh.querySelector('.droite'), null);
 });
-
