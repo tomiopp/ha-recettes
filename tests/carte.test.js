@@ -287,7 +287,7 @@ test('planning : flèches entre semaines, pas de retour avant la semaine en cour
   prec().click(); await attendre(); assert.strictEqual(titre(), 'Cette semaine'); // rien avant
   sh.querySelector('[data-act="sem-suiv"]').click(); sh.querySelector('[data-act="sem-suiv"]').click(); await attendre();
   assert.match(titre(), /^Semaine du \d+$/); assert.ok(!prec().disabled);
-  assert.match(sh.querySelector('.p-sem').textContent, /\d+ .* – \d+ /);
+  assert.match(sh.querySelector('.p-sem').textContent, /\d+( \S+)? – \d+ /); // « 4 – 10 janvier » ou « 28 décembre – 3 janvier »
   sh.querySelector('[data-act="p-semaine"]').click(); await attendre(); // l'onglet Planning revient sur la semaine prochaine
   assert.strictEqual(titre(), 'Semaine prochaine');
 });
