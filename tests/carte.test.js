@@ -565,7 +565,7 @@ test('agent IA : bulles, attente, conversation gardée, erreur lisible et messag
   repondre('action_done', 'Un <cabillaud> ?\n* **Lundi** : curry'); await attendre(); await attendre();
   await new Promise((r) => setTimeout(r, 300)); // frappe terminée
   assert.ok(!sh.querySelector('.attend'));
-  assert.strictEqual(sh.querySelector('.fil .msg:last-child b').textContent, 'Herbert');
+  assert.strictEqual(sh.querySelector('.fil .msg:last-child b').textContent, 'Herbert\u00a0:');
   assert.deepStrictEqual(bulles(), ['du poisson', 'Un <cabillaud> ?\n• Lundi : curry']);
   champ.value = 'oui'; await clic('[data-act="demander"]');
   repondre('error', 'Sorry, 503'); await attendre(); await attendre();
