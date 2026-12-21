@@ -32,7 +32,7 @@ Règles de goût exprimées par l'utilisateur. Chaque commentaire garde la date 
 
 ## Interaction
 
-- **Tout bouton ou champ s'éclaire sous le doigt (liste `ECLAIRES`) et grandit (1,05 ; 1,02 pour les grands boutons) au lieu de rétrécir. Exception : les tuiles de recettes, qui rétrécissent.** Cette règle l'emporte sur le conseil habituel de réduire un bouton pressé.
+- **Tout bouton ou champ s'éclaire sous le doigt (liste `ECLAIRES`) et grandit (1,05 ; 1,02 pour les grands boutons) au lieu de rétrécir. Exceptions : les tuiles de recettes, qui rétrécissent ; le raton « Herbert », qui grandit sans s'éclairer.** Cette règle l'emporte sur le conseil habituel de réduire un bouton pressé.
   Pourquoi : comme sur iOS.
   <!-- 2026-12-17 : « la lumiere est plus intense a l'endroit du toucher et le bouton s'agrandi legerement » -->
 

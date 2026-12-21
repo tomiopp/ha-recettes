@@ -556,6 +556,9 @@ test('agent IA : bulles, attente, conversation gardée, erreur lisible et messag
   assert.ok(chat.hidden);
   await clic('.agent > [data-act="menu"]');
   assert.ok(!chat.hidden);
+  const raton = sh.querySelector('.agent>button');
+  raton.dispatchEvent(new m.w.MouseEvent('pointerdown', { bubbles: true, composed: true }));
+  assert.ok(raton.classList.contains('presse') && !raton.querySelector('lum-halo'));
   const champ = sh.querySelector('.demande');
   champ.value = 'du poisson'; await clic('[data-act="demander"]');
   assert.ok(sh.querySelector('.attend') && champ.value === '');

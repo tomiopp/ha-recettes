@@ -624,7 +624,7 @@ class RecettesCard extends HTMLElement {
     this._eteindre();
     let halo = null;
     el.classList.add('presse', 'eclaire');
-    if (!el.matches('input,textarea')) { halo = document.createElement('lum-halo'); el.appendChild(halo); }
+    if (!el.matches('input,textarea,.agent>button')) { halo = document.createElement('lum-halo'); el.appendChild(halo); }
     this._lum = { el, halo, id: e.pointerId }; this._suivreLueur(e);
   }
 
