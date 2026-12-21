@@ -82,6 +82,10 @@ def test_contexte_saisons_types_et_prenoms_gardes_a_la_maison():
     assert "Produits de saison" not in nu and "Contexte de la famille" not in nu
 
 
+def test_identifiant_de_recette_exige_de_l_ia():
+    assert P.STRUCTURE["repas"]["selector"]["object"]["fields"]["recette"]["required"]
+
+
 def test_fuseau_nouvelle_cuisson_et_idee_qui_double_une_recette():
     [r] = P.repas_du_calendrier([evt("2026-12-21T23:30:00+00:00")], datetime.fromisoformat("2026-12-21T00:00:00+01:00").tzinfo)
     assert (r["jour"], r["creneau"]) == (date(2026, 12, 22), "midi")

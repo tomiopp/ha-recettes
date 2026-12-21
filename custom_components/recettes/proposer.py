@@ -33,7 +33,7 @@ STRUCTURE = {
             "jour": {**_TEXTE, "required": True},
             "creneau": {"required": True, "selector": {"select": {"options": list(CRENEAUX)}}},
             "type": {"required": True, "selector": {"select": {"options": ["recette", "restes", "idee"]}}},
-            "recette": _TEXTE,
+            "recette": {**_TEXTE, "required": True},  # facultatif, Gemini l'oublie et le repas est perdu
             "titre": _TEXTE,
             "nature": {"required": True, "selector": {"select": {"options": ["plat", "entree", "dessert", "petit-dejeuner", "autre"]}}},
             "raison": {**_TEXTE, "required": True},
@@ -144,7 +144,7 @@ def consigne(recettes: list[dict], repas: list[dict], libres, lundi: date, aujou
         "- Uniquement des plats principaux : jamais de dessert, d'entrée, de petit-déjeuner ni de boisson, même en idée. "
         "« nature » = ce que c'est vraiment (plat, entree, dessert, petit-dejeuner, autre).",
         f"- Au plus {IDEES_MAX} idées hors liste (type « idee », avec un titre court, nature « plat »).",
-        "- Pour recette et restes, « recette » = l'identifiant exact. « raison » : une phrase courte. "
+        "- Pour recette et restes, « recette » = l'identifiant exact, obligatoire (vide seulement pour une idée). « raison » : une phrase courte. "
         "« alternatives » : 2 autres identifiants de la liste.",
         "- jour au format AAAA-MM-JJ.",
         *([f"- Préfère les recettes dont les légumes, fruits ou produits de la mer sont de saison en {MOIS[lundi.month - 1]} "
