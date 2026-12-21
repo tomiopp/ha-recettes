@@ -12,8 +12,8 @@ IDEES_MAX = 2
 RESTES_JOURS = 3
 PATES = ("pâtes", "pates")  # étiquettes des plats qui ne se réchauffent pas ; tout le reste se réchauffe
 # étiquettes des plats bons en restes (viande grillée ou poêlée : non) ; une recette sans l'une d'elles n'en a pas
-BONS_RESTES = ("mijoté", "mijote", "gratin", "sauce", "curry", "soupe", "ragoût", "ragout")
-HORS_REPAS = ("dessert", "petit-déjeuner", "entrée", "entree")  # étiquettes jamais proposées au déjeuner ni au dîner
+BONS_RESTES = ("mijoté", "mijote", "gratin", "curry", "soupe", "ragoût", "ragout")
+HORS_REPAS = ("dessert", "petit-déjeuner", "entrée", "entree", "sauce")  # étiquettes jamais proposées au déjeuner ni au dîner
 CUISSON_SEMAINE_MAX = 60  # minutes, du lundi au vendredi
 JOURS = ("lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi", "dimanche")
 CATEGORIES_SAISON = ("hiver", "printemps", "ete", "automne")
@@ -109,7 +109,7 @@ def consigne(recettes: list[dict], repas: list[dict], libres, lundi: date, aujou
         "- Privilégie les recettes de la liste, de saison, pas faites depuis longtemps ; jamais deux fois la même.",
         "- Alterne léger et réconfortant. Midi : restes ou plat rapide et léger. Soir : plat principal.",
         f"- Cuisiner une fois, manger deux fois : un créneau « restes » reprend une recette des {RESTES_JOURS} jours précédents ; "
-        "elle sera cuisinée en double. Restes seulement d'une recette marquée BON EN RESTES (plat mijoté, gratin, plat en sauce) : "
+        "elle sera cuisinée en double. Restes seulement d'une recette marquée BON EN RESTES (plat mijoté, gratin, curry, soupe) : "
         "jamais de viande grillée ou poêlée (steak, poulet poêlé…) ni de pâtes.",
         "- Varie : pas deux jours de suite le même genre de plat (pâtes, gratin, soupe…).",
         f"- Du lundi au vendredi, pas de recette à plus de {CUISSON_SEMAINE_MAX} min de cuisson (marquée WEEK-END SEULEMENT) ; "

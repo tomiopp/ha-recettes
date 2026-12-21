@@ -24,10 +24,10 @@ function echelle(texte, f) {
 const pluriel = (n, mot) => `${n} ${mot}${n > 1 ? 's' : ''}`;
 const JOURS = ['dimanche', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi'];
 const MOIS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
-const TYPES = { 'petit-dejeuner': 'Petit-déjeuner', entree: 'Entrée', plat: 'Plat', viande: 'Viande', poisson: 'Poisson', soupe: 'Soupe', 'grande salade': 'Grande salade', accompagnement: 'Accompagnement', dessert: 'Dessert' }; // étiquettes de la recette
+const TYPES = { 'petit-dejeuner': 'Petit-déjeuner', entree: 'Entrée', plat: 'Plat', viande: 'Viande', poisson: 'Poisson', soupe: 'Soupe', 'grande salade': 'Grande salade', accompagnement: 'Accompagnement', sauce: 'Sauce', dessert: 'Dessert' }; // étiquettes de la recette
 // Visuels des filtres. Clés des cuisines et des personnes : en minuscules sans accents.
 const ICONES_SAISON = { hiver: '❄️', printemps: '🌸', ete: '☀️', automne: '🍂' };
-const ICONES_TYPE = { 'petit-dejeuner': '🥣', entree: '🥗', plat: '🍲', viande: '🥩', poisson: '🐟', soupe: '🍜', 'grande salade': '🥬', accompagnement: '🍚', dessert: '🍰' };
+const ICONES_TYPE = { 'petit-dejeuner': '🥣', entree: '🥗', plat: '🍲', viande: '🥩', poisson: '🐟', soupe: '🍜', 'grande salade': '🥬', accompagnement: '🍚', sauce: '🥫', dessert: '🍰' };
 const ICONES_CUISINE = { francaise: '🇫🇷', italienne: '🇮🇹', espagnole: '🇪🇸', portugaise: '🇵🇹', grecque: '🇬🇷', indienne: '🇮🇳', chinoise: '🇨🇳', japonaise: '🇯🇵', coreenne: '🇰🇷', thai: '🇹🇭', thailandaise: '🇹🇭', vietnamienne: '🇻🇳', asiatique: '🥢', mexicaine: '🇲🇽', americaine: '🇺🇸', britannique: '🇬🇧', allemande: '🇩🇪', belge: '🇧🇪', suisse: '🇨🇭', marocaine: '🇲🇦', libanaise: '🇱🇧', orientale: '🧆', antillaise: '🌴', creole: '🌴' };
 // Avatars en relief : dégradés éclairés d'en haut à gauche. En image « data: » pour que leurs identifiants ne se mélangent pas.
 const boule = (id, clair, moyen, fonce) => `<radialGradient id="${id}" cx=".36" cy=".3" r=".8"><stop offset="0" stop-color="${clair}"/><stop offset=".55" stop-color="${moyen}"/><stop offset="1" stop-color="${fonce}"/></radialGradient>`;
