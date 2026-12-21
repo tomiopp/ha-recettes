@@ -867,7 +867,9 @@ class RecettesCard extends HTMLElement {
       if (!ouvrir && !etait) return;
       b.setAttribute('aria-expanded', String(ouvrir));
       const anime = !!b.animate && !sansMouvement(), choix = [...liste.children];
-      const depuis = anime && !liste.hidden ? getComputedStyle(liste).transform : 'none'; // relancée en route : elle repart d'où elle est
+      const enRoute = anime && !liste.hidden; // relancée en route : forme et opacités repartent de ce qu'on voit
+      const depuis = enRoute ? getComputedStyle(liste).transform : 'none', op = enRoute ? getComputedStyle(liste).opacity : 1;
+      const ops = choix.map((o) => (enRoute ? getComputedStyle(o).opacity : 0));
       for (const el of [liste, ...choix]) if (el.getAnimations) el.getAnimations().forEach((a) => a.cancel());
       liste.style.pointerEvents = ouvrir ? '' : 'none';
       if (!anime) { liste.hidden = !ouvrir; return; }
@@ -875,13 +877,13 @@ class RecettesCard extends HTMLElement {
       // La liste gonfle depuis le bouton : sa taille et sa place au départ, puis elle s'étire avec un léger rebond.
       const petit = `translateY(${b.offsetTop - liste.offsetTop}px) scale(${b.offsetWidth / liste.offsetWidth || 1},${b.offsetHeight / liste.offsetHeight || 0.2})`;
       if (!ouvrir) {
-        for (const o of choix) o.animate([{ opacity: 0 }], { duration: 80, fill: 'forwards' });
-        liste.animate([{ transform: depuis, opacity: 1 }, { opacity: 1, offset: 0.7 }, { transform: petit, opacity: 0 }], { duration: 200, easing: 'cubic-bezier(.32,.72,0,1)', fill: 'forwards' }).onfinish = () => { liste.hidden = true; };
+        choix.forEach((o, i) => o.animate([{ opacity: ops[i] }, { opacity: 0 }], { duration: 80, fill: 'forwards' }));
+        liste.animate([{ transform: depuis, opacity: op }, { opacity: op, offset: 0.7 }, { transform: petit, opacity: 0 }], { duration: 200, easing: 'cubic-bezier(.32,.72,0,1)', fill: 'forwards' }).onfinish = () => { liste.hidden = true; };
         return;
       }
       b.animate([{ transform: 'scale(.94)', offset: 0 }], { duration: 200, easing: 'cubic-bezier(.23,1,.32,1)' });
-      liste.animate([{ transform: depuis === 'none' ? petit : depuis, offset: 0 }], { duration: 250, easing: 'cubic-bezier(.34,1.3,.64,1)' });
-      for (const o of choix) o.animate([{ opacity: 0, offset: 0 }], { duration: 160 }); // le texte, étiré au départ, n'apparaît qu'ensuite
+      liste.animate([{ transform: depuis === 'none' ? petit : depuis, opacity: op, offset: 0 }], { duration: 250, easing: 'cubic-bezier(.34,1.3,.64,1)' });
+      choix.forEach((o, i) => o.animate([{ opacity: ops[i], offset: 0 }], { duration: 120, delay: enRoute ? 0 : 60, fill: 'backwards' })); // le texte, étiré au départ, n'apparaît qu'ensuite
     });
   }
 
