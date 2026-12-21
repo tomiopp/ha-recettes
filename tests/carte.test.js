@@ -26,6 +26,33 @@ after(() => FENETRES.forEach((w) => w.close()));
 const attendre = () => new Promise((r) => setTimeout(r, 0));
 const RECETTE = { id: 'abc', nom: 'Bœuf carottes', ingredients: [{ texte: '2 joues', court: 'joues' }], etapes: ['Préparer.', 'Cuire 4 heures à 140 °C.'], saisons: ['hiver'], tags: [], video: '/local/recettes/0123456789abcdef.mp4', photo: '/local/recettes/0123456789abcdef.webp' };
 
+test('accompagnements : proposés pour une viande, comptés dans les courses, partis avec leur plat', async () => {
+  const viande = { ...RECETTE, tags: ['Viande'] }, evs = [];
+  const jour = new Date(); jour.setHours(19, 30, 0, 0); if (jour < new Date()) jour.setDate(jour.getDate());
+  const ev = (uid, summary, description) => ({ uid, summary, description, start: { dateTime: jour.toISOString() } });
+  evs.push(ev('1', viande.nom, 'recette:abc'));
+  const supprimes = [];
+  const m = monter(async (d) => (d === 'recettes' ? { response: { recettes: [viande] } } : { response: { 'todo.c': { items: [] } } }), { calendrier: 'calendar.repas', liste_courses: 'todo.c' }, {
+    callApi: async () => evs.slice(),
+    callWS: async (msg) => {
+      if (msg.type === 'calendar/event/create') evs.push(ev(String(evs.length + 1), msg.event.summary, msg.event.description));
+      if (msg.type === 'calendar/event/delete') { supprimes.push(msg.uid); evs.splice(evs.findIndex((e) => e.uid === msg.uid), 1); }
+    },
+  });
+  const sh = m.carte.shadowRoot, pause = () => new Promise((r) => setTimeout(r, 20));
+  await pause();
+  sh.querySelector('[data-act="p-semaine"]').click(); await pause();
+  sh.querySelector('[data-act="acc"]').click();
+  sh.querySelector('[data-act="acc-poser"][data-noms="Riz"]').click(); await pause();
+  assert.strictEqual(evs[1].description, 'acc');
+  assert.match(sh.querySelector('.acc').textContent, /Riz/);
+  sh.querySelector('[data-act="courses-semaine"]').click(); await pause();
+  assert.match(sh.querySelector('.articles').textContent, /Riz/);
+  sh.querySelector('[data-act="fermer-modal"]').click();
+  sh.querySelector('.creneau .retirer').click(); await pause();
+  assert.deepStrictEqual(supprimes.sort(), ['1', '2']);
+});
+
 test('dureeEtape', () => {
   const { w } = monter(async () => ({ response: { recettes: [] } }));
   const d = w.__recettes.dureeEtape;

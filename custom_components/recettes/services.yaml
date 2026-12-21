@@ -261,3 +261,7 @@ proposer:
       selector:
         entity:
           domain: ai_task
+    congelateur:
+      selector:
+        entity:
+          domain: todo

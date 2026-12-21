@@ -279,6 +279,10 @@
         "ia": {
           "name": "Moteur IA",
           "description": "Entité AI Task ; vide = celle préférée dans Home Assistant."
+        },
+        "congelateur": {
+          "name": "Liste du congélateur",
+          "description": "Liste de tâches des repas congelés, proposés en priorité les soirs chargés."
         }
       }
     },

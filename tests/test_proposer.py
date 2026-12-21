@@ -86,6 +86,23 @@ def test_identifiant_de_recette_exige_de_l_ia():
     assert P.STRUCTURE["repas"]["selector"]["object"]["fields"]["recette"]["required"]
 
 
+def test_accompagnements_et_congelateur():
+    rs = [{"id": i, "nom": i, "tags": [t], "ingredients": [{"court": "x"}]} for i, t in (("v1", "Viande"), ("a1", "Accompagnement"), ("p1", "Plat"), ("s1", "Soupe"))]
+    repas = P.repas_du_calendrier([evt("2026-12-21T12:00:00+01:00", "acc")])
+    assert repas == []
+    libres = P.creneaux_libres(repas, LUNDI, AVANT)
+    lignes = [x("2026-12-21", "midi", recette="v1", accompagnements=["a1", "riz", "Pain", "zz"]),
+              x("2026-12-21", "soir", recette="p1", accompagnements=["Riz"]),
+              x("2026-12-22", "soir", recette="s1", accompagnements=["a1", "pain"])]
+    v, p, s = P.valider({"repas": lignes}, rs, repas, libres, LUNDI, 3)
+    assert v["accompagnements"] == [{"id": "a1", "titre": "a1"}, {"titre": "Riz"}]
+    assert p["accompagnements"] == [] and s["accompagnements"] == [{"titre": "Pain"}]
+    [g] = P.valider({"repas": lignes[:1]}, rs, repas, libres, LUNDI, 3, {"v1": "u1"})
+    assert g["congele"] == "u1" and "parts" not in g
+    texte = P.consigne(rs, repas, libres, LUNDI, AVANT.date(), 3, [], "", congeles={"v1": "u1"})
+    assert "Accompagnements : a1 a1; Riz" in texte and "Au congélateur" in texte
+
+
 def test_fuseau_nouvelle_cuisson_et_idee_qui_double_une_recette():
     [r] = P.repas_du_calendrier([evt("2026-12-21T23:30:00+00:00")], datetime.fromisoformat("2026-12-21T00:00:00+01:00").tzinfo)
     assert (r["jour"], r["creneau"]) == (date(2026, 12, 22), "midi")

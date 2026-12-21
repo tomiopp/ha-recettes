@@ -50,6 +50,8 @@ Photos et vidéos : adresses http(s) publiques seulement (les adresses du résea
 
 ## Contexte pour l'IA
 
+**Accompagnements** : sous une viande, un poisson ou une soupe, « + Accompagnement » ajoute jusqu'à deux à-côtés (un second évènement du calendrier, description `acc`), comptés dans les courses. « Idées » les propose aussi, et les repas du congélateur. La liste des noms simples se change avec l'option `accompagnements` de la carte.
+
 Au premier usage d'« Idées », deux fichiers texte sont créés dans `/config/recettes_ia/` ; modifiez-les librement, une mise à jour ne les réécrit pas.
 
 - `contexte.md` : la famille, la composition des repas, le sens des étiquettes.

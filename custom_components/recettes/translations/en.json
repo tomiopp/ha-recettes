@@ -279,6 +279,10 @@
         "ia": {
           "name": "AI engine",
           "description": "AI Task entity; empty = the one preferred in Home Assistant."
+        },
+        "congelateur": {
+          "name": "Freezer list",
+          "description": "To-do list of frozen meals, offered on busy evenings."
         }
       }
     },

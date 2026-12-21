@@ -22,6 +22,9 @@ TYPES = ("petit-déjeuner", "entrée", "plat", "viande", "poisson", "soupe", "gr
 # seules ces étiquettes partent à l'IA : les autres (prénoms de la famille…) ne sortent pas de la maison
 ETIQUETTES = ("rapide", "léger", "four", "mijoté", "gratin", "curry", "ragoût", "pâtes", "familial", "batch cooking",
               "bistrot", "week-end", "fêtes", "végétarien", "asiatique", "italien", "oriental")
+AVEC_ACC = ("viande", "poisson", "soupe")  # types servis avec un ou deux accompagnements
+ACC_SIMPLES = ("Riz", "Grains", "Pommes de terre", "Pâtes", "Semoule", "Pain", "Légumes verts", "Salade")
+ACC_SOUPE = ("Pain", "Tartines", "Fromage", "Œuf")
 FICHIER_MAX = 6000  # caractères lus d'un fichier de contexte : au-delà la demande à l'IA enfle sans profit
 
 # Structure imposée à ai_task.generate_data.
@@ -38,6 +41,7 @@ STRUCTURE = {
             "nature": {"required": True, "selector": {"select": {"options": ["plat", "entree", "dessert", "petit-dejeuner", "autre"]}}},
             "raison": {**_TEXTE, "required": True},
             "alternatives": {"required": True, "selector": {"text": {"multiple": True}}},
+            "accompagnements": {"required": True, "selector": {"text": {"multiple": True}}},
         }}},
     }
 }
@@ -60,9 +64,14 @@ def produits_du_mois(texte: str, jour: date) -> str:
     return ""
 
 
+def type_de(recette: dict) -> str:
+    tags = {t.casefold() for t in recette.get("tags") or []}
+    return next((t for t in TYPES if t in tags), "?")
+
+
 def _etiquettes(recette: dict) -> str:
     tags = {t.casefold() for t in recette.get("tags") or []}
-    type_ = next((t for t in TYPES if t in tags), "?")
+    type_ = type_de(recette)
     return f"{type_} | {', '.join(t for t in ETIQUETTES if t in tags) or '-'}"
 
 
@@ -86,7 +95,7 @@ def repas_du_calendrier(evenements: list[dict], fuseau=None) -> list[dict]:
     """Même lecture que la carte : avant 16 h = midi ; les journées entières ne sont pas des repas."""
     repas = []
     for e in evenements:
-        if "T" not in (debut := str(e.get("start", ""))):
+        if "T" not in (debut := str(e.get("start", ""))) or re.match(r"acc\b", e.get("description") or ""):  # un accompagnement n'est pas un repas
             continue
         quand = datetime.fromisoformat(debut)
         if fuseau and quand.tzinfo:
@@ -110,7 +119,7 @@ def creneaux_libres(repas: list[dict], lundi: date, maintenant: datetime) -> lis
 
 
 def consigne(recettes: list[dict], repas: list[dict], libres, lundi: date, aujourdhui: date,
-             convives: int, envies: list[str], texte: str, contexte: str = "", saisons: str = "") -> str:
+             convives: int, envies: list[str], texte: str, contexte: str = "", saisons: str = "", congeles: dict | None = None) -> str:
     derniere = {}
     for r in repas:
         if r["id"] and r["jour"] < aujourdhui:
@@ -151,6 +160,10 @@ def consigne(recettes: list[dict], repas: list[dict], libres, lundi: date, aujou
            "(liste ci-dessous) ; c'est une préférence, jamais une interdiction. Quand c'est le cas, dis-le dans « raison ».",
            "Produits de saison :", produits] if produits else []),
         *(["Contexte de la famille :", contexte] if contexte else []),
+        "- « accompagnements » : pour un plat de type viande ou poisson, un (deux au plus) parmi les identifiants ou les noms ci-dessous ; "
+        f"pour une soupe, un parmi : {', '.join(ACC_SOUPE)}. Liste vide pour tout le reste. Cuisine 974 : Riz et Grains.",
+        "Accompagnements : " + "; ".join([f"{r['id']} {r['nom']}" for r in recettes if type_de(r) == "accompagnement"] + list(ACC_SIMPLES)),
+        *(["Au congélateur, à proposer pour un soir chargé (type « recette », avec l'identifiant) : " + ", ".join(congeles)] if congeles else []),
         f"Envies : {', '.join(envies) or 'aucune'}. Demande : {texte or 'aucune'}",
         "Créneaux libres : " + ", ".join(f"{j} {c} ({JOURS[j.weekday()]})" for j, c in libres),
         "Déjà prévu : " + ("; ".join(semaine) or "rien"),
@@ -163,12 +176,26 @@ def _rang(moment):
     return moment[0], CRENEAUX.index(moment[1])
 
 
-def valider(reponse, recettes: list[dict], repas: list[dict], libres, lundi: date, convives: int) -> list[dict]:
+def accompagnements(choix, recette: dict, recettes: list[dict]) -> list[dict]:
+    """Deux au plus, pris parmi les recettes « accompagnement » et les noms simples ; rien pour un plat complet."""
+    genre = type_de(recette)
+    if genre not in AVEC_ACC or not isinstance(choix, list):
+        return []
+    permis = {n.casefold(): {"titre": n} for n in (ACC_SOUPE if genre == "soupe" else ACC_SIMPLES)}
+    if genre != "soupe":
+        permis.update({r["id"]: {"id": r["id"], "titre": r["nom"]} for r in recettes if type_de(r) == "accompagnement"})
+    retenus = dict.fromkeys(k for c in choix if (k := str(c).strip().casefold()) in permis)
+    return [permis[k] for k in retenus][:2]
+
+
+def valider(reponse, recettes: list[dict], repas: list[dict], libres, lundi: date, convives: int,
+            congeles: dict | None = None) -> list[dict]:
     """Ne garde que ce qui peut être posé tel quel ; tout le reste est écarté."""
     if not isinstance(reponse, dict) or not isinstance(reponse.get("repas"), list):
         return []
     index = {r["id"]: r for r in pour_un_repas(recettes)}
     libres = set(libres)
+    congeles = dict(congeles or {})  # identifiant de recette -> article de la liste du congélateur
     semaine = {r["id"] for r in repas if r["type"] == "recette" and lundi <= r["jour"] < lundi + timedelta(days=7)}
     cuisines = [(r["jour"], r["creneau"], r["id"]) for r in repas if r["type"] == "recette"]
     restes_pris = [(r["jour"], r["creneau"], r["id"]) for r in repas if r["type"] == "restes"]
@@ -188,7 +215,10 @@ def valider(reponse, recettes: list[dict], repas: list[dict], libres, lundi: dat
             continue
         genre, rid = x.get("type"), str(x.get("recette") or "")
         ligne = {"jour": jour.isoformat(), "creneau": creneau, "type": genre}
-        if genre == "recette" and rid in index and rid not in semaine and not (jour.weekday() < 5 and mijote(index[rid])):
+        if genre == "recette" and rid in congeles and rid in index and rid not in semaine:  # déjà cuit : ni durée ni restes
+            semaine.add(rid)
+            ligne.update(id=rid, titre=index[rid]["nom"], congele=congeles.pop(rid))
+        elif genre == "recette" and rid in index and rid not in semaine and not (jour.weekday() < 5 and mijote(index[rid])):
             semaine.add(rid)
             cuisines.append((jour, creneau, rid))
             ligne.update(id=rid, titre=index[rid]["nom"], parts=convives)
@@ -213,6 +243,8 @@ def valider(reponse, recettes: list[dict], repas: list[dict], libres, lundi: dat
             ligne["titre"] = titre
         else:
             continue
+        if rid in index and genre != "idee":
+            ligne["accompagnements"] = accompagnements(x.get("accompagnements"), index[rid], recettes)
         ligne["raison"] = " ".join(str(x.get("raison") or "").split())[:160]
         alternatives = x.get("alternatives")
         ligne["alternatives"] = alternatives if isinstance(alternatives, list) else []
