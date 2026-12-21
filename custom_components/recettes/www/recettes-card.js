@@ -136,13 +136,14 @@ const source = (url) => { try { const h = new URL(url).hostname.replace(/^www\./
 const svg = (d, w = 20, sw = 2) => `<svg width="${w}" height="${w}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
 const VITESSES = [1, 1.5, 2];
 const APPUI_LONG_MS = 350; // avant de soulever un repas ; un doigt qui bouge plus tôt fait défiler ou change de page
+// Mascotte du bouton « Agent IA » : deux rendus 3D (Wobnimo) superposés, seuls les yeux changent.
+const RATON = '<span class="raton"><img src="/recettes_static/raton.webp" alt=""><img class="yeux" src="/recettes_static/raton-or.webp" alt=""></span>';
 const sansMouvement = () => !!window.matchMedia && window.matchMedia('(prefers-reduced-motion:reduce)').matches;
 const I = {
   poubelle: '<path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3"/>',
   retour: '<path d="M15 18l-6-6 6-6"/>', suivant: '<path d="M9 18l6-6-6-6"/>', fermer: '<path d="M6 6l12 12M18 6L6 18"/>',
   muet: '<path d="M11 5L6 9H3v6h3l5 4V5z"/><path d="M22 9l-6 6M16 9l6 6"/>', son: '<path d="M11 5L6 9H3v6h3l5 4V5z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/>',
   fhaut: '<path d="M12 19V5M5 12l7-7 7 7"/>', fbas: '<path d="M12 5v14M19 12l-7 7-7-7"/>',
-  agent: '<path d="M12 3a9 8.5 0 0 0-7.7 12.9L3 21l5.2-1.3A9 8.5 0 1 0 12 3z"/><path d="M12 7.5l1.1 2.9 2.9 1.1-2.9 1.1-1.1 2.9-1.1-2.9L8 11.5l2.9-1.1z"/>',
   envoi: '<path d="M12 19V5M6 11l6-6 6 6"/>',
   panier: '<circle cx="9" cy="20" r="1.3"/><circle cx="18" cy="20" r="1.3"/><path d="M2 3h3l2.6 12.4a2 2 0 0 0 2 1.6h8.2a2 2 0 0 0 2-1.6L21.5 7H6"/>',
   appareil: '<path d="M4 8h3l2-3h6l2 3h3a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13" r="3.5"/>',
@@ -189,7 +190,7 @@ h1{margin:0;font-size:46px;line-height:1.05;font-weight:800;letter-spacing:-.02e
 .rangs{gap:8px}.rangs .pastille{padding:0 12px;gap:6px}.rangs .deroule>button .ic{width:24px;font-size:19px}.rangs .deroule>button .ic img{width:26px;height:26px}
 .rangs .raz{color:var(--t2);width:44px;padding:0;justify-content:center;font-size:20px}.rangs .raz[hidden]{display:none}
 .compte{margin:6px 0 0;font-size:17px;color:var(--t2)}
-.outils{display:flex;align-items:flex-start;gap:8px}.outils>.pastille,.outils>.deroule.agent{margin-top:4px}.tete h1,.tete .pastille,.pages button{white-space:nowrap}.tete h1{overflow:hidden;text-overflow:ellipsis}
+.outils{display:flex;align-items:flex-start;gap:8px}.outils>.pastille{margin-top:4px}.tete h1,.tete .pastille,.pages button{white-space:nowrap}.tete h1{overflow:hidden;text-overflow:ellipsis}
 .cherche{width:300px;padding:0 0 0 16px}.cherche label{flex:1;min-width:0;height:100%;display:flex;align-items:center;gap:8px;cursor:text}.cherche:focus-within{box-shadow:inset 0 0 0 2px var(--acc)}
 .cherche input{flex:1;min-width:0;height:100%;border:0;background:transparent;font:inherit;font-size:16px;font-weight:500;color:var(--t);outline:none}
 .cherche input::placeholder{color:var(--t3)}.cherche input::-webkit-search-cancel-button{display:none}
@@ -323,7 +324,9 @@ h1{margin:0;font-size:46px;line-height:1.05;font-weight:800;letter-spacing:-.02e
 .article input{width:24px;height:24px;flex:none;accent-color:var(--t)}
 .article .n{font-size:17px;font-weight:700}.article .d{font-size:14px;color:var(--t2);margin-left:auto;text-align:right}
 .article.deja{opacity:.6;cursor:default}.article em{font-style:normal;font-size:13px;font-weight:600;color:var(--t3)}
-.outils{position:relative;z-index:4}.deroule.agent>button svg,.deroule.agent>button[aria-expanded="true"] svg{transform:none;transition:none}
+.outils{position:relative;z-index:4}.deroule.agent>button{width:52px;height:52px;padding:0;border-radius:26px;justify-content:center}.raton{display:grid;width:52px;height:52px}.raton img{grid-area:1/1;width:100%;height:100%}
+.yeux{animation:dore 4s ease-in-out infinite}@keyframes dore{0%,30%,100%{opacity:0}55%,75%{opacity:1}}
+@media (prefers-reduced-motion:reduce){.yeux{animation:none;opacity:0}}
 .chat{position:absolute;top:calc(100% + 8px);left:0;height:min(560px,calc(100vh - 150px));display:flex;flex-direction:column;gap:10px;padding:12px;border-radius:26px;background:var(--verre-fort);-webkit-backdrop-filter:var(--flou);backdrop-filter:var(--flou);box-shadow:var(--bord),0 18px 48px rgba(31,38,68,.22);text-align:left}.chat[hidden]{display:none}
 .fil{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;display:flex;flex-direction:column;gap:8px}
 .msg{margin:0;max-width:86%;align-self:flex-start;padding:10px 14px;border-radius:20px 20px 20px 6px;background:#fff;font-size:16px;line-height:1.45;white-space:pre-wrap;overflow-wrap:anywhere}.msg.moi{align-self:flex-end;border-radius:20px 20px 6px 20px;background:var(--t);color:#fff}
@@ -1275,7 +1278,7 @@ class RecettesCard extends HTMLElement {
 
   // ---- Agent IA : conversation avec l'agent de l'option `agent`, gardée tant que la carte reste ouverte ----
   _agent() {
-    return `<div class="deroule agent"><button class="pastille" data-act="menu" aria-expanded="false">${svg(I.agent, 22, 1.8)}Agent IA</button><div class="chat" role="group" aria-label="Conversation avec l'agent" hidden><div class="fil" role="log">${this._fil()}</div><button class="question" data-act="question">On mange quoi cette semaine ?</button><div class="saisie"><input class="demande" type="text" maxlength="300" placeholder="Écris ton message…" aria-label="Message à l'agent" enterkeyhint="send"><button class="envoi" data-act="demander" aria-label="Envoyer">${svg(I.envoi, 22, 2.4)}</button></div></div></div>`;
+    return `<div class="deroule agent"><button class="pastille" data-act="menu" aria-expanded="false" aria-label="Agent IA">${RATON}</button><div class="chat" role="group" aria-label="Conversation avec l'agent" hidden><div class="fil" role="log">${this._fil()}</div><button class="question" data-act="question">On mange quoi cette semaine ?</button><div class="saisie"><input class="demande" type="text" maxlength="300" placeholder="Écris ton message…" aria-label="Message à l'agent" enterkeyhint="send"><button class="envoi" data-act="demander" aria-label="Envoyer">${svg(I.envoi, 22, 2.4)}</button></div></div></div>`;
   }
 
   _fil() {
