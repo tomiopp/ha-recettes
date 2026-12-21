@@ -435,7 +435,7 @@ class RecettesCard extends HTMLElement {
     this._tri = f && Object.hasOwn(TRIS, f.o) ? f.o : 'az';
     this._page.addEventListener('pointerdown', (e) => { this._basSur = e.target; });
     this._page.addEventListener('click', (e) => this._clic(e));
-    this._page.addEventListener('scroll', (e) => { this._roueTournee(e.target); if (e.target.classList && e.target.classList.contains('liste')) this._montrer(); }, true); // « scroll » ne remonte pas : écoute en capture
+    this._page.addEventListener('scroll', (e) => { this._roueTournee(e.target); if (e.target.classList && e.target.classList.contains('liste')) this._montrer(true); }, true); // « scroll » ne remonte pas : écoute en capture
     this._page.addEventListener('pointerdown', (e) => { this._eclairer(e); this._prendreOnglet(e); });
     this._page.addEventListener('pointermove', (e) => { this._suivreLueur(e); this._tirerOnglet(e); });
     this._page.addEventListener('pointerup', (e) => { this._eteindre(); this._lacherOnglet(e, true); });
@@ -915,7 +915,7 @@ class RecettesCard extends HTMLElement {
     const raz = this._root.querySelector('.raz');
     if (raz) raz.hidden = !!cherche || Object.values(choix).every((v) => v === 'tout');
     g.innerHTML = n ? rs.map((r) => `
-      <button class="tuile verre" data-act="fiche" data-id="${esc(r.id)}">
+      <button class="tuile verre" hidden data-act="fiche" data-id="${esc(r.id)}">
         <div class="img" style="${r.photo ? `background-image:url('${esc(r.photo)}')` : ''}"></div>
         <div class="txt"><span class="nom">${esc(r.nom)}</span>
         <span class="meta">${[(r.preparation_min || 0) + (r.cuisson_min || 0) ? minutes((r.preparation_min || 0) + (r.cuisson_min || 0)) : '', esc(cuisinesDe(r).join(', '))].filter(Boolean).join(' · ')}</span></div>
@@ -928,13 +928,13 @@ class RecettesCard extends HTMLElement {
   }
 
   // Trois lignes d'abord ; les suivantes arrivent une à une quand on approche du bas.
-  _montrer() {
+  _montrer(defile) {
     const l = this._root.querySelector('.liste'), g = l && l.querySelector('.grille'); if (!g) return;
     const col = getComputedStyle(g).gridTemplateColumns.split(' ').length, tuiles = [...g.querySelectorAll('.tuile')];
     for (;;) {
       tuiles.forEach((x, i) => {
         const cache = i >= this._lignes * col;
-        if (x.hidden && !cache && x.animate && !sansMouvement()) x.animate([{ opacity: 0, transform: 'translateY(8px)', offset: 0 }], { duration: 220, easing: 'cubic-bezier(.23,1,.32,1)' });
+        if (defile && x.hidden && !cache && x.animate && !sansMouvement()) x.animate([{ opacity: 0, transform: 'translateY(8px)', offset: 0 }], { duration: 220, easing: 'cubic-bezier(.23,1,.32,1)' });
         x.hidden = cache;
       });
       // tant que l'écran n'est pas rempli il n'y a rien à faire défiler : on ajoute une ligne
