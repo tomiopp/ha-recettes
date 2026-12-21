@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import io
 import ipaddress
+import json
 import os
 import re
 import secrets
@@ -24,6 +25,9 @@ VIDEO_OCTETS_MAX = 30 * 1024 * 1024
 VIDEO_DELAI_S = 60
 SON_OCTETS_MAX = 10 * 1024 * 1024
 REDIRECTIONS_MAX = 3
+PAGE_TIKTOK_MAX = 3 * 1024 * 1024
+TIKTOK_CONFORT = 12 * 1024 * 1024  # au-delà, on préfère une version plus légère
+PAGES_TIKTOK = ("tiktok.com", "www.tiktok.com", "vm.tiktok.com", "vt.tiktok.com")
 
 
 class ErreurPhoto(Exception):
@@ -98,6 +102,38 @@ async def telecharger(session, url: str, octets_max: int = OCTETS_MAX, delai_s: 
                 morceaux.append(morceau)
             return b"".join(morceaux)
     raise ErreurPhoto("trop de redirections")
+
+
+def est_page_tiktok(url: str) -> bool:
+    try:
+        return urlsplit(url).hostname in PAGES_TIKTOK
+    except ValueError:
+        return False
+
+
+def adresse_tiktok(page: str) -> str:
+    """Adresse du MP4 (H.264, son compris) lue dans la page d'une vidéo TikTok."""
+    try:
+        donnees = re.search(r'id="__UNIVERSAL_DATA_FOR_REHYDRATION__"[^>]*>(.*?)</script>', page, re.S)[1]
+        video = json.loads(donnees)["__DEFAULT_SCOPE__"]["webapp.video-detail"]["itemInfo"]["itemStruct"]["video"]
+        versions = sorted(
+            (int(b["PlayAddr"]["DataSize"]), b["PlayAddr"]["UrlList"][0])
+            for b in video.get("bitrateInfo") or [] if b["CodecType"] == "h264"
+        )
+        legeres = [v for v in versions if v[0] <= TIKTOK_CONFORT]
+        return (legeres[-1] if legeres else versions[0])[1] if versions else video["playAddr"]
+    except (TypeError, KeyError, IndexError, ValueError) as err:
+        raise ErreurPhoto("vidéo introuvable dans la page TikTok") from err
+
+
+async def telecharger_tiktok(url: str) -> bytes:
+    """Page puis vidéo dans la même session : TikTok refuse la vidéo sans le cookie posé par la page."""
+    entetes = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/126.0 Safari/537.36",
+               "Referer": "https://www.tiktok.com/"}
+    async with aiohttp.ClientSession(headers=entetes, cookie_jar=aiohttp.CookieJar(quote_cookie=False)) as session:  # TikTok rejette le cookie mis entre guillemets
+        page = await telecharger(session, url, PAGE_TIKTOK_MAX, DELAI_S)
+        adresse = adresse_tiktok(page.decode("utf-8", "replace"))
+        return await telecharger(session, adresse, VIDEO_OCTETS_MAX, VIDEO_DELAI_S)
 
 
 # Fichiers photo dans /config/www/recettes (servi publiquement sous /local/recettes/).

@@ -126,7 +126,10 @@ async def _preparer_medias(hass: HomeAssistant, donnees: Donnees, data) -> Media
     session = async_get_clientsession(hass)
     if url := data.get("video_url"):
         try:
-            octets = await photo.telecharger(session, url, photo.VIDEO_OCTETS_MAX, photo.VIDEO_DELAI_S)
+            if photo.est_page_tiktok(url):
+                octets = await photo.telecharger_tiktok(url)
+            else:
+                octets = await photo.telecharger(session, url, photo.VIDEO_OCTETS_MAX, photo.VIDEO_DELAI_S)
             photo.verifier_video(octets)
             son = await _telecharger_son(session, data.get("audio_url"), medias)
             try:

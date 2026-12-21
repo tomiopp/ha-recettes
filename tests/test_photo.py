@@ -1,4 +1,5 @@
 import asyncio
+import json
 import io
 import shutil
 import subprocess
@@ -195,3 +196,16 @@ def test_assembler_dash_image_et_son(tmp_path):
     assert sorted(pistes) == ["audio", "video"]
     with pytest.raises(photo.ErreurPhoto):
         photo.assembler(b"pas une video", None)
+
+
+def test_tiktok_page_et_choix_de_la_video():
+    assert photo.est_page_tiktok("https://vm.tiktok.com/x/")
+    assert not photo.est_page_tiktok("https://v16-webapp-prime.tiktok.com/video/x")
+    version = lambda codec, mo: {"CodecType": codec, "PlayAddr": {"DataSize": str(mo << 20), "UrlList": [f"{codec}{mo}"]}}
+    video = {"playAddr": "defaut", "bitrateInfo": [version("h264", 21), version("h264", 11), version("h265_hvc1", 8)]}
+    page = lambda v: ('<script id="__UNIVERSAL_DATA_FOR_REHYDRATION__" type="application/json">' + json.dumps(
+        {"__DEFAULT_SCOPE__": {"webapp.video-detail": {"itemInfo": {"itemStruct": {"video": v}}}}}) + "</script>")
+    assert photo.adresse_tiktok(page(video)) == "h26411"
+    assert photo.adresse_tiktok(page({"playAddr": "defaut"})) == "defaut"
+    with pytest.raises(photo.ErreurPhoto):
+        photo.adresse_tiktok("<html></html>")
