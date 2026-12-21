@@ -157,6 +157,7 @@ def consigne(recettes: list[dict], repas: list[dict], libres, lundi: date, aujou
         "- Varie : pas deux jours de suite le même genre de plat (pâtes, gratin, soupe…).",
         f"- Du lundi au vendredi, pas de recette à plus de {CUISSON_SEMAINE_MAX} min de cuisson (marquée WEEK-END SEULEMENT) ; "
         "ses restes restent possibles.",
+        *([f"- Identifiants interdits en recette du lundi au vendredi : {', '.join(longues)}."] if (longues := [r["id"] for r in pour_un_repas(recettes) if mijote(r)]) else []),
         "- Uniquement des plats principaux : jamais de dessert, d'entrée, de petit-déjeuner ni de boisson, même en idée. "
         "« nature » = ce que c'est vraiment (plat, entree, dessert, petit-dejeuner, autre).",
         f"- Au plus {IDEES_MAX} idées hors liste (type « idee », avec un titre court, nature « plat »).",
@@ -218,9 +219,8 @@ def valider(reponse, recettes: list[dict], repas: list[dict], libres, lundi: dat
 
     lignes = [(m, n, x) for n, x in enumerate(reponse["repas"]) if isinstance(x, dict) and (m := moment(x)) in libres]
     lignes.sort(key=lambda t: (_rang(t[0]), t[1]))  # dans l'ordre : la source avant ses restes
-    for (jour, creneau), _, x in lignes:
-        if (jour, creneau) in pris:
-            continue
+    def poser(jour, creneau, x) -> bool:
+        nonlocal idees
         genre, rid = x.get("type"), str(x.get("recette") or "")
         ligne = {"jour": jour.isoformat(), "creneau": creneau, "type": genre}
         if genre == "recette" and rid in congeles and rid in index and rid not in semaine:  # déjà cuit : ni durée ni restes
@@ -234,10 +234,10 @@ def valider(reponse, recettes: list[dict], repas: list[dict], libres, lundi: dat
             avant = [(j, c) for j, c, i in cuisines if i == rid and 0 <= (jour - j).days <= RESTES_JOURS
                      and (j < jour or (c == "midi" and creneau == "soir"))]
             if not avant:
-                continue
+                return False
             source = max(avant, key=_rang)
             if any(i == rid and _rang((j, c)) > _rang(source) for j, c, i in restes_pris):
-                continue  # cette cuisson a déjà ses restes
+                return False  # cette cuisson a déjà ses restes
             restes_pris.append((jour, creneau, rid))
             ligne.update(id=rid, titre=f"Restes de {index[rid]['nom']}")
             if any(p["jour"] == source[0].isoformat() and p["creneau"] == source[1] for p in retenus):
@@ -245,12 +245,12 @@ def valider(reponse, recettes: list[dict], repas: list[dict], libres, lundi: dat
         elif genre == "idee" and idees < IDEES_MAX and x.get("nature") == "plat":  # l'IA déclare ce qu'elle propose
             titre = " ".join(str(x.get("titre") or "").split())[:80]
             if not titre or titre.casefold() in titres:
-                continue
+                return False
             titres.add(titre.casefold())
             idees += 1
             ligne["titre"] = titre
         else:
-            continue
+            return False
         if rid in index and genre != "idee":
             ligne["accompagnements"] = accompagnements(x.get("accompagnements"), index[rid], recettes)
         ligne["raison"] = " ".join(str(x.get("raison") or "").split())[:160]
@@ -258,6 +258,14 @@ def valider(reponse, recettes: list[dict], repas: list[dict], libres, lundi: dat
         ligne["alternatives"] = alternatives if isinstance(alternatives, list) else []
         pris.add((jour, creneau))
         retenus.append(ligne)
+        return True
+
+    for (jour, creneau), _, x in lignes:
+        if (jour, creneau) in pris or poser(jour, creneau, x):
+            continue
+        # Écartée (trop longue en semaine, déjà prise, restes sans plat…) : la première alternative qui respecte les règles.
+        autres = x.get("alternatives")
+        any(poser(jour, creneau, {"type": "recette", "recette": a, "alternatives": autres}) for a in (autres if isinstance(autres, list) else []))
     for ligne in retenus:  # une cuisson qui a ses restes est faite en double
         if "source" in ligne:
             for source in retenus:

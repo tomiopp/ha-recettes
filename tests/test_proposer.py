@@ -103,6 +103,15 @@ def test_accompagnements_et_congelateur():
     assert "Accompagnements : a1 a1; Riz" in texte and "Au congélateur" in texte
 
 
+def test_ecartee_remplacee_par_une_alternative():
+    rs = [{"id": i, "nom": i, "tags": ["plat", "mijoté"], "cuisson_min": c, "ingredients": [{"court": "x"}]} for i, c in (("long", 200), ("court", 20))]
+    libres = [(LUNDI, "soir")]
+    reponse = {"repas": [x(LUNDI.isoformat(), "soir", recette="long", alternatives=["inconnu", "court"])]}
+    [ligne] = P.valider(reponse, rs, [], libres, LUNDI, 3)
+    assert (ligne["id"], ligne["raison"]) == ("court", "")
+    assert "interdits en recette du lundi au vendredi : long." in P.consigne(rs, [], libres, LUNDI, AVANT.date(), 3, [], "")
+
+
 def test_memoire():
     rs = [{"id": "a", "nom": "Poulpe grillé", "tags": [], "ingredients": [{"court": "x"}]}, {"id": "b", "nom": "Riz", "tags": [], "ingredients": [{"court": "x"}]}]
     memoire = ["Ne plus proposer « poulpe grillé »", "Elodie n'aime pas le céleri"]
