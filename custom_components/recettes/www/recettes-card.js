@@ -992,10 +992,10 @@ class RecettesCard extends HTMLElement {
     this._jourCharge = cleJour(new Date());
   }
 
-  // Ouvre sur la semaine prochaine (lundi → dimanche) ; `garder` : retour d'une fiche, on reste sur la semaine regardée.
+  // Ouvre sur la semaine en cours (lundi → dimanche) ; `garder` : retour d'une fiche, on reste sur la semaine regardée.
   async _semaine(garder, immediat) {
     this._vue = 'semaine'; this._origine = 'semaine'; this._eveil(false);
-    if (!garder || !this._lundi) { this._lundi = lundiDe(new Date()); this._lundi.setDate(this._lundi.getDate() + 7); }
+    if (!garder || !this._lundi) this._lundi = lundiDe(new Date());
     this._afficher(`<div class="semaine">
       <div class="tete" data-menu="p-semaine"><div><h1 class="t-sem"></h1><div class="fleches"><button class="pastille" data-act="sem-prec" aria-label="Semaine précédente">${svg(I.retour, 20, 2.2)}</button><p class="compte p-sem"></p><button class="pastille" data-act="sem-suiv" aria-label="Semaine suivante">${svg(I.suivant, 20, 2.2)}</button><button class="pastille vider" data-act="vider-semaine" aria-label="Retirer tous les repas de la semaine">${svg(I.fermer, 18, 2.4)}Vider</button></div></div>
         <div class="outils">${this._c.convives ? '<button class="pastille" data-act="idees">Idées</button>' : ''}${this._c.liste_courses ? `<button class="pastille" data-act="courses-semaine" aria-label="Courses de la semaine">${svg(I.panier)}Courses</button>` : ''}</div></div>

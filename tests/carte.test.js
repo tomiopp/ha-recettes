@@ -241,13 +241,14 @@ test('recherche : espaces seuls ignorés, vidée quand la carte quitte la page m
 const cle = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 const PLAT = { ...RECETTE, id: 'abc', nom: 'Bœuf carottes', ingredients: [{ texte: '2 joues', court: 'joues' }, { texte: '600 g de carottes', court: 'Carottes' }, { texte: 'Gros sel', court: 'gros sel' }] };
 
-test('planning : ouvre sur la semaine prochaine lundi → dimanche, ajout dans un créneau, retrait en deux touchers', async () => {
+test('planning : lundi → dimanche, ajout dans un créneau, retrait en deux touchers', async () => {
   const ws = [], lundi = new Date(); lundi.setHours(12, 0, 0, 0); lundi.setDate(lundi.getDate() - ((lundi.getDay() + 6) % 7) + 7);
   const mardi = new Date(lundi); mardi.setDate(mardi.getDate() + 1); mardi.setHours(19, 30);
   let evs = [{ uid: 'u1', summary: 'Bœuf carottes', description: 'recette:abc', start: { dateTime: lundi.toISOString() } }, { uid: 'u2', summary: 'Pizza', description: '', start: { dateTime: mardi.toISOString() } }];
   const m = monter(async () => ({ response: { recettes: [PLAT] } }), { calendrier: 'calendar.repas' },
     { callApi: async () => evs, callWS: async (msg) => { ws.push(msg); return {}; } });
   await attendre(); await attendre();
+  m.carte.shadowRoot.querySelector('[data-act="sem-suiv"]').click(); await attendre(); // repas de la semaine prochaine
   const sh = m.carte.shadowRoot, rangs = [...sh.querySelectorAll('.jour')];
   assert.strictEqual(sh.querySelector('h1').textContent, 'Semaine prochaine');
   assert.strictEqual(rangs.length, 7);
@@ -275,21 +276,18 @@ test('planning : ouvre sur la semaine prochaine lundi → dimanche, ajout dans u
   assert.strictEqual(ws.filter((x) => x.type === 'calendar/event/create').pop().event.summary, 'Resto');
 });
 
-test('planning : flèches entre semaines, pas de retour avant la semaine en cours, aujourd\'hui repéré', async () => {
+test('planning : ouvre sur la semaine en cours, flèches entre semaines, pas de retour avant', async () => {
   const m = monter(async () => ({ response: { recettes: [PLAT] } }), { calendrier: 'calendar.repas' }, { callApi: async () => [] });
   await attendre(); await attendre();
-  const sh = m.carte.shadowRoot, titre = () => sh.querySelector('h1').textContent, prec = () => sh.querySelector('[data-act="sem-prec"]');
-  assert.ok(!sh.querySelector('.jour.auj')); // la semaine prochaine ne contient pas aujourd'hui
-  prec().click(); await attendre();
+  const sh = m.carte.shadowRoot, titre = () => sh.querySelector('h1').textContent, prec = () => sh.querySelector('[data-act="sem-prec"]'), clic = async (a) => { sh.querySelector(`[data-act="${a}"]`).click(); await attendre(); };
   assert.strictEqual(titre(), 'Cette semaine'); assert.ok(prec().disabled);
   assert.strictEqual(sh.querySelectorAll('.jour.auj').length, 1);
   assert.strictEqual(sh.querySelector('.jour.auj').getAttribute('aria-current'), 'date');
-  prec().click(); await attendre(); assert.strictEqual(titre(), 'Cette semaine'); // rien avant
-  sh.querySelector('[data-act="sem-suiv"]').click(); sh.querySelector('[data-act="sem-suiv"]').click(); await attendre();
-  assert.match(titre(), /^Semaine du \d+$/); assert.ok(!prec().disabled);
+  await clic('sem-prec'); assert.strictEqual(titre(), 'Cette semaine'); // rien avant
+  await clic('sem-suiv'); assert.strictEqual(titre(), 'Semaine prochaine'); assert.ok(!sh.querySelector('.jour.auj') && !prec().disabled);
+  await clic('sem-suiv'); assert.match(titre(), /^Semaine du \d+$/);
   assert.match(sh.querySelector('.p-sem').textContent, /\d+( \S+)? – \d+ /); // « 4 – 10 janvier » ou « 28 décembre – 3 janvier »
-  sh.querySelector('[data-act="p-semaine"]').click(); await attendre(); // l'onglet Planning revient sur la semaine prochaine
-  assert.strictEqual(titre(), 'Semaine prochaine');
+  await clic('p-semaine'); assert.strictEqual(titre(), 'Cette semaine'); // l'onglet Planning revient sur la semaine en cours
 });
 
 test('courses depuis la fiche : déjà sur la liste et « à la maison » décochés, seuls les cochés partent', async () => {
@@ -344,6 +342,7 @@ test('planning : double toucher = un seul repas, Entrée dans la recherche ne po
   const m = monter(async () => ({ response: { recettes: [PLAT] } }), { calendrier: 'calendar.repas' },
     { callApi: async () => evs, callWS: (msg) => { ws.push(msg); return new Promise((r) => { fin = r; }); } });
   await attendre(); await attendre();
+  m.carte.shadowRoot.querySelector('[data-act="sem-suiv"]').click(); await attendre(); // repas de la semaine prochaine
   const sh = m.carte.shadowRoot;
   const midi = `.jour[data-jour="${cle(auj)}"] [data-act="choisir"][data-cr="midi"]`;
   assert.ok(sh.querySelector(midi), 'journée entière ignorée');
@@ -588,6 +587,7 @@ test('parts : fiche pour les convives, + / −, quantités, rappel en cuisine, p
   const m = monter(async () => ({ response: { recettes: [plat] } }), { calendrier: 'calendar.repas', convives: 6 },
     { callApi: async () => evs, callWS: async (msg) => { ws.push(msg); return {}; } });
   await attendre(); await attendre();
+  m.carte.shadowRoot.querySelector('[data-act="sem-suiv"]').click(); await attendre(); // repas de la semaine prochaine
   const sh = m.carte.shadowRoot, texte = () => sh.querySelector('.ingr ul').textContent;
   sh.querySelector('[data-act="fiche"]').click(); // depuis le planning : parts du repas
   assert.match(texte(), /^200 g de carottes/); assert.match(sh.querySelector('.parts').textContent, /2/);
@@ -614,6 +614,7 @@ test('courses de la semaine : les habituels configurés sont proposés, décoch�
   const m = monter(async (d, s) => (s === 'get_items' ? { response: { 'todo.courses': { items: [] } } } : { response: { recettes: [PLAT] } }),
     { calendrier: 'calendar.repas', liste_courses: 'todo.courses', habituels: ['Lait', 'carottes'] }, { callApi: async () => evs, callWS: async () => ({}) });
   await attendre(); await attendre();
+  m.carte.shadowRoot.querySelector('[data-act="sem-suiv"]').click(); await attendre(); // repas de la semaine prochaine
   const sh = m.carte.shadowRoot, box = (n) => [...sh.querySelectorAll('.article')].find((l) => l.querySelector('.n').textContent === n);
   sh.querySelector('[data-act="courses-semaine"]').click(); await attendre(); await attendre();
   assert.ok(!sh.querySelector('[data-act="jour-c"]') && !sh.querySelector('.jours-c')); // une seule liste pour la semaine, pas de choix de jours
@@ -764,11 +765,12 @@ test('planning : une semaine déjà chargée s\'affiche aussitôt, sans attendre
   const m = monter(async () => ({ response: { recettes: [PLAT] } }), { calendrier: 'calendar.repas' },
     { callApi: (v, url) => { urls.push(url); return urls.length === 1 ? Promise.resolve(evs) : new Promise(() => {}); } }); // les relectures ne reviennent jamais
   await attendre(); await attendre();
+  m.carte.shadowRoot.querySelector('[data-act="sem-suiv"]').click(); await attendre(); // vers la semaine prochaine
   const sh = m.carte.shadowRoot, fin = new Date(decodeURIComponent(/end=([^&]+)/.exec(urls[0])[1]));
   assert.ok(fin >= new Date(lundi.getTime() + 8 * 86400000)); // la semaine d'après est déjà dans le premier appel
   sh.querySelector('[data-act="sem-suiv"]').click(); // pas d'await : rien n'est revenu du réseau
   assert.match(sh.querySelector('.jours').textContent, /Pizza/);
-  assert.strictEqual(urls.length, 2); // relecture lancée en arrière-plan
+  assert.strictEqual(urls.length, 3); // une relecture en arrière-plan par flèche
 });
 
 test('planning : « Vider » retire tous les repas de la semaine en un clic, « Annuler » les remet', async () => {
@@ -782,6 +784,7 @@ test('planning : « Vider » retire tous les repas de la semaine en un clic, « 
     return {};
   } });
   await attendre(); await attendre();
+  m.carte.shadowRoot.querySelector('[data-act="sem-suiv"]').click(); await attendre(); // repas de la semaine prochaine
   const sh = m.carte.shadowRoot;
   assert.match(sh.querySelector('.jours').textContent, /Pizza.*Resto/s);
   sh.querySelector('[data-act="vider-semaine"]').click(); await attendre(); await attendre(); await attendre();
@@ -809,6 +812,7 @@ test('courses de la semaine : trois sections, ↑ rend un produit habituel (list
   }, { calendrier: 'calendar.repas', liste_courses: 'todo.courses', habituels: 'todo.hab', a_la_maison: ['gros sel', 'sucre'] },
   { callApi: async () => [{ uid: 'u1', summary: 'Bœuf carottes', description: 'recette:abc', start: { dateTime: lundi.toISOString() } }], callWS: async () => ({}) });
   await attendre(); await attendre();
+  m.carte.shadowRoot.querySelector('[data-act="sem-suiv"]').click(); await attendre(); // repas de la semaine prochaine
   const sh = m.carte.shadowRoot, titres = () => [...sh.querySelectorAll('.articles h3')].map((h) => h.textContent), ligne = (n) => [...sh.querySelectorAll('.article')].find((l) => l.querySelector('.n').textContent === n);
   sh.querySelector('[data-act="courses-semaine"]').click(); await attendre(); await attendre(); await attendre();
   assert.deepStrictEqual(titres(), ['Produits habituels · 2', 'À acheter · 1', 'Chez moi · 1']);
@@ -888,7 +892,7 @@ test('menu : en-tête du planning rempli avant la réponse du calendrier, pastil
   const m = monter(async () => ({ response: { recettes: [RECETTE] } }), { calendrier: 'calendar.repas' }, { callApi: () => new Promise(() => {}) });
   await attendre();
   const sh = m.carte.shadowRoot;
-  assert.match(sh.querySelector('.t-sem').textContent, /Semaine prochaine/);
+  assert.match(sh.querySelector('.t-sem').textContent, /Cette semaine/);
   assert.ok(sh.querySelector('[data-act="p-semaine"] i'));
   sh.querySelector('[data-act="p-recettes"]').click();
   assert.ok(sh.querySelector('[data-act="p-recettes"] i'));
@@ -974,6 +978,7 @@ test('courses de la semaine : barre de saisie dans « À acheter », produit coc
     { calendrier: 'calendar.repas', liste_courses: 'todo.courses', a_la_maison: ['gros sel'] },
     { callApi: async () => [{ uid: 'u1', summary: 'Bœuf carottes', description: 'recette:abc', start: { dateTime: lundi.toISOString() } }], callWS: async () => ({}) });
   await attendre(); await attendre();
+  m.carte.shadowRoot.querySelector('[data-act="sem-suiv"]').click(); await attendre(); // repas de la semaine prochaine
   const sh = m.carte.shadowRoot, titres = () => [...sh.querySelectorAll('.articles h3')].map((h) => h.textContent), ligne = (n) => [...sh.querySelectorAll('.article')].find((l) => l.querySelector('.n').textContent === n);
   sh.querySelector('[data-act="courses-semaine"]').click(); await attendre(); await attendre(); await attendre();
   const champ = () => sh.querySelector('.libre-in'), saisir = (t) => { champ().value = t; };
@@ -999,6 +1004,7 @@ test('courses de la semaine : taper un produit déjà décoché dans une recette
     { calendrier: 'calendar.repas', liste_courses: 'todo.courses' },
     { callApi: async () => [{ uid: 'u1', summary: 'Bœuf carottes', description: 'recette:abc', start: { dateTime: lundi.toISOString() } }], callWS: async () => ({}) });
   await attendre(); await attendre();
+  m.carte.shadowRoot.querySelector('[data-act="sem-suiv"]').click(); await attendre(); // repas de la semaine prochaine
   const sh = m.carte.shadowRoot, lignes = (n) => [...sh.querySelectorAll('.article')].filter((l) => l.querySelector('.n').textContent.trim().toLowerCase() === n);
   sh.querySelector('[data-act="courses-semaine"]').click(); await attendre(); await attendre(); await attendre();
   const box = () => lignes('carottes')[0].querySelector('input');
@@ -1017,6 +1023,7 @@ test('courses de la semaine : un produit dans deux recettes affiche les deux bes
     { calendrier: 'calendar.repas', liste_courses: 'todo.courses' },
     { callApi: async () => [{ uid: 'u1', summary: 'Soupe', description: 'recette:abc', start: { dateTime: lundi.toISOString() } }, { uid: 'u2', summary: 'Gratin', description: 'recette:def', start: { dateTime: mardi.toISOString() } }], callWS: async () => ({}) });
   await attendre(); await attendre();
+  m.carte.shadowRoot.querySelector('[data-act="sem-suiv"]').click(); await attendre(); // repas de la semaine prochaine
   const sh = m.carte.shadowRoot;
   sh.querySelector('[data-act="courses-semaine"]').click(); await attendre(); await attendre(); await attendre();
   const l = [...sh.querySelectorAll('.article')].filter((x) => x.querySelector('.n').textContent.trim() === 'courgettes');
@@ -1367,6 +1374,7 @@ test('planning : appui long puis glisser = déplacer ou échanger ; bouger tôt 
   const callWS = async (m) => { if (panne === m.uid) throw new Error('refusé'); ecrits.push(m); const e = evs.find((x) => x.uid === m.uid); e.start = { dateTime: m.event.dtstart }; };
   const m = monter(async () => ({ response: { recettes: [RECETTE] } }), { calendrier: 'calendar.repas' }, { callApi: async () => JSON.parse(JSON.stringify(evs)), callWS });
   await attendre(); await attendre();
+  m.carte.shadowRoot.querySelector('[data-act="sem-suiv"]').click(); await attendre(); // repas de la semaine prochaine
   const sh = m.carte.shadowRoot, pause = (ms) => new Promise((r) => setTimeout(r, ms));
   const caseDe = (j, cr) => sh.querySelector(`.creneau[data-jour="${cle(j)}"][data-cr="${cr}"]`);
   const ev = (el, type, x) => el.dispatchEvent(new m.w.MouseEvent(type, { bubbles: true, composed: true, clientX: x, clientY: 0 }));
@@ -1386,12 +1394,13 @@ test('planning : appui long puis glisser = déplacer ou échanger ; bouger tôt 
 });
 
 test('retrait immédiat, « Annuler » recrée le repas à la même place', async () => {
-  const midi = new Date(); midi.setDate(midi.getDate() - ((midi.getDay() + 6) % 7) + 7); midi.setHours(12, 0, 0, 0); // le planning s'ouvre sur la semaine prochaine
+  const midi = new Date(); midi.setDate(midi.getDate() - ((midi.getDay() + 6) % 7) + 7); midi.setHours(12, 0, 0, 0); // semaine prochaine
   let evs = [{ uid: 'a', summary: 'Resto', description: 'note', start: { dateTime: midi.toISOString() } }];
   const ws = [];
   const callWS = async (x) => { ws.push(x); evs = x.type === 'calendar/event/delete' ? [] : [{ uid: 'b', summary: x.event.summary, description: x.event.description, start: { dateTime: x.event.dtstart } }]; };
   const m = monter(async () => ({ response: { recettes: [RECETTE] } }), { calendrier: 'calendar.repas' }, { callApi: async () => evs, callWS });
   await attendre(); await attendre();
+  m.carte.shadowRoot.querySelector('[data-act="sem-suiv"]').click(); await attendre(); // repas de la semaine prochaine
   const sh = m.carte.shadowRoot, toast = sh.querySelector('.annulation');
   sh.querySelector('[data-act="retirer"]').click();
   assert.ok(!sh.querySelector('[data-act="retirer"]')); assert.ok(toast.classList.contains('on'));
