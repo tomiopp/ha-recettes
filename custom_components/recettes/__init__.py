@@ -8,6 +8,7 @@ import binascii
 import logging
 import os
 import secrets
+import shutil
 from dataclasses import dataclass, field
 from datetime import timedelta
 
@@ -178,6 +179,23 @@ def _reponse(identifiant: str, avertissement: str | None) -> dict:
     return {"id": identifiant, **({"avertissement": avertissement} if avertissement else {})}
 
 
+def _fichiers_ia(dossier: str) -> list[str]:
+    """Contexte et saisons de la famille : copiés des modèles au premier usage, puis jamais réécrits."""
+    lus = []
+    for nom in ("contexte.md", "saisons.md"):
+        chemin = os.path.join(dossier, nom)
+        try:
+            if not os.path.exists(chemin):
+                os.makedirs(dossier, exist_ok=True)
+                shutil.copyfile(os.path.join(os.path.dirname(__file__), "ia", nom), chemin)
+            with open(chemin, encoding="utf-8-sig", errors="replace") as f:
+                lus.append(f.read())
+        except OSError as err:  # « Idées » marche sans ces fichiers
+            _LOGGER.warning("Fichier de contexte illisible : %r", err)
+            lus.append("")
+    return lus
+
+
 async def _proposer(hass: HomeAssistant, call: ServiceCall) -> ServiceResponse:
     """Propose des repas pour les créneaux vides ; ne modifie rien."""
     data = call.data
@@ -199,10 +217,11 @@ async def _proposer(hass: HomeAssistant, call: ServiceCall) -> ServiceResponse:
     libres = proposer.creneaux_libres(repas, lundi, maintenant)
     if not libres:
         return {"propositions": [], "libres": 0}
+    contexte, saisons = await hass.async_add_executor_job(_fichiers_ia, hass.config.path("recettes_ia"))
     tache = {
         "task_name": "Repas de la semaine",
         "instructions": proposer.consigne(recettes, repas, libres, lundi, maintenant.date(),
-                                          data["convives"], data["envies"], data["texte"]),
+                                          data["convives"], data["envies"], data["texte"], contexte, saisons),
         "structure": proposer.STRUCTURE,
     }
     if ia := data.get("ia"):

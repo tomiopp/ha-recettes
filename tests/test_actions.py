@@ -231,6 +231,8 @@ def test_proposer_lit_le_calendrier_appelle_l_ia_et_filtre(tmp_path, monkeypatch
         r = await appel("proposer", data)
         assert r["libres"] == 14 and [p["id"] for p in r["propositions"]] == [rid]
         assert recu["task_name"] and rid in recu["instructions"] and "repas" in recu["structure"]
+        assert "Contexte de la famille" in recu["instructions"] and "Produits de saison" in recu["instructions"]
+        assert Path(hass.config.path("recettes_ia", "contexte.md")).exists()
         with pytest.raises(HomeAssistantError) as err:
             await appel("proposer", {**data, "ia": "ai_task.panne"})
         assert err.value.translation_key == "ia"

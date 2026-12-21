@@ -13,10 +13,16 @@ RESTES_JOURS = 3
 PATES = ("pâtes", "pates")  # étiquettes des plats qui ne se réchauffent pas ; tout le reste se réchauffe
 # étiquettes des plats bons en restes (viande grillée ou poêlée : non) ; une recette sans l'une d'elles n'en a pas
 BONS_RESTES = ("mijoté", "mijote", "gratin", "curry", "soupe", "ragoût", "ragout")
-HORS_REPAS = ("dessert", "petit-déjeuner", "entrée", "entree", "sauce")  # étiquettes jamais proposées au déjeuner ni au dîner
+HORS_REPAS = ("dessert", "petit-déjeuner", "entrée", "entree", "sauce", "accompagnement")  # étiquettes jamais proposées au déjeuner ni au dîner
 CUISSON_SEMAINE_MAX = 60  # minutes, du lundi au vendredi
 JOURS = ("lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi", "dimanche")
 CATEGORIES_SAISON = ("hiver", "printemps", "ete", "automne")
+MOIS = ("janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre", "décembre")
+TYPES = ("petit-déjeuner", "entrée", "plat", "viande", "poisson", "soupe", "grande salade", "accompagnement", "sauce", "dessert")
+# seules ces étiquettes partent à l'IA : les autres (prénoms de la famille…) ne sortent pas de la maison
+ETIQUETTES = ("rapide", "léger", "four", "mijoté", "gratin", "curry", "ragoût", "pâtes", "familial", "batch cooking",
+              "bistrot", "week-end", "fêtes", "végétarien", "asiatique", "italien", "oriental")
+FICHIER_MAX = 6000  # caractères lus d'un fichier de contexte : au-delà la demande à l'IA enfle sans profit
 
 # Structure imposée à ai_task.generate_data.
 _TEXTE = {"selector": {"text": {}}}
@@ -39,6 +45,25 @@ STRUCTURE = {
 
 def saison(jour: date) -> str:
     return CATEGORIES_SAISON[jour.month % 12 // 3]  # à la française : déc.-fév. = hiver
+
+
+def sans_commentaires(texte: str) -> str:
+    return re.sub(r"<!--.*?-->\n?", "", texte or "", flags=re.S).strip()[:FICHIER_MAX]
+
+
+def produits_du_mois(texte: str, jour: date) -> str:
+    """La section « ## Mois » du fichier des saisons."""
+    for section in re.split(r"(?m)^##[ \t]+", texte or "")[1:]:
+        titre, _, corps = section.partition("\n")
+        if titre.strip().casefold() == MOIS[jour.month - 1]:
+            return sans_commentaires(corps)
+    return ""
+
+
+def _etiquettes(recette: dict) -> str:
+    tags = {t.casefold() for t in recette.get("tags") or []}
+    type_ = next((t for t in TYPES if t in tags), "?")
+    return f"{type_} | {', '.join(t for t in ETIQUETTES if t in tags) or '-'}"
 
 
 def se_rechauffe(recette: dict) -> bool:
@@ -85,7 +110,7 @@ def creneaux_libres(repas: list[dict], lundi: date, maintenant: datetime) -> lis
 
 
 def consigne(recettes: list[dict], repas: list[dict], libres, lundi: date, aujourdhui: date,
-             convives: int, envies: list[str], texte: str) -> str:
+             convives: int, envies: list[str], texte: str, contexte: str = "", saisons: str = "") -> str:
     derniere = {}
     for r in repas:
         if r["id"] and r["jour"] < aujourdhui:
@@ -94,14 +119,16 @@ def consigne(recettes: list[dict], repas: list[dict], libres, lundi: date, aujou
     for r in pour_un_repas(recettes):
         total = (r.get("preparation_min") or 0) + (r.get("cuisson_min") or 0)
         lignes.append(" | ".join([
-            r["id"], r["nom"], "/".join([r["cuisine"]] if isinstance(r.get("cuisine"), str) else r.get("cuisine") or ["?"]), r.get("profil", "?"), r.get("effort", "?"),
+            r["id"], r["nom"], _etiquettes(r), "/".join([r["cuisine"]] if isinstance(r.get("cuisine"), str) else r.get("cuisine") or ["?"]), r.get("profil", "?"), r.get("effort", "?"),
             f"{total} min" if total else "?", "/".join(r.get("saisons") or ["toute l'année"]),
             f"cuisinée il y a {(aujourdhui - derniere[r['id']]).days} j" if r["id"] in derniere else "pas faite depuis longtemps",
-            ", ".join(i["court"] for i in r["ingredients"][:6]),
+            ", ".join(i["court"] for i in r["ingredients"][:8]),
         ]) + (" | WEEK-END SEULEMENT" if mijote(r) else "") + ("" if se_rechauffe(r) else " | NE SE RÉCHAUFFE PAS")
           + (" | BON EN RESTES" if bon_en_restes(r) else ""))
     semaine = [f"{r['jour']} {r['creneau']} : {r['type']} {r['id'] or ''}".strip()
                for r in repas if lundi - timedelta(days=RESTES_JOURS) <= r["jour"] < lundi + timedelta(days=7)]
+    contexte = sans_commentaires(contexte)
+    produits = produits_du_mois(saisons, lundi)
     return "\n".join([
         "Tu composes les repas d'une famille. Remplis chaque créneau libre (recette, restes ou idée, jamais vide), en français.",
         f"Convives : {convives}. Saison : {saison(lundi)}.",
@@ -120,10 +147,14 @@ def consigne(recettes: list[dict], repas: list[dict], libres, lundi: date, aujou
         "- Pour recette et restes, « recette » = l'identifiant exact. « raison » : une phrase courte. "
         "« alternatives » : 2 autres identifiants de la liste.",
         "- jour au format AAAA-MM-JJ.",
+        *([f"- Préfère les recettes dont les légumes, fruits ou produits de la mer sont de saison en {MOIS[lundi.month - 1]} "
+           "(liste ci-dessous) ; c'est une préférence, jamais une interdiction. Quand c'est le cas, dis-le dans « raison ».",
+           "Produits de saison :", produits] if produits else []),
+        *(["Contexte de la famille :", contexte] if contexte else []),
         f"Envies : {', '.join(envies) or 'aucune'}. Demande : {texte or 'aucune'}",
         "Créneaux libres : " + ", ".join(f"{j} {c} ({JOURS[j.weekday()]})" for j, c in libres),
         "Déjà prévu : " + ("; ".join(semaine) or "rien"),
-        "Recettes (identifiant | nom | cuisine | profil | effort | temps | saisons | historique | ingrédients) :",
+        "Recettes (identifiant | nom | type | étiquettes | cuisine | profil | effort | temps | saisons | historique | ingrédients) :",
         *lignes,
     ])
 

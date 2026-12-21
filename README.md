@@ -48,6 +48,15 @@ response_variable: resultat
 
 Photos et vidéos : adresses http(s) publiques seulement (les adresses du réseau local sont refusées) ; photo : 10 Mo et 40 mégapixels au plus ; vidéo : MP4, 30 Mo au plus. `modifier` accepte aussi `video_url`, `audio_url`, `couverture_s` et `supprimer_video`. La carte permet de lire ou mettre en pause, de sauter dans la vidéo depuis sa barre et de changer la vitesse (×1, ×1,5, ×2).
 
+## Contexte pour l'IA
+
+Au premier usage d'« Idées », deux fichiers texte sont créés dans `/config/recettes_ia/` ; modifiez-les librement, une mise à jour ne les réécrit pas.
+
+- `contexte.md` : la famille, la composition des repas, le sens des étiquettes.
+- `saisons.md` : les produits de saison, mois par mois (seul le mois en cours est envoyé).
+
+Leur contenu part chez le fournisseur de l'IA à chaque demande. Pour les étiquettes, seules les descriptives (type, rapide, léger, four…) sont envoyées.
+
 ## Carte
 
 Le module sert la carte sous `/recettes_static/recettes-card.js`. Ajoutez-la comme ressource du dashboard (type module), puis une vue en mode panneau avec :

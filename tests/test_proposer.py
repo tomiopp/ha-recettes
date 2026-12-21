@@ -66,6 +66,22 @@ def test_consigne_sans_texte_des_repas_libres_et_creneaux_passes_exclus():
     assert "Paul" not in texte and "cuisinée il y a 7 j" in texte and "Saison : hiver" in texte
 
 
+def test_contexte_saisons_types_et_prenoms_gardes_a_la_maison():
+    from pathlib import Path
+
+    ia = Path(P.__file__).parent / "ia"
+    saisons, contexte = ((ia / n).read_text(encoding="utf-8") for n in ("saisons.md", "contexte.md"))
+    assert all(P.produits_du_mois(saisons, date(2026, m, 1)) for m in range(1, 13))
+    recettes = [{"id": "a1", "nom": "Rôti", "tags": ["Viande", "Rapide", "Zoé"], "ingredients": [{"court": "porc"}]},
+                {"id": "b2", "nom": "Riz", "tags": ["Accompagnement"], "ingredients": [{"court": "riz"}]}]
+    texte = P.consigne(recettes, [], [], LUNDI, AVANT.date(), 3, [], "", contexte, saisons)
+    assert "a1 | Rôti | viande | rapide |" in texte and "b2 |" not in texte and "Zoé" not in texte
+    assert "de saison en décembre" in texte and "topinambour" in texte and "asperge" not in texte
+    assert "Composer un repas" in texte and "<!--" not in texte
+    nu = P.consigne(recettes, [], [], LUNDI, AVANT.date(), 3, [], "")
+    assert "Produits de saison" not in nu and "Contexte de la famille" not in nu
+
+
 def test_fuseau_nouvelle_cuisson_et_idee_qui_double_une_recette():
     [r] = P.repas_du_calendrier([evt("2026-12-21T23:30:00+00:00")], datetime.fromisoformat("2026-12-21T00:00:00+01:00").tzinfo)
     assert (r["jour"], r["creneau"]) == (date(2026, 12, 22), "midi")
