@@ -164,7 +164,7 @@ button{transition:transform 160ms cubic-bezier(.23,1,.32,1)}button:active{transf
 button:focus-visible{outline:3px solid #0A84FF;outline-offset:2px}
 .pastille{height:44px;padding:0 16px;border-radius:22px;display:inline-flex;align-items:center;gap:8px;background:rgba(255,255,255,.72);-webkit-backdrop-filter:blur(20px);backdrop-filter:blur(20px);font-weight:600;font-size:15px}
 .rond{width:44px;height:44px;padding:0;justify-content:center}
-.etiq{position:relative;z-index:3;align-items:center;display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px}.etiq .pastille{padding:0 12px;gap:6px}.etiq .deroule>button .ic{width:24px;font-size:19px}.etiq .deroule>button .ic img{width:26px;height:26px}.etiq .filtres{left:auto;right:0;transform-origin:top right;max-height:420px;overflow-y:auto}.etiq .libre{padding:4px;gap:6px}.etiq .libre input{width:140px;height:44px}.coche{width:22px;height:22px;flex:none;border-radius:7px;box-shadow:inset 0 0 0 2px rgba(29,33,39,.35);display:inline-flex;align-items:center;justify-content:center;font-size:15px}[aria-pressed="true"]>.coche{background:var(--t);box-shadow:none;color:#fff}
+.etiq{position:relative;z-index:3;align-items:center;display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px}.etiq .pastille{padding:0 12px;gap:6px}.etiq .deroule>button .ic{width:24px;font-size:19px}.etiq .deroule>button .ic img{width:26px;height:26px}.etiq .filtres{left:auto;right:0;transform-origin:top right;max-height:480px;overflow-y:auto}.etiq .libre{padding:4px;gap:6px}.etiq .libre input{width:140px;height:44px}.coche{width:22px;height:22px;flex:none;border-radius:7px;box-shadow:inset 0 0 0 2px rgba(29,33,39,.35);display:inline-flex;align-items:center;justify-content:center;font-size:15px}[aria-pressed="true"]>.coche{background:var(--t);box-shadow:none;color:#fff}
 h1{margin:0;font-size:46px;line-height:1.05;font-weight:800;letter-spacing:-.02em}
 .centre{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;font-size:18px;color:var(--t2);text-align:center;padding:40px}
 /* liste */
@@ -866,14 +866,22 @@ class RecettesCard extends HTMLElement {
       const [b, liste] = x.children, etait = b.getAttribute('aria-expanded') === 'true', ouvrir = x === d && !etait;
       if (!ouvrir && !etait) return;
       b.setAttribute('aria-expanded', String(ouvrir));
-      const anime = !!b.animate && !sansMouvement(), easing = 'cubic-bezier(.23,1,.32,1)';
-      if (liste.getAnimations) liste.getAnimations().forEach((a) => a.cancel()); // rouverte pendant sa fermeture
+      const anime = !!b.animate && !sansMouvement(), choix = [...liste.children];
+      const depuis = anime && !liste.hidden ? getComputedStyle(liste).transform : 'none'; // relancée en route : elle repart d'où elle est
+      for (const el of [liste, ...choix]) if (el.getAnimations) el.getAnimations().forEach((a) => a.cancel());
       liste.style.pointerEvents = ouvrir ? '' : 'none';
-      if (!ouvrir && anime) { liste.animate([{ opacity: 0 }], { duration: 120, easing, fill: 'forwards' }).onfinish = () => { liste.hidden = true; }; return; }
-      liste.hidden = !ouvrir;
-      if (!ouvrir || !anime) return;
-      b.animate([{ transform: 'scale(.94)', offset: 0 }], { duration: 200, easing });
-      liste.animate([{ opacity: 0, transform: 'scale(.96)', offset: 0 }], { duration: 160, easing });
+      if (!anime) { liste.hidden = !ouvrir; return; }
+      liste.hidden = false;
+      // La liste gonfle depuis le bouton : sa taille et sa place au départ, puis elle s'étire avec un léger rebond.
+      const petit = `translateY(${b.offsetTop - liste.offsetTop}px) scale(${b.offsetWidth / liste.offsetWidth || 1},${b.offsetHeight / liste.offsetHeight || 0.2})`;
+      if (!ouvrir) {
+        for (const o of choix) o.animate([{ opacity: 0 }], { duration: 80, fill: 'forwards' });
+        liste.animate([{ transform: depuis, opacity: 1 }, { opacity: 1, offset: 0.7 }, { transform: petit, opacity: 0 }], { duration: 200, easing: 'cubic-bezier(.32,.72,0,1)', fill: 'forwards' }).onfinish = () => { liste.hidden = true; };
+        return;
+      }
+      b.animate([{ transform: 'scale(.94)', offset: 0 }], { duration: 200, easing: 'cubic-bezier(.23,1,.32,1)' });
+      liste.animate([{ transform: depuis === 'none' ? petit : depuis, offset: 0 }], { duration: 250, easing: 'cubic-bezier(.34,1.3,.64,1)' });
+      for (const o of choix) o.animate([{ opacity: 0, offset: 0 }], { duration: 160 }); // le texte, étiré au départ, n'apparaît qu'ensuite
     });
   }
 

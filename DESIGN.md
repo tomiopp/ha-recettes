@@ -36,7 +36,7 @@ Règles de goût exprimées par l'utilisateur. Chaque commentaire garde la date 
   Pourquoi : comme sur iOS.
   <!-- 2026-12-17 : « la lumiere est plus intense a l'endroit du toucher et le bouton s'agrandi legerement » -->
 
-- **Un filtre est une liste déroulante sur un bouton `.pastille`, déroulée de haut en bas en 250 ms, sur « Tout » par défaut.**
+- **Un filtre est une liste déroulante sur un bouton `.pastille`, qui gonfle depuis le bouton en 250 ms avec un léger rebond et y rentre en 200 ms, les choix apparaissant ensemble, sur « Tout » par défaut.**
   Pourquoi : les choix apparaissent « petit à petit mais rapidement ».
   <!-- 2026-12-17 : « créé des listes déroulantes pour les filtres […] de base reste sur "tout" » -->
 
