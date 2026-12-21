@@ -154,6 +154,7 @@ const CSS = `
 .fond{position:absolute;inset:-80px;background:center/cover no-repeat;filter:blur(70px) saturate(1.3);opacity:.55}
 .voile{position:absolute;inset:0;background:rgba(246,247,249,.62)}
 .page.soir .voile{background:rgba(232,234,238,.74)}
+.ecran.part{z-index:3;pointer-events:none;overflow:hidden;background:#eef0f2;border-radius:28px;box-shadow:0 20px 60px rgba(31,38,68,.22)}
 .ecran{position:absolute;inset:0;animation:entree .2s cubic-bezier(.23,1,.32,1) both}
 @keyframes entree{from{opacity:0}to{opacity:1}}
 .verre{position:relative;background:rgba(255,255,255,.55);-webkit-backdrop-filter:blur(24px) saturate(1.4);backdrop-filter:blur(24px) saturate(1.4);border-radius:20px}
@@ -477,12 +478,13 @@ class RecettesCard extends HTMLElement {
     // Fiche recette : la page suit le doigt vers le bas ; assez loin ou d'un coup sec elle se ferme, sinon elle revient.
     this._page.addEventListener('touchstart', (e) => {
       const t = e.touches[0], liste = e.target.closest && e.target.closest('.ingr ul');
-      this._revenir(); // un second doigt repose la page
-      this._bas = this._vue === 'fiche' && e.touches.length === 1 && !this._tiroir && !this._calque.firstChild && !(liste && liste.scrollTop > 0) && !e.target.closest('.deroule, .dock, .barre') ? { x: t.clientX, y: t.clientY, dy: 0, v: 0, t: e.timeStamp, el: null } : null;
+      if (this._bas && this._bas.el && e.touches.length > 1) return; // geste commencé : les autres doigts sont ignorés
+      this._revenir(); // un second doigt avant le geste l'annule
+      this._bas = this._vue === 'fiche' && e.touches.length === 1 && !this._tiroir && !this._calque.firstChild && !(liste && liste.scrollTop > 0) && !e.target.closest('.deroule, .dock, .barre') ? { id: t.identifier, x: t.clientX, y: t.clientY, dy: 0, v: 0, t: e.timeStamp, el: null } : null;
     }, { passive: true });
     this._page.addEventListener('touchmove', (e) => {
-      const g = this._bas; if (!g) return;
-      const t = e.touches[0], dx = t.clientX - g.x, dy = t.clientY - g.y;
+      const g = this._bas, t = g && [...e.touches].find((x) => x.identifier === g.id); if (!t) return;
+      const dx = t.clientX - g.x, dy = t.clientY - g.y;
       if (!g.el) {
         const vers = dy > 0 && dy > Math.abs(dx);
         if (vers && e.cancelable) e.preventDefault(); // avant que le navigateur ne prenne le geste pour un défilement
@@ -498,26 +500,29 @@ class RecettesCard extends HTMLElement {
       g.el.style.transform = `translateY(${d}px) scale(${1 - Math.min(d / 800, 1) * 0.12})`;
     }, { passive: false });
     this._page.addEventListener('touchend', (e) => {
-      const g = this._bas; if (!g || !g.el) { this._bas = null; return; }
+      const g = this._bas; if (g && ![...e.changedTouches].some((x) => x.identifier === g.id)) return;
+      if (!g || !g.el) { this._bas = null; return; }
       if (e.timeStamp - g.t > 100) g.v = 0; // doigt arrêté avant de lâcher : plus de coup sec
       if (this._vue === 'fiche' && g.v > -0.3 && (g.dy > 160 || (g.v > 0.5 && g.dy > 40))) this._sortir(); else this._revenir();
     });
-    this._page.addEventListener('touchcancel', () => this._revenir());
+    this._page.addEventListener('touchcancel', (e) => { if (this._bas && [...e.changedTouches].some((x) => x.identifier === this._bas.id)) this._revenir(); });
     this._majSoir();
     this._charger();
   }
 
-  // La fiche finit de sortir par le bas pendant que la page d'avant se charge.
+  // La page d'avant s'affiche aussitôt ; la fiche, posée par-dessus, finit de sortir à la vitesse du doigt.
   _sortir() {
-    const el = this._bas.el, de = el.style.transform; this._bas = null;
-    let sortie;
-    const retour = new Promise((fini) => { sortie = fini; });
-    this._retour(retour); // d'abord : la photo part de là où le doigt l'a laissée
-    this._vue = 'sortie'; // un second glissement ne relance rien
-    if (!el.animate || sansMouvement()) return sortie();
-    el.style.transform = 'translateY(100%) scale(.88)';
-    el.animate([{ transform: de, offset: 0 }], { duration: 250, easing: 'cubic-bezier(.32,.72,0,1)' });
-    setTimeout(sortie, 250); // pas « onfinish » : un navigateur qui ralentit l'animation retiendrait la page
+    const g = this._bas, el = g.el, de = el.style.transform; this._bas = null;
+    this._retour(true); // la photo part de là où le doigt l'a laissée
+    if (!el.animate || sansMouvement()) return;
+    const media = el.querySelector('.media');
+    if (media && this._page.querySelector(':scope>.envol')) media.style.visibility = 'hidden'; // la photo est déjà en vol
+    el.classList.add('part'); el.style.transform = 'translateY(100%) scale(.88)';
+    this._page.appendChild(el);
+    // 2,25 = pente de départ de la courbe : la sortie démarre à la vitesse du doigt, entre 150 et 250 ms.
+    const reste = this._page.clientHeight - g.dy, duree = g.v > 0 ? Math.min(250, Math.max(150, 2.25 * reste / g.v)) : 250;
+    el.animate([{ transform: de, offset: 0 }], { duration: duree, easing: 'cubic-bezier(.32,.72,0,1)' });
+    setTimeout(() => el.remove(), duree);
   }
 
   // Geste abandonné : la fiche reprend sa place en douceur.
@@ -558,10 +563,10 @@ class RecettesCard extends HTMLElement {
     } catch (e) { this._message((e && e.message) || 'Photo non enregistrée.'); }
   }
 
-  async _charger(attente) {
+  async _charger() {
     if (!this._recettes) this._afficher(`<div class="centre">Chargement des recettes…</div>`);
     try {
-      await Promise.all([this._lire(), attente]);
+      await this._lire();
     } catch (err) {
       this._recettes = null;
       this._afficher(`<div class="centre"><b style="color:var(--t);font-size:22px">Recettes indisponibles</b><span>Le module Recettes ne répond pas.</span><button class="pastille verre" data-act="recharger">${svg(I.rafraichir)}Réessayer</button></div>`);
@@ -706,10 +711,12 @@ class RecettesCard extends HTMLElement {
     this._voler(f, media);
   }
 
-  async _retour(attente) {
+  async _retour(immediat) {
     const r = this._r, media = this._root.querySelector('.media');
     const f = r && r.photo && media && this._fantome(r.photo, this._zone(media));
-    try { await this._charger(attente); } catch (err) { if (f) f.remove(); throw err; }
+    if (immediat && this._recettes) { // ce que la tablette connaît déjà, actualisé ensuite
+      if (this._origine === 'liste' || !this._c.calendrier) { this._liste(); this._lire().then(() => this._majGrille(), () => {}); } else this._semaine(true);
+    } else try { await this._charger(); } catch (err) { if (f) f.remove(); throw err; }
     const liste = this._root.querySelector('.liste'); if (liste) liste.scrollTop = this._defil || 0; // la tuile revient sous le doigt
     if (!f) return;
     const tuile = r && this._root.querySelectorAll(`[data-act="fiche"][data-id="${r.id}"]`)[Math.max(0, this._rang)];

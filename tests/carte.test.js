@@ -1467,4 +1467,17 @@ test('fiche : la page suit le doigt, se ferme assez loin ou d’un coup sec, rev
   sh.querySelector('[data-act="fiche"]').click();
   await glisser([[0, 100, 400], [0, 200, 900]]); // lent mais loin
   assert.strictEqual(sh.querySelector('.droite'), null);
+  // second doigt ignoré, et la page d'avant s'affiche sans attendre le module
+  sh.querySelector('[data-act="fiche"]').click();
+  m.carte._hass = { ...m.carte._hass, callService: () => new Promise(() => {}) };
+  const doigts = (type, touches, changes, ms) => { const e = new W.Event(type, { bubbles: true, composed: true, cancelable: true }); Object.defineProperties(e, { touches: { value: touches }, changedTouches: { value: changes }, timeStamp: { value: ms } }); h().dispatchEvent(e); };
+  const d = (identifier, clientY) => ({ identifier, clientX: 600, clientY }), titre = h();
+  doigts('touchstart', [d(1, 100)], [d(1, 100)], 0);
+  doigts('touchmove', [d(1, 200)], [d(1, 200)], 500);
+  doigts('touchstart', [d(1, 200), d(2, 50)], [d(2, 50)], 510);
+  doigts('touchend', [d(1, 200)], [d(2, 50)], 520);
+  assert.match(titre.closest('.ecran').style.transform, /translateY\(100px\)/);
+  doigts('touchmove', [d(1, 400)], [d(1, 400)], 900);
+  doigts('touchend', [], [d(1, 400)], 910);
+  assert.ok(!sh.querySelector('.zone .droite') && sh.querySelector('.zone [data-act="fiche"]'), 'liste affichée aussitôt');
 });
