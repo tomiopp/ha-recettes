@@ -48,6 +48,9 @@ Règles de goût exprimées par l'utilisateur. Chaque commentaire garde la date 
   Pourquoi (supposé) : conflit avec le déplacement des repas ou avec les gestes de Kiosk Satellite.
   <!-- 2026-12-17 : « ne fait pas du tout la 3 » -->
 
+- **« Agent IA » déplie une messagerie depuis son bouton, avec l'animation des listes de filtres (pas `_modal`). Trois points pendant l'attente, puis la réponse s'écrit en direct.** Exception à la règle des fenêtres.
+  <!-- 2026-12-21 : « appuyer dessus devoile une fenetre de conversation […] meme animation […] que mon animation des boutons saison, cuisine » ; « anime rapidement le texte comme si l'ia taper au clavier » -->
+
 ## Mise en page
 
 - **Le menu et les boutons d'en-tête restent à la même place sur toutes les pages.**
@@ -84,7 +87,7 @@ Règles de goût exprimées par l'utilisateur. Chaque commentaire garde la date 
   Pourquoi : gagner de la place.
 - **La fiche s'ouvre sur les parts de la recette (« recette pour X »), pas sur le nombre de convives.**
   Pourquoi : les quantités affichées sont celles écrites par la recette ; − et + les adaptent.
-  Le planning et les courses suivent aussi ces parts, même au-dessus des 3 convives : les restes servent aux autres jours. Exception voulue : les repas posés par « Idées » sont prévus pour les `convives` (2 × avec restes).
+  Le planning et les courses suivent aussi ces parts, même au-dessus des 3 convives : les restes servent aux autres jours.
 - **Pas de corbeille sur la fiche : un appui long sur une recette de la liste propose « Supprimer la recette », avec « Annuler » pendant 5 s.**
   Pourquoi : la recette n'est effacée du module (photo et vidéo comprises) qu'à la fin des 5 s ; avant, rien n'est perdu.
 

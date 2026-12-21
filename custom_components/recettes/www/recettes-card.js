@@ -87,7 +87,7 @@ const AVATARS = {
 const TRIS = { az: ['A → Z', '🔤'], recent: ['Récentes', '🆕'], rapide: ['Plus rapides', '⚡'], oublie: ['Pas faites depuis longtemps', '🕰️', 'Oubliées'] }; // 3e : libellé court du bouton
 const tempsTotal = (r) => (r.preparation_min || 0) + (r.cuisson_min || 0);
 // Éléments qui s'éclairent sous le doigt.
-const ECLAIRES = '.pastille:not(span), .pages button, .filtres button, .go, .fermer-m, .nav button, .onglets button, .retirer, .grille-creneaux button, .acc button, .acc-plus, .libre input, .m-champ, .parts button, .dock button, .min-carte button';
+const ECLAIRES = '.pastille:not(span), .pages button, .filtres button, .go, .fermer-m, .nav button, .onglets button, .retirer, .grille-creneaux button, .acc button, .acc-plus, .envoi, .libre input, .m-champ, .parts button, .dock button, .min-carte button';
 const CRENEAUX = { midi: [12, 0, 'Midi'], soir: [19, 30, 'Soir'] };
 // Accompagnement : un évènement de plus dans la même case, description « acc » ou « acc recette:<id> parts:N ».
 const AVEC_ACC = ['viande', 'poisson', 'soupe'], ACC_MAX = 2;
@@ -108,12 +108,6 @@ const majuscule = (t) => t.charAt(0).toUpperCase() + t.slice(1);
 const ACCENT = '#FF9F0A';
 const VEILLE_MAX_MS = 30 * 60 * 1000;
 const CLE_SESSION = 'recettes-cuisine';
-// Mémoire repas : après 3 refus dans « Idées », la carte propose de noter « Ne plus proposer ».
-// shortcut: compteur gardé par appareil (localStorage), à mettre dans Home Assistant si plusieurs écrans servent à « Idées ».
-const CLE_REFUS = 'recettes-refus', SEUIL_REFUS = 3;
-const lireRefus = () => { try { return JSON.parse(localStorage.getItem(CLE_REFUS)) || {}; } catch (e) { return {}; } };
-const noterRefus = (id, n) => { const r = lireRefus(); if (n) r[id] = n; else delete r[id]; try { localStorage.setItem(CLE_REFUS, JSON.stringify(r)); } catch (e) { /* stockage plein ou interdit */ } };
-const ENVIES = { rapide: 'Rapide', facile: 'Facile', leger: 'Léger', reconfortant: 'Réconfortant' };
 
 // Durée la plus longue citée dans une étape (« 4 heures », « 4 h 30 », « 20 min », « 30 secondes ») -> secondes, ou null.
 function dureeEtape(texte) {
@@ -148,6 +142,8 @@ const I = {
   retour: '<path d="M15 18l-6-6 6-6"/>', suivant: '<path d="M9 18l6-6-6-6"/>', fermer: '<path d="M6 6l12 12M18 6L6 18"/>',
   muet: '<path d="M11 5L6 9H3v6h3l5 4V5z"/><path d="M22 9l-6 6M16 9l6 6"/>', son: '<path d="M11 5L6 9H3v6h3l5 4V5z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/>',
   fhaut: '<path d="M12 19V5M5 12l7-7 7 7"/>', fbas: '<path d="M12 5v14M19 12l-7 7-7-7"/>',
+  agent: '<path d="M12 3a9 8.5 0 0 0-7.7 12.9L3 21l5.2-1.3A9 8.5 0 1 0 12 3z"/><path d="M12 7.5l1.1 2.9 2.9 1.1-2.9 1.1-1.1 2.9-1.1-2.9L8 11.5l2.9-1.1z"/>',
+  envoi: '<path d="M12 19V5M6 11l6-6 6 6"/>',
   panier: '<circle cx="9" cy="20" r="1.3"/><circle cx="18" cy="20" r="1.3"/><path d="M2 3h3l2.6 12.4a2 2 0 0 0 2 1.6h8.2a2 2 0 0 0 2-1.6L21.5 7H6"/>',
   appareil: '<path d="M4 8h3l2-3h6l2 3h3a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13" r="3.5"/>',
   agenda: '<rect x="3" y="4.5" width="18" height="16" rx="3"/><path d="M3 9.5h18M8 3v3M16 3v3"/>',
@@ -327,14 +323,14 @@ h1{margin:0;font-size:46px;line-height:1.05;font-weight:800;letter-spacing:-.02e
 .article input{width:24px;height:24px;flex:none;accent-color:var(--t)}
 .article .n{font-size:17px;font-weight:700}.article .d{font-size:14px;color:var(--t2);margin-left:auto;text-align:right}
 .article.deja{opacity:.6;cursor:default}.article em{font-style:normal;font-size:13px;font-weight:600;color:var(--t3)}
-.idees{display:flex;flex-direction:column;gap:8px}
-.idee{display:flex;align-items:center;gap:14px;padding:8px 8px 8px 14px;border-radius:16px;background:#fff}
-.idee .quand{width:104px;flex:none;font-size:14px;font-weight:700;color:var(--t3)}
-.idee .vign{width:56px;aspect-ratio:1}
-.idee .txt{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}.idee .txt b{font-size:17px}.idee .txt span{font-size:14px;color:var(--t2)}
-.idee .pastille{background:rgba(0,0,0,.05)}
-.reponse{margin:0;white-space:pre-wrap;font-size:17px;line-height:1.45;padding:12px 16px;border-radius:16px;background:var(--verre-fort);border:var(--bord)}.reponse[hidden]{display:none}
-.attente{margin:0;padding:48px 0;text-align:center;font-size:18px;color:var(--t2)}
+.outils{position:relative;z-index:4}.deroule.agent>button svg,.deroule.agent>button[aria-expanded="true"] svg{transform:none;transition:none}
+.chat{position:absolute;top:calc(100% + 8px);left:0;height:min(560px,calc(100vh - 150px));display:flex;flex-direction:column;gap:10px;padding:12px;border-radius:26px;background:var(--verre-fort);-webkit-backdrop-filter:var(--flou);backdrop-filter:var(--flou);box-shadow:var(--bord),0 18px 48px rgba(31,38,68,.22);text-align:left}.chat[hidden]{display:none}
+.fil{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;display:flex;flex-direction:column;gap:8px}
+.msg{margin:0;max-width:86%;align-self:flex-start;padding:10px 14px;border-radius:20px 20px 20px 6px;background:#fff;font-size:16px;line-height:1.45;white-space:pre-wrap;overflow-wrap:anywhere}.msg.moi{align-self:flex-end;border-radius:20px 20px 6px 20px;background:var(--t);color:#fff}
+.attend{display:flex;gap:5px;padding:16px}.attend i{width:8px;height:8px;border-radius:50%;background:var(--t3);animation:points 1s ease-in-out infinite}.attend i:nth-child(2){animation-delay:.15s}.attend i:nth-child(3){animation-delay:.3s}
+@keyframes points{0%,60%,100%{opacity:.35;transform:none}30%{opacity:1;transform:translateY(-5px)}}
+.saisie{display:flex;gap:8px}.saisie input{flex:1;min-width:0;height:48px;border-radius:24px;border:1px solid rgba(0,0,0,.14);padding:0 18px;font:inherit;font-size:16px;color:var(--t);background:#fff;outline:none}.saisie input:focus{box-shadow:inset 0 0 0 2px var(--acc)}.envoi{width:48px;height:48px;flex:none;border:0;border-radius:50%;display:flex;align-items:center;justify-content:center;background:var(--t);color:#fff}
+@media (prefers-reduced-motion:reduce){.attend i{animation:none;opacity:.7}}
 .pied{display:flex;align-items:center;gap:12px}.pied .go{flex:none;padding:0 28px}.pied .info{flex:1;font-size:15px;color:var(--t2)}
 .cases,.ingr ul,.liste,.texte,.jours{scrollbar-width:none}.cases::-webkit-scrollbar,.ingr ul::-webkit-scrollbar,.liste::-webkit-scrollbar,.texte::-webkit-scrollbar{display:none}
 /* Verre façon Apple. Le flou est réservé à ce qui flotte (boutons, menus, fenêtres, panneaux) : les tuiles et les cases,
@@ -351,9 +347,9 @@ h1{margin:0;font-size:46px;line-height:1.05;font-weight:800;letter-spacing:-.02e
 .filtres,.modal{background:var(--verre-fort);-webkit-backdrop-filter:blur(40px) saturate(1.8);backdrop-filter:blur(40px) saturate(1.8);box-shadow:var(--bord),0 20px 60px rgba(31,38,68,.22)}
 .calque{background:rgba(30,34,48,.22)}
 .annulation{background:rgba(29,33,39,.72);-webkit-backdrop-filter:var(--flou);backdrop-filter:var(--flou);box-shadow:inset 0 1px 0 rgba(255,255,255,.2),var(--ombre)}
-.creneau,.conge-ligne,.mini,.grille-creneaux button,.article,.art-recettes,.idee,.libre input,.m-champ{background:var(--verre);box-shadow:var(--bord)}
+.creneau,.conge-ligne,.mini,.grille-creneaux button,.article,.art-recettes,.libre input,.m-champ{background:var(--verre);box-shadow:var(--bord)}
 .libre input,.m-champ{background:var(--verre-fort)}
-.modal .pastille,.filtres button,.idee .pastille{-webkit-backdrop-filter:none;backdrop-filter:none}
+.modal .pastille,.filtres button{-webkit-backdrop-filter:none;backdrop-filter:none}
 .cherche:focus-within,.libre input:focus,.m-champ:focus{box-shadow:inset 0 0 0 2px var(--acc)}
 .creneau.porte{background:rgba(255,255,255,.92);box-shadow:0 14px 32px rgba(0,0,0,.25)}.creneau.ajout{background:rgba(255,255,255,.18);box-shadow:none}.creneau.cible{background:rgba(255,159,10,.18)}
 .puces .pastille[aria-pressed="false"]{background:var(--verre-fort)}.filtres button{background:transparent}.filtres button[aria-pressed="true"]{background:rgba(29,33,39,.09)}.grille-creneaux button[disabled]{background:rgba(0,0,0,.04);box-shadow:none}
@@ -1042,7 +1038,7 @@ class RecettesCard extends HTMLElement {
     if (!garder || !this._lundi) this._lundi = lundiDe(new Date());
     this._afficher(`<div class="semaine">
       <div class="tete" data-menu="p-semaine"><div><h1 class="t-sem"></h1><div class="fleches"><button class="pastille" data-act="sem-prec" aria-label="Semaine précédente">${svg(I.retour, 20, 2.2)}</button><p class="compte p-sem"></p><button class="pastille" data-act="sem-suiv" aria-label="Semaine suivante">${svg(I.suivant, 20, 2.2)}</button><button class="pastille vider" data-act="vider-semaine" aria-label="Retirer tous les repas de la semaine">${svg(I.fermer, 18, 2.4)}Vider</button></div></div>
-        <div class="outils">${this._c.convives ? '<button class="pastille" data-act="idees">Idées</button>' : ''}${this._c.liste_courses ? `<button class="pastille" data-act="courses-semaine" aria-label="Courses de la semaine">${svg(I.panier)}Courses</button>` : ''}</div></div>
+        <div class="outils">${this._c.agent ? this._agent() : ''}${this._c.liste_courses ? `<button class="pastille" data-act="courses-semaine" aria-label="Courses de la semaine">${svg(I.panier)}Courses</button>` : ''}</div></div>
       <div class="jours"></div></div>`);
     this._majEntete();
     const deja = immediat && this._repas; // retour d'une fiche : les repas connus sont là aussitôt, sans nouvelle apparition
@@ -1276,131 +1272,57 @@ class RecettesCard extends HTMLElement {
     this._poser(this._cible.jour, this._cible.cr, t.slice(0, 80), '');
   }
 
-  // ---- Idées : semaine proposée par l'IA ; rien n'est écrit avant « Poser dans le planning » ----
-  _idees() {
-    this._envies = new Set(); this._prop = null; this._demande = null; this._refuses = new Set(); // un refus au plus par recette et par ouverture
-    this._conversation = null;
-    this._modal('Idées pour la semaine', `
-      <div class="puces">${Object.entries(ENVIES).map(([k, v]) => `<button class="pastille" data-act="envie" data-k="${k}" aria-pressed="false">${v}</button>`).join('')}</div>
-      <div class="libre"><input class="cherche-m demande" type="text" maxlength="300" placeholder="Une envie ? « invités samedi soir »" aria-label="Demande libre" enterkeyhint="done">${this._c.agent ? '<button class="pastille" data-act="demander">Demander</button>' : ''}</div>
-      <p class="reponse" role="status" hidden></p>
-      <div class="resultat"></div>`, '<div class="pied"><span class="info"></span><button class="go" data-act="proposer">Proposer</button></div>');
+  // ---- Agent IA : conversation avec l'agent de l'option `agent`, gardée tant que la carte reste ouverte ----
+  _agent() {
+    return `<div class="deroule agent"><button class="pastille" data-act="menu" aria-expanded="false">${svg(I.agent, 22, 1.8)}Agent IA</button><div class="chat" role="group" aria-label="Conversation avec l'agent" hidden><div class="fil" role="log">${this._fil()}</div><div class="saisie"><input class="demande" type="text" maxlength="300" placeholder="Écris ton message…" aria-label="Message à l'agent" enterkeyhint="send"><button class="envoi" data-act="demander" aria-label="Envoyer">${svg(I.envoi, 22, 2.4)}</button></div></div></div>`;
   }
 
-  // Question à l'agent de conversation (option `agent`) ; la conversation se poursuit tant que la fenêtre reste ouverte.
+  _fil() {
+    const bulles = (this._chat || []).map((m) => `<p class="msg ${m.moi ? 'moi' : 'ia'}">${esc(m.texte)}</p>`).join('');
+    return (bulles || '<p class="msg ia">Qu\u2019est-ce qu\u2019on mange ? Demande-moi.</p>') + (this._attend ? '<p class="msg ia attend" role="status" aria-label="L\u2019agent réfléchit"><i></i><i></i><i></i></p>' : '');
+  }
+
+  _majChat(taper) {
+    const fil = this._root.querySelector('.fil'); if (!fil) return;
+    fil.innerHTML = this._fil();
+    const bulle = taper && fil.lastElementChild, texte = bulle && bulle.textContent;
+    if (bulle && bulle.animate && !sansMouvement()) { // frappe en direct, une seconde et demie au plus
+      let n = 0;
+      const pas = Math.max(2, Math.ceil(texte.length / 90));
+      const frappe = () => { if (!bulle.isConnected) return; n += pas; bulle.textContent = texte.slice(0, n); fil.scrollTop = fil.scrollHeight; if (n < texte.length) requestAnimationFrame(frappe); };
+      bulle.textContent = ''; frappe();
+    }
+    fil.scrollTop = fil.scrollHeight;
+  }
+
+  // Le panneau reste dans la page : décalé à gauche s'il dépasse, il gonfle quand même depuis son bouton.
+  _placerChat(d) {
+    const [b, chat] = d.children, large = this._page.clientWidth, w = Math.min(460, large - 32);
+    const g = b.getBoundingClientRect().left - this._page.getBoundingClientRect().left, dec = Math.min(0, large - 16 - g - w);
+    chat.style.width = `${w}px`; chat.style.left = `${dec}px`;
+    chat.style.transformOrigin = dec && b.offsetWidth < w ? `${-dec / (1 - b.offsetWidth / w)}px top` : 'top left';
+  }
+
   async _demander() {
-    const champ = this._calque.querySelector('.demande'), z = this._calque.querySelector('.reponse'), b = this._calque.querySelector('[data-act="demander"]');
-    const text = champ && champ.value.trim();
-    if (!text || !b || b.disabled) { if (champ && !text) champ.focus(); return; }
-    b.disabled = true; z.hidden = false; z.textContent = 'Je réfléchis…';
+    const champ = this._root.querySelector('.demande'), text = champ && champ.value.trim();
+    if (!text || this._attend) return;
+    champ.value = '';
+    (this._chat = this._chat || []).push({ moi: true, texte: text });
+    this._attend = true; this._majChat();
+    let texte = null;
     try {
       const rep = (await this._hass.callService('conversation', 'process', { agent_id: this._c.agent, text, language: 'fr', ...(this._conversation ? { conversation_id: this._conversation } : {}) }, undefined, false, true)).response;
-      if (!z.isConnected) return;
-      this._conversation = rep.conversation_id;
-      z.textContent = rep.response.speech.plain.speech;
-      champ.value = '';
-      await this._chargerSemaine(); this._majSemaine(); // il a pu écrire au calendrier
-    } catch (err) { if (z.isConnected) z.textContent = "L'assistant n'a pas répondu."; }
-    b.disabled = false;
-  }
-
-  async _proposer() {
-    const z = this._calque.querySelector('.resultat'), b = this._calque.querySelector('.pied .go'); if (!z) return;
-    const jeton = this._demande = {}; // fenêtre fermée ou rouverte : la réponse est ignorée
-    b.disabled = true; b.textContent = 'Recherche…';
-    z.innerHTML = '<p class="attente" role="status">Je compose la semaine…</p>';
-    const data = { calendrier: this._c.calendrier, semaine: cleJour(this._lundi), convives: this._c.convives, envies: [...this._envies], texte: this._calque.querySelector('.demande').value.trim(), ...(this._c.congelateur ? { congelateur: this._c.congelateur } : {}), ...(this._c.memoire ? { memoire: this._c.memoire } : {}), ...(this._c.ia ? { ia: this._c.ia } : {}) };
-    let rep;
-    try { rep = (await this._hass.callService('recettes', 'proposer', data, undefined, false, true)).response; } catch (err) { rep = null; }
-    if (this._demande !== jeton || !z.isConnected) return;
-    b.disabled = false;
-    if (!rep || !rep.propositions.length) {
-      z.innerHTML = `<p class="attente" role="alert">${!rep ? "L'IA n'a pas répondu." : rep.libres ? 'Aucune proposition utilisable.' : 'La semaine est déjà remplie.'}</p>`;
-      b.textContent = 'Réessayer'; this._prop = null; return;
-    }
-    this._prop = rep.propositions;
-    this._majIdees();
-  }
-
-  // Des restes n'ont de sens que si le repas dont ils viennent est toujours là.
-  _ideesValides() {
-    return this._prop.filter((p) => !p.source || this._prop.some((s) => `${s.jour} ${s.creneau}` === p.source && s.id === p.id));
-  }
-
-  _majIdees() {
-    const z = this._calque.querySelector('.resultat'), b = this._calque.querySelector('.pied .go'), ps = this._ideesValides();
-    const refus = this._c.memoire ? lireRefus() : {}, lassees = this._recettes.filter((r) => refus[r.id] >= SEUIL_REFUS);
-    z.innerHTML = `<div class="idees">${lassees.map((r) => `<div class="idee lassee"><span class="txt"><b>${esc(r.nom)}</b><span>Écartée ${refus[r.id]} fois. Ne plus la proposer ?</span></span><button class="pastille" data-act="memo-oui" data-id="${esc(r.id)}">Oui, le noter</button><button class="pastille" data-act="memo-non" data-id="${esc(r.id)}">Non</button></div>`).join('')}${ps.map((p) => {
-      const r = p.id && this._recettes.find((x) => x.id === p.id), d = jourDe(p.jour), n = this._prop.indexOf(p);
-      return `<div class="idee"><span class="quand">${majuscule(i18nJour(d)).slice(0, 3)}. ${d.getDate()} · ${CRENEAUX[p.creneau][2]}</span>${r && r.photo ? `<span class="vign" style="background-image:url('${r.photo}')"></span>` : '<span class="vign"></span>'}<span class="txt"><b>${p.type === 'idee' ? 'Idée : ' : ''}${esc(p.titre)}</b><span>${esc([(p.accompagnements || []).length && `Avec : ${p.accompagnements.map((a) => a.titre).join(', ')}`, p.congele && 'Du congélateur', p.raison].filter(Boolean).join(' · '))}</span></span>`
-        + `${p.alternatives.length ? `<button class="pastille" data-act="changer" data-n="${n}">Changer</button>` : ''}<button class="pastille rond" data-act="ecarter" data-n="${n}" aria-label="Retirer ${esc(p.titre)}">${svg(I.fermer, 18, 2.4)}</button></div>`;
-    }).join('')}</div>`;
-    b.dataset.act = 'poser-idees'; b.disabled = !ps.length;
-    b.textContent = ps.length ? `Poser dans le planning (${ps.length})` : 'Rien à poser';
-  }
-
-  // Alternative suivante, sans nouvel appel ; le choix quitté repasse en fin de liste.
-  _changer(n) {
-    const p = this._prop[n], pris = new Set(this._ideesValides().filter((x) => x !== p && x.type === 'recette').map((x) => x.id));
-    const i = p.alternatives.findIndex((a) => !pris.has(a) && this._recettes.some((r) => r.id === a));
-    if (i < 0) return;
-    this._refuser(p);
-    const [rid] = p.alternatives.splice(i, 1);
-    if (p.type === 'recette') p.alternatives.push(p.id);
-    Object.assign(p, { type: 'recette', id: rid, titre: this._recettes.find((r) => r.id === rid).nom, raison: '' });
-    delete p.source; delete p.congele; delete p.accompagnements; // ils allaient avec l'ancien plat
-    this._majIdees();
-  }
-
-  _refuser(p) {
-    if (!this._c.memoire || p.type !== 'recette' || this._refuses.has(p.id)) return;
-    this._refuses.add(p.id); noterRefus(p.id, (lireRefus()[p.id] || 0) + 1);
-  }
-
-  // Réponse à « Ne plus la proposer ? » : rien n'est écrit sans le « Oui ».
-  async _memoriser(id, oui) {
-    const r = this._recettes.find((x) => x.id === id), n = lireRefus()[id]; if (!r || !n) return; // double toucher
-    noterRefus(id, 0);
-    if (oui) {
-      try {
-        await this._hass.callService('todo', 'add_item', { item: `Ne plus proposer « ${r.nom} »` }, { entity_id: this._c.memoire });
-        for (const p of this._prop || []) p.alternatives = p.alternatives.filter((a) => a !== id);
-        this._message('Noté dans la mémoire repas.');
-      } catch (err) { noterRefus(id, n); this._message('La mémoire repas ne répond pas.'); }
-    }
-    if (this._prop) this._majIdees();
-  }
-
-  async _poserIdees() {
-    if (this._pose || !this._prop) return;
-    this._pose = true;
-    const b = this._calque.querySelector('.pied .go'), ps = this._ideesValides();
-    this._calque.querySelectorAll('button,input').forEach((x) => { x.disabled = true; }); // ni fermer, ni modifier pendant l'ajout
-    b.textContent = 'Ajout…';
-    let ok = 0, pris = 0, boite = 0;
-    try {
-      await this._chargerSemaine(); // un créneau a pu être rempli entre-temps (Alfred, autre écran)
-      const occupes = new Set(this._repas.map((e) => `${e.jour} ${e.creneau}`));
-      const cuisines = this._repas.filter((e) => e.recette && !e.restes && !e.acc).map((e) => ({ id: e.recette, jour: e.jour, creneau: e.creneau }));
-      for (const p of ps) {
-        if (occupes.has(`${p.jour} ${p.creneau}`)) { pris++; continue; }
-        // Pas de restes sans leur plat (retiré entre-temps, ou pas posé).
-        if (p.type === 'restes' && !cuisines.some((c) => c.id === p.id && (jourDe(p.jour) - jourDe(c.jour)) / 86400000 <= 3.5 && (c.jour < p.jour || (c.jour === p.jour && c.creneau === 'midi' && p.creneau === 'soir')))) continue;
-        if (p.type === 'recette') noterRefus(p.id, 0); // acceptée : le compte repart de zéro
-        try { await this._creer(p.jour, p.creneau, p.titre, p.id ? `${p.type}:${p.id}${p.congele ? ' congele' : p.type === 'recette' ? this._suffixe(p.parts) : ''}` : ''); ok++; } catch (err) { continue; }
-        for (const a of p.accompagnements || []) await this._creer(p.jour, p.creneau, a.titre, a.id ? `acc recette:${a.id}${this._suffixe(this._c.convives)}` : 'acc').catch(() => this._message(`Accompagnement non ajouté : ${a.titre}`));
-        if (p.congele) await this._hass.callService('todo', 'remove_item', { item: p.congele }, { entity_id: this._c.congelateur }).catch(() => this._message('Repas posé, mais encore sur la liste du congélateur.'));
-        if (p.type === 'recette' && !p.congele) cuisines.push(p);
-        if (p.type === 'idee' && this._c.boite) {
-          try { await this._hass.callService('todo', 'add_item', { item: `Idée : ${p.titre}` }, { entity_id: this._c.boite }); } catch (err) { boite++; }
-        }
+      if (rep.response.response_type !== 'error') { // en erreur, le « discours » est le message brut du fournisseur
+        this._conversation = rep.conversation_id;
+        texte = rep.response.speech.plain.speech.replace(/\*\*(.+?)\*\*/g, '$1').replace(/^\s*[*-]\s+/gm, '• ');
       }
-    } catch (err) { /* calendrier illisible : compté comme échec ci-dessous */ } finally { this._pose = false; }
-    this._prop = null; this._fermerModal();
-    await this._chargerSemaine().catch(() => {});
-    this._majSemaine();
-    const rates = ps.length - ok - pris;
-    this._message([`${ok} repas ajouté${ok > 1 ? 's' : ''}`, pris && `${pris} créneau(x) déjà pris`, rates && `${rates} en échec`, boite && 'idée non notée dans la boîte'].filter(Boolean).join(' · '));
+    } catch (err) { /* réseau ou agent absent : même message */ }
+    this._attend = false;
+    this._chat.push({ texte: texte || "L'IA n'a pas répondu. Réessaie dans un instant." });
+    this._majChat(true);
+    const ici = this._root.querySelector('.demande');
+    if (!texte && ici && !ici.value) ici.value = text; // prêt à renvoyer
+    if (this._lundi) { try { await this._chargerSemaine(); this._majSemaine(); } catch (err) { /* planning relu plus tard */ } } // l'agent a pu écrire au calendrier
   }
 
   // Depuis une fiche : choisir le jour et le créneau.
@@ -2088,7 +2010,7 @@ class RecettesCard extends HTMLElement {
     else if (act === 'fiche') { const x = this._recettes.find((y) => y.id === b.dataset.id); if (x) this._ouvrirFiche(b, x); }
     else if (act === 'photo') b.nextElementSibling.click();
     else if (act === 'liste') this._retour(); // recettes à jour (vidéo remplacée, nouvelle recette)
-    else if (act === 'menu') this._derouler(b.parentElement);
+    else if (act === 'menu') { if (b.parentElement.classList.contains('agent')) this._placerChat(b.parentElement); this._derouler(b.parentElement); }
     else if (act === 'filtre' || act === 'cuisine' || act === 'type' || act === 'personne' || act === 'tout-filtres') {
       if (act === 'filtre') this._filtre = b.dataset.f; else if (act === 'cuisine') this._cuisineF = b.dataset.c; else if (act === 'type') this._typeF = b.dataset.t; else if (act === 'personne') this._persF = b.dataset.p; else { this._filtre = 'tout'; this._cuisineF = 'tout'; this._typeF = 'tout'; this._persF = 'tout'; }
       this._derouler(null);
@@ -2137,14 +2059,7 @@ class RecettesCard extends HTMLElement {
     else if (act === 'et-cuisine') this._etCuisine();
     else if (act === 'recette-suppr') this._supprimerRecette(b.dataset.id);
     else if (act === 'plan-sem') this._changerPlanSem(+b.dataset.d);
-    else if (act === 'idees') this._idees();
-    else if (act === 'envie') { const k = b.dataset.k; this._envies.has(k) ? this._envies.delete(k) : this._envies.add(k); b.setAttribute('aria-pressed', String(this._envies.has(k))); }
-    else if (act === 'proposer') this._proposer();
     else if (act === 'demander') this._demander();
-    else if (act === 'changer') this._changer(+b.dataset.n);
-    else if (act === 'ecarter') { this._refuser(this._prop[+b.dataset.n]); this._prop.splice(+b.dataset.n, 1); this._majIdees(); }
-    else if (act === 'memo-oui' || act === 'memo-non') this._memoriser(b.dataset.id, act === 'memo-oui');
-    else if (act === 'poser-idees') this._poserIdees();
     else if (act === 'poser-ici') { const d = jourDe(b.dataset.jour), quand = `${b.dataset.jour === cleJour(new Date()) ? "aujourd'hui" : i18nJour(d) + ' ' + d.getDate()} ${CRENEAUX[b.dataset.cr][2].toLowerCase()}`; this._poser(b.dataset.jour, b.dataset.cr, r.nom, 'recette:' + r.id + this._suffixe(this._n)).then((ok) => ok && this._message(`Ajouté au planning : ${quand}`)); }
     else if (act === 'annuler-retrait') this._annulerRetrait();
     else if (act === 'retirer') {

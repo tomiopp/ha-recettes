@@ -53,30 +53,6 @@ test('accompagnements : proposés pour une viande, comptés dans les courses, pa
   assert.deepStrictEqual(supprimes.sort(), ['1', '2']);
 });
 
-test('mémoire repas : 3 refus proposent de noter, rien écrit sans « Oui »', async () => {
-  const notes = [], envoyes = [];
-  const m = monter(async (d, s, data) => {
-    if (s === 'lister') return { response: { recettes: [RECETTE] } };
-    if (s === 'proposer') { envoyes.push(data); return { response: { libres: 1, propositions: [{ jour: '2026-12-28', creneau: 'soir', type: 'recette', id: 'abc', titre: RECETTE.nom, raison: '', alternatives: [] }] } }; }
-    if (s === 'add_item') notes.push(data.item);
-    return { response: {} };
-  }, { calendrier: 'calendar.repas', convives: 3, memoire: 'todo.memoire_repas' }, { callApi: async () => [] });
-  const sh = m.carte.shadowRoot, pause = () => new Promise((r) => setTimeout(r, 20));
-  await pause();
-  sh.querySelector('[data-act="p-semaine"]').click(); await pause();
-  for (let i = 0; i < 3; i++) {
-    sh.querySelector('[data-act="idees"]').click();
-    sh.querySelector('[data-act="proposer"]').click(); await pause();
-    assert.ok(!sh.querySelector('[data-act="memo-oui"]'));
-    sh.querySelector('[data-act="ecarter"]').click();
-  }
-  assert.strictEqual(envoyes[0].memoire, 'todo.memoire_repas');
-  assert.deepStrictEqual(notes, []);
-  sh.querySelector('[data-act="memo-oui"]').click(); await pause();
-  assert.deepStrictEqual(notes, ['Ne plus proposer « Bœuf carottes »']);
-  assert.ok(!sh.querySelector('[data-act="memo-oui"]'));
-});
-
 test('dureeEtape', () => {
   const { w } = monter(async () => ({ response: { recettes: [] } }));
   const d = w.__recettes.dureeEtape;
@@ -564,75 +540,35 @@ test('cuisine : filtre sans rangée visible ignoré, recherche par cuisine ; fin
   m1.carte._finGlisse = Date.now() - 1000; v.click(); assert.strictEqual(appels, 1); // un vrai toucher ensuite
 });
 
-test('idées : « Demander » interroge l\'agent et garde la conversation', async () => {
+test('agent IA : bulles, attente, conversation gardée, erreur lisible et message rendu', async () => {
   const appels = [];
-  const callService = async (d, s, data) => {
-    if (d !== 'conversation') return { response: { recettes: [RECETTE] } };
+  let repondre;
+  const callService = (d, s, data) => {
+    if (d !== 'conversation') return Promise.resolve({ response: { recettes: [RECETTE] } });
     appels.push(data);
-    return { response: { conversation_id: 'c1', response: { speech: { plain: { speech: 'Un <cabillaud> ?' } } } } };
+    return new Promise((r) => { repondre = (type, speech) => r({ response: { conversation_id: 'c1', response: { response_type: type, speech: { plain: { speech } } } } }); });
   };
-  const m = monter(callService, { calendrier: 'calendar.repas', convives: 3, agent: 'conversation.repas' }, { callApi: async () => [] });
+  const m = monter(callService, { calendrier: 'calendar.repas', agent: 'conversation.repas' }, { callApi: async () => [] });
   await attendre(); await attendre();
   const sh = m.carte.shadowRoot, clic = async (sel) => { sh.querySelector(sel).click(); await attendre(); await attendre(); };
-  await clic('[data-act="idees"]');
+  await clic('[data-act="p-semaine"]');
+  const chat = sh.querySelector('.chat'), bulles = () => [...sh.querySelectorAll('.msg')].slice(-2).map((x) => x.textContent);
+  assert.ok(chat.hidden);
+  await clic('.agent > [data-act="menu"]');
+  assert.ok(!chat.hidden);
   const champ = sh.querySelector('.demande');
   champ.value = 'du poisson'; await clic('[data-act="demander"]');
-  assert.strictEqual(sh.querySelector('.reponse').textContent, 'Un <cabillaud> ?');
+  assert.ok(sh.querySelector('.attend') && champ.value === '');
+  repondre('action_done', 'Un <cabillaud> ?\n* **Lundi** : curry'); await attendre(); await attendre();
+  await new Promise((r) => setTimeout(r, 300)); // frappe terminée
+  assert.ok(!sh.querySelector('.attend'));
+  assert.deepStrictEqual(bulles(), ['du poisson', 'Un <cabillaud> ?\n• Lundi : curry']);
   champ.value = 'oui'; await clic('[data-act="demander"]');
+  repondre('error', 'Sorry, 503'); await attendre(); await attendre();
+  await new Promise((r) => setTimeout(r, 300));
+  assert.match(bulles()[1], /n'a pas répondu/);
+  assert.strictEqual(champ.value, 'oui');
   assert.deepStrictEqual(appels.map((a) => [a.agent_id, a.text, a.conversation_id]), [['conversation.repas', 'du poisson', undefined], ['conversation.repas', 'oui', 'c1']]);
-});
-
-test('idées : proposer, changer, retirer la source retire ses restes, poser sans écraser, idée notée', async () => {
-  const appels = [], evenements = [];
-  const A = { ...RECETTE, id: 'aaa', nom: 'Agneau' }, B = { ...RECETTE, id: 'bbb', nom: 'Curry' };
-  let panne = true, lundi;
-  const callService = async (d, s, data) => {
-    appels.push([d, s, data]);
-    if (d !== 'recettes') return {};
-    if (s === 'lister') return { response: { recettes: [A, B] } };
-    if (panne) { panne = false; throw new Error('ia'); }
-    lundi = data.semaine;
-    const p = (creneau, type, id, titre, extra) => ({ jour: lundi, creneau, type, ...(id ? { id } : {}), titre, raison: 'parce que', alternatives: [], ...extra });
-    return { response: { libres: 14, propositions: [p('midi', 'recette', 'aaa', 'Agneau', { alternatives: ['bbb'] }), p('soir', 'restes', 'aaa', 'Restes de Agneau', { source: `${lundi} midi` }), p('soir', 'idee', null, 'Soupe', { jour: '2099-01-02' }), p('midi', 'idee', null, 'Wok', { jour: '2099-01-03' })] } };
-  };
-  const extra = { callApi: async () => evenements, callWS: async (m) => { appels.push(['ws', m.type, m.event]); } };
-  const m = monter(callService, { calendrier: 'calendar.repas', convives: 3, boite: 'todo.boite' }, extra);
-  await attendre(); await attendre();
-  const sh = m.carte.shadowRoot, clic = async (sel) => { sh.querySelector(sel).click(); await attendre(); await attendre(); };
-  await clic('[data-act="idees"]');
-  await clic('[data-act="envie"][data-k="leger"]');
-  await clic('[data-act="proposer"]');
-  assert.match(sh.querySelector('.resultat').textContent, /n'a pas répondu/);
-  await clic('[data-act="proposer"]');
-  assert.strictEqual(String(appels.filter((a) => a[1] === 'proposer')[1][2].envies), 'leger');
-  assert.strictEqual(sh.querySelectorAll('.idee').length, 4);
-  await clic('[data-act="changer"]'); // Agneau -> Curry : les restes d'agneau tombent
-  assert.strictEqual(sh.querySelectorAll('.idee').length, 3);
-  await clic('[data-act="ecarter"][data-n="3"]'); // retire « Wok »
-  evenements.push({ uid: 'x', summary: 'Pizza', start: { dateTime: '2099-01-02T19:30:00' } }); // créneau pris entre-temps
-  await clic('[data-act="poser-idees"]');
-  const crees = appels.filter((a) => a[0] === 'ws').map((a) => [a[2].summary, a[2].description]);
-  assert.strictEqual(JSON.stringify(crees), JSON.stringify([['Curry', 'recette:bbb']]));
-  assert.ok(!appels.some((a) => a[0] === 'todo'), 'idée non posée : rien dans la boîte');
-  assert.match(sh.textContent, /1 repas ajouté · 1 créneau\(x\) déjà pris/);
-});
-
-test('idées : fenêtre verrouillée pendant l\'ajout, restes non posés si leur plat a disparu', async () => {
-  const appels = [];
-  let liberer;
-  const A = { ...RECETTE, id: 'aaa', nom: 'Agneau' };
-  const callService = async (d, s) => (s === 'lister' ? { response: { recettes: [A] } }
-    : { response: { libres: 14, propositions: [{ jour: '2099-01-02', creneau: 'midi', type: 'restes', id: 'aaa', titre: 'Restes de Agneau', raison: '', alternatives: [] }, { jour: '2099-01-02', creneau: 'soir', type: 'idee', titre: 'Wok', raison: '', alternatives: [] }] } });
-  const extra = { callApi: async () => [], callWS: (msg) => { appels.push(msg.event.summary); return new Promise((r) => { liberer = r; }); } };
-  const m = monter(callService, { calendrier: 'calendar.repas', convives: 3 }, extra);
-  await attendre(); await attendre();
-  const sh = m.carte.shadowRoot, clic = async (sel) => { sh.querySelector(sel).click(); await attendre(); await attendre(); };
-  await clic('[data-act="idees"]');
-  await clic('[data-act="proposer"]');
-  await clic('[data-act="poser-idees"]');
-  assert.ok([...sh.querySelectorAll('.modal button, .modal input')].every((x) => x.disabled));
-  liberer(); await attendre(); await attendre();
-  assert.strictEqual(appels.join(), 'Wok'); // aucun agneau au calendrier : pas de restes
 });
 
 test('échelle : fourchettes, fractions, lignes sans quantité, retour aux parts d\'origine', () => {
