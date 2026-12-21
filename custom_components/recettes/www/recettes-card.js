@@ -202,7 +202,7 @@ h1{margin:0;font-size:46px;line-height:1.05;font-weight:800;letter-spacing:-.02e
 .tuile .img{aspect-ratio:4/3;background:#dfe3e8 center/cover no-repeat}
 .tuile .txt{flex:1;padding:10px 14px 12px;display:flex;flex-direction:column;justify-content:space-between;gap:6px}
 .tuile .nom{font-size:17px;font-weight:700;line-height:1.2;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
-.tuile .meta{font-size:14px;color:var(--t3)}
+.tuile .meta{font-size:14px;color:var(--t3)}.tuile[hidden]{display:none}
 /* fiche */
 .media{position:absolute;left:24px;top:24px;bottom:24px;width:480px;border-radius:28px;overflow:hidden;background:#dfe3e8}
 .media video,.media .img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;background:center 35%/cover no-repeat;-webkit-mask-image:linear-gradient(90deg,#000 78%,transparent);mask-image:linear-gradient(90deg,#000 78%,transparent)}
@@ -435,7 +435,7 @@ class RecettesCard extends HTMLElement {
     this._tri = f && Object.hasOwn(TRIS, f.o) ? f.o : 'az';
     this._page.addEventListener('pointerdown', (e) => { this._basSur = e.target; });
     this._page.addEventListener('click', (e) => this._clic(e));
-    this._page.addEventListener('scroll', (e) => this._roueTournee(e.target), true); // « scroll » ne remonte pas : écoute en capture
+    this._page.addEventListener('scroll', (e) => { this._roueTournee(e.target); if (e.target.classList && e.target.classList.contains('liste')) this._montrer(); }, true); // « scroll » ne remonte pas : écoute en capture
     this._page.addEventListener('pointerdown', (e) => { this._eclairer(e); this._prendreOnglet(e); });
     this._page.addEventListener('pointermove', (e) => { this._suivreLueur(e); this._tirerOnglet(e); });
     this._page.addEventListener('pointerup', (e) => { this._eteindre(); this._lacherOnglet(e, true); });
@@ -922,6 +922,25 @@ class RecettesCard extends HTMLElement {
       </button>`).join('')
       : cherche ? `<div class="vide">Aucune recette pour « ${esc(cherche)} »<button class="pastille" data-act="effacer">Effacer la recherche</button></div>`
         : `<div class="vide">Aucune recette avec ces filtres<button class="pastille" data-act="tout-filtres">Voir tout</button></div>`;
+    const cle = [cherche, f, c, t, p, this._triActif()].join('|');
+    if (cle !== this._cle) { this._cle = cle; this._lignes = 3; } // autre liste : on repart de 3 lignes
+    this._montrer();
+  }
+
+  // Trois lignes d'abord ; les suivantes arrivent une à une quand on approche du bas.
+  _montrer() {
+    const l = this._root.querySelector('.liste'), g = l && l.querySelector('.grille'); if (!g) return;
+    const col = getComputedStyle(g).gridTemplateColumns.split(' ').length, tuiles = [...g.querySelectorAll('.tuile')];
+    for (;;) {
+      tuiles.forEach((x, i) => {
+        const cache = i >= this._lignes * col;
+        if (x.hidden && !cache && x.animate && !sansMouvement()) x.animate([{ opacity: 0, transform: 'translateY(8px)', offset: 0 }], { duration: 220, easing: 'cubic-bezier(.23,1,.32,1)' });
+        x.hidden = cache;
+      });
+      // tant que l'écran n'est pas rempli il n'y a rien à faire défiler : on ajoute une ligne
+      if (!tuiles.length || !tuiles[tuiles.length - 1].hidden || !l.clientHeight || l.scrollHeight - l.scrollTop - l.clientHeight > 80) return;
+      this._lignes++;
+    }
   }
 
   // Page « Chez moi » : la liste durable des produits toujours à la maison (liste de tâches HA, une ligne = un produit ; décochés dans les courses).
@@ -1994,7 +2013,7 @@ class RecettesCard extends HTMLElement {
     else if (act === 'vitesse') { const v = this._lecteur, i = VITESSES.indexOf(v.playbackRate); v.playbackRate = VITESSES[(i + 1) % VITESSES.length]; this._majCommandes(); }
     else if (act === 'p-semaine') this._semaine();
     else if (act === 'sem-prec' || act === 'sem-suiv') this._changerSemaine(act === 'sem-suiv' ? 1 : -1);
-    else if (act === 'p-recettes') this._liste();
+    else if (act === 'p-recettes') { this._lignes = 3; this._liste(); }
     else if (act === 'p-congel') this._congelo();
     else if (act === 'p-chez') this._chezmoi();
     else if (act === 'chez-saisie') this._chezAjouter();

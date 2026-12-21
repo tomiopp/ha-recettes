@@ -1503,3 +1503,15 @@ test('fiche : glisser ramène au planning avec ses jours, sans attendre le calen
   assert.strictEqual(sh.querySelectorAll('.zone .jour').length, 7);
 });
 
+
+test('bibliothèque : trois lignes d\'abord, les suivantes au défilement', async () => {
+  const m = monter(async () => ({ response: { recettes: BIBLIO } })); // jsdom rend la règle CSS telle quelle : comptée comme 3 colonnes
+  await attendre();
+  const sh = m.carte.shadowRoot, vues = () => sh.querySelectorAll('.grille .tuile:not([hidden])').length;
+  assert.strictEqual(vues(), 9);
+  const l = sh.querySelector('.liste'); // tailles simulées : on est près du bas tant qu'il y a moins de 5 tuiles
+  Object.defineProperty(l, 'clientHeight', { value: 500 });
+  Object.defineProperty(l, 'scrollHeight', { get: () => (vues() < 12 ? 500 : 900) });
+  l.dispatchEvent(new m.w.Event('scroll'));
+  assert.strictEqual(vues(), 12);
+});
