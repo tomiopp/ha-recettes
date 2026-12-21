@@ -118,8 +118,15 @@ def creneaux_libres(repas: list[dict], lundi: date, maintenant: datetime) -> lis
     ]
 
 
+def sans_exclues(recettes: list[dict], memoire: list[str]) -> list[dict]:
+    """Une ligne « Ne plus proposer « Nom » » écarte la recette pour de bon, sans compter sur l'IA."""
+    exclues = {m[1].casefold() for ligne in memoire if (m := re.match(r'\s*ne plus proposer\s*[«"]\s*(.+?)\s*[»"]', ligne, re.I))}
+    return [r for r in recettes if r["nom"].casefold() not in exclues]
+
+
 def consigne(recettes: list[dict], repas: list[dict], libres, lundi: date, aujourdhui: date,
-             convives: int, envies: list[str], texte: str, contexte: str = "", saisons: str = "", congeles: dict | None = None) -> str:
+             convives: int, envies: list[str], texte: str, contexte: str = "", saisons: str = "", congeles: dict | None = None,
+             memoire: list[str] | None = None) -> str:
     derniere = {}
     for r in repas:
         if r["id"] and r["jour"] < aujourdhui:
@@ -160,6 +167,7 @@ def consigne(recettes: list[dict], repas: list[dict], libres, lundi: date, aujou
            "(liste ci-dessous) ; c'est une préférence, jamais une interdiction. Quand c'est le cas, dis-le dans « raison ».",
            "Produits de saison :", produits] if produits else []),
         *(["Contexte de la famille :", contexte] if contexte else []),
+        *(["Mémoire de la famille (à respecter) :", "\n".join(f"- {x}" for x in memoire)[:FICHIER_MAX]] if memoire else []),
         "- « accompagnements » : pour un plat de type viande ou poisson, un (deux au plus) parmi les identifiants ou les noms ci-dessous ; "
         f"pour une soupe, un parmi : {', '.join(ACC_SOUPE)}. Liste vide pour tout le reste. Cuisine 974 : Riz et Grains.",
         "Accompagnements : " + "; ".join([f"{r['id']} {r['nom']}" for r in recettes if type_de(r) == "accompagnement"] + list(ACC_SIMPLES)),

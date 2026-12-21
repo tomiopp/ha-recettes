@@ -103,6 +103,14 @@ def test_accompagnements_et_congelateur():
     assert "Accompagnements : a1 a1; Riz" in texte and "Au congélateur" in texte
 
 
+def test_memoire():
+    rs = [{"id": "a", "nom": "Poulpe grillé", "tags": [], "ingredients": [{"court": "x"}]}, {"id": "b", "nom": "Riz", "tags": [], "ingredients": [{"court": "x"}]}]
+    memoire = ["Ne plus proposer « poulpe grillé »", "Elodie n'aime pas le céleri"]
+    assert [r["id"] for r in P.sans_exclues(rs, memoire)] == ["b"]
+    texte = P.consigne(rs, [], [], LUNDI, AVANT.date(), 3, [], "", memoire=memoire)
+    assert "- Elodie n'aime pas le céleri" in texte
+
+
 def test_fuseau_nouvelle_cuisson_et_idee_qui_double_une_recette():
     [r] = P.repas_du_calendrier([evt("2026-12-21T23:30:00+00:00")], datetime.fromisoformat("2026-12-21T00:00:00+01:00").tzinfo)
     assert (r["jour"], r["creneau"]) == (date(2026, 12, 22), "midi")

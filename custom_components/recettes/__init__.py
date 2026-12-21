@@ -180,19 +180,24 @@ def _reponse(identifiant: str, avertissement: str | None) -> dict:
     return {"id": identifiant, **({"avertissement": avertissement} if avertissement else {})}
 
 
-async def _congeles(hass: HomeAssistant, call: ServiceCall) -> dict[str, str]:
-    """Repas au congélateur : identifiant de recette -> article de la liste."""
-    if not (liste := call.data.get("congelateur")):
-        return {}
+async def _articles(hass: HomeAssistant, call: ServiceCall, champ: str) -> list[dict]:
+    """Articles à faire de la liste de tâches donnée dans l'appel ; vide si absente ou illisible."""
+    if not (liste := call.data.get(champ)):
+        return []
     try:
         lus = await hass.services.async_call(
             "todo", "get_items", {"entity_id": liste, "status": ["needs_action"]},
             blocking=True, context=call.context, return_response=True,
         )
-        articles = lus[liste]["items"]
-    except (HomeAssistantError, vol.Invalid, KeyError) as err:  # « Idées » marche sans le congélateur
-        _LOGGER.warning("Congélateur illisible : %r", err)
-        return {}
+        return lus[liste]["items"]
+    except (HomeAssistantError, vol.Invalid, KeyError) as err:  # « Idées » marche sans cette liste
+        _LOGGER.warning("Liste %s illisible : %r", champ, err)
+        return []
+
+
+async def _congeles(hass: HomeAssistant, call: ServiceCall) -> dict[str, str]:
+    """Repas au congélateur : identifiant de recette -> article de la liste."""
+    articles = await _articles(hass, call, "congelateur")
     return {m[1]: a["uid"] for a in articles if (m := re.search(r"recette:([0-9a-f]+)", a.get("description") or ""))}
 
 
@@ -235,11 +240,13 @@ async def _proposer(hass: HomeAssistant, call: ServiceCall) -> ServiceResponse:
     if not libres:
         return {"propositions": [], "libres": 0}
     congeles = await _congeles(hass, call)
+    memoire = [a["summary"] for a in await _articles(hass, call, "memoire")]
+    recettes = proposer.sans_exclues(recettes, memoire)
     contexte, saisons = await hass.async_add_executor_job(_fichiers_ia, hass.config.path("recettes_ia"))
     tache = {
         "task_name": "Repas de la semaine",
         "instructions": proposer.consigne(recettes, repas, libres, lundi, maintenant.date(),
-                                          data["convives"], data["envies"], data["texte"], contexte, saisons, congeles),
+                                          data["convives"], data["envies"], data["texte"], contexte, saisons, congeles, memoire),
         "structure": proposer.STRUCTURE,
     }
     if ia := data.get("ia"):
@@ -394,6 +401,7 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
                 vol.Optional("texte", default=""): vol.All(str, vol.Strip, vol.Length(max=300)),
                 vol.Optional("ia"): cv.entity_domain("ai_task"),
                 vol.Optional("congelateur"): cv.entity_domain("todo"),
+                vol.Optional("memoire"): cv.entity_domain("todo"),
             }
         ),
         supports_response=SupportsResponse.ONLY,

@@ -52,6 +52,8 @@ Photos et vidéos : adresses http(s) publiques seulement (les adresses du résea
 
 **Accompagnements** : sous une viande, un poisson ou une soupe, « + Accompagnement » ajoute jusqu'à deux à-côtés (un second évènement du calendrier, description `acc`), comptés dans les courses. « Idées » les propose aussi, et les repas du congélateur. La liste des noms simples se change avec l'option `accompagnements` de la carte.
 
+**Mémoire repas** : avec l'option `memoire: todo.memoire_repas` de la carte, chaque ligne de cette liste est donnée à l'IA (« Elodie n'aime pas le poulpe »). Après 3 refus d'une recette dans « Idées », la carte propose d'écrire « Ne plus proposer « Nom » » : la recette n'est alors plus proposée du tout.
+
 Au premier usage d'« Idées », deux fichiers texte sont créés dans `/config/recettes_ia/` ; modifiez-les librement, une mise à jour ne les réécrit pas.
 
 - `contexte.md` : la famille, la composition des repas, le sens des étiquettes.

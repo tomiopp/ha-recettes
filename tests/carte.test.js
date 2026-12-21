@@ -53,6 +53,30 @@ test('accompagnements : proposés pour une viande, comptés dans les courses, pa
   assert.deepStrictEqual(supprimes.sort(), ['1', '2']);
 });
 
+test('mémoire repas : 3 refus proposent de noter, rien écrit sans « Oui »', async () => {
+  const notes = [], envoyes = [];
+  const m = monter(async (d, s, data) => {
+    if (s === 'lister') return { response: { recettes: [RECETTE] } };
+    if (s === 'proposer') { envoyes.push(data); return { response: { libres: 1, propositions: [{ jour: '2026-12-28', creneau: 'soir', type: 'recette', id: 'abc', titre: RECETTE.nom, raison: '', alternatives: [] }] } }; }
+    if (s === 'add_item') notes.push(data.item);
+    return { response: {} };
+  }, { calendrier: 'calendar.repas', convives: 3, memoire: 'todo.memoire_repas' }, { callApi: async () => [] });
+  const sh = m.carte.shadowRoot, pause = () => new Promise((r) => setTimeout(r, 20));
+  await pause();
+  sh.querySelector('[data-act="p-semaine"]').click(); await pause();
+  for (let i = 0; i < 3; i++) {
+    sh.querySelector('[data-act="idees"]').click();
+    sh.querySelector('[data-act="proposer"]').click(); await pause();
+    assert.ok(!sh.querySelector('[data-act="memo-oui"]'));
+    sh.querySelector('[data-act="ecarter"]').click();
+  }
+  assert.strictEqual(envoyes[0].memoire, 'todo.memoire_repas');
+  assert.deepStrictEqual(notes, []);
+  sh.querySelector('[data-act="memo-oui"]').click(); await pause();
+  assert.deepStrictEqual(notes, ['Ne plus proposer « Bœuf carottes »']);
+  assert.ok(!sh.querySelector('[data-act="memo-oui"]'));
+});
+
 test('dureeEtape', () => {
   const { w } = monter(async () => ({ response: { recettes: [] } }));
   const d = w.__recettes.dureeEtape;

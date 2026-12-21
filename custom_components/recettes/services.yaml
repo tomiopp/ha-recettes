@@ -265,3 +265,7 @@ proposer:
       selector:
         entity:
           domain: todo
+    memoire:
+      selector:
+        entity:
+          domain: todo

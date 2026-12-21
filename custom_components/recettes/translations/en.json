@@ -283,6 +283,10 @@
         "congelateur": {
           "name": "Freezer list",
           "description": "To-do list of frozen meals, offered on busy evenings."
+        },
+        "memoire": {
+          "name": "Meal memory",
+          "description": "To-do list, one line per thing to remember about the family's tastes."
         }
       }
     },

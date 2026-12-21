@@ -108,6 +108,11 @@ const majuscule = (t) => t.charAt(0).toUpperCase() + t.slice(1);
 const ACCENT = '#FF9F0A';
 const VEILLE_MAX_MS = 30 * 60 * 1000;
 const CLE_SESSION = 'recettes-cuisine';
+// Mémoire repas : après 3 refus dans « Idées », la carte propose de noter « Ne plus proposer ».
+// shortcut: compteur gardé par appareil (localStorage), à mettre dans Home Assistant si plusieurs écrans servent à « Idées ».
+const CLE_REFUS = 'recettes-refus', SEUIL_REFUS = 3;
+const lireRefus = () => { try { return JSON.parse(localStorage.getItem(CLE_REFUS)) || {}; } catch (e) { return {}; } };
+const noterRefus = (id, n) => { const r = lireRefus(); if (n) r[id] = n; else delete r[id]; try { localStorage.setItem(CLE_REFUS, JSON.stringify(r)); } catch (e) { /* stockage plein ou interdit */ } };
 const ENVIES = { rapide: 'Rapide', facile: 'Facile', leger: 'Léger', reconfortant: 'Réconfortant' };
 
 // Durée la plus longue citée dans une étape (« 4 heures », « 4 h 30 », « 20 min », « 30 secondes ») -> secondes, ou null.
@@ -1271,7 +1276,7 @@ class RecettesCard extends HTMLElement {
 
   // ---- Idées : semaine proposée par l'IA ; rien n'est écrit avant « Poser dans le planning » ----
   _idees() {
-    this._envies = new Set(); this._prop = null; this._demande = null;
+    this._envies = new Set(); this._prop = null; this._demande = null; this._refuses = new Set(); // un refus au plus par recette et par ouverture
     this._modal('Idées pour la semaine', `
       <div class="puces">${Object.entries(ENVIES).map(([k, v]) => `<button class="pastille" data-act="envie" data-k="${k}" aria-pressed="false">${v}</button>`).join('')}</div>
       <div class="libre"><input class="cherche-m demande" type="text" maxlength="300" placeholder="Une envie ? « invités samedi soir »" aria-label="Demande libre" enterkeyhint="done"></div>
@@ -1283,7 +1288,7 @@ class RecettesCard extends HTMLElement {
     const jeton = this._demande = {}; // fenêtre fermée ou rouverte : la réponse est ignorée
     b.disabled = true; b.textContent = 'Recherche…';
     z.innerHTML = '<p class="attente" role="status">Je compose la semaine…</p>';
-    const data = { calendrier: this._c.calendrier, semaine: cleJour(this._lundi), convives: this._c.convives, envies: [...this._envies], texte: this._calque.querySelector('.demande').value.trim(), ...(this._c.congelateur ? { congelateur: this._c.congelateur } : {}), ...(this._c.ia ? { ia: this._c.ia } : {}) };
+    const data = { calendrier: this._c.calendrier, semaine: cleJour(this._lundi), convives: this._c.convives, envies: [...this._envies], texte: this._calque.querySelector('.demande').value.trim(), ...(this._c.congelateur ? { congelateur: this._c.congelateur } : {}), ...(this._c.memoire ? { memoire: this._c.memoire } : {}), ...(this._c.ia ? { ia: this._c.ia } : {}) };
     let rep;
     try { rep = (await this._hass.callService('recettes', 'proposer', data, undefined, false, true)).response; } catch (err) { rep = null; }
     if (this._demande !== jeton || !z.isConnected) return;
@@ -1303,7 +1308,8 @@ class RecettesCard extends HTMLElement {
 
   _majIdees() {
     const z = this._calque.querySelector('.resultat'), b = this._calque.querySelector('.pied .go'), ps = this._ideesValides();
-    z.innerHTML = `<div class="idees">${ps.map((p) => {
+    const refus = this._c.memoire ? lireRefus() : {}, lassees = this._recettes.filter((r) => refus[r.id] >= SEUIL_REFUS);
+    z.innerHTML = `<div class="idees">${lassees.map((r) => `<div class="idee lassee"><span class="txt"><b>${esc(r.nom)}</b><span>Écartée ${refus[r.id]} fois. Ne plus la proposer ?</span></span><button class="pastille" data-act="memo-oui" data-id="${esc(r.id)}">Oui, le noter</button><button class="pastille" data-act="memo-non" data-id="${esc(r.id)}">Non</button></div>`).join('')}${ps.map((p) => {
       const r = p.id && this._recettes.find((x) => x.id === p.id), d = jourDe(p.jour), n = this._prop.indexOf(p);
       return `<div class="idee"><span class="quand">${majuscule(i18nJour(d)).slice(0, 3)}. ${d.getDate()} · ${CRENEAUX[p.creneau][2]}</span>${r && r.photo ? `<span class="vign" style="background-image:url('${r.photo}')"></span>` : '<span class="vign"></span>'}<span class="txt"><b>${p.type === 'idee' ? 'Idée : ' : ''}${esc(p.titre)}</b><span>${esc([(p.accompagnements || []).length && `Avec : ${p.accompagnements.map((a) => a.titre).join(', ')}`, p.congele && 'Du congélateur', p.raison].filter(Boolean).join(' · '))}</span></span>`
         + `${p.alternatives.length ? `<button class="pastille" data-act="changer" data-n="${n}">Changer</button>` : ''}<button class="pastille rond" data-act="ecarter" data-n="${n}" aria-label="Retirer ${esc(p.titre)}">${svg(I.fermer, 18, 2.4)}</button></div>`;
@@ -1317,11 +1323,31 @@ class RecettesCard extends HTMLElement {
     const p = this._prop[n], pris = new Set(this._ideesValides().filter((x) => x !== p && x.type === 'recette').map((x) => x.id));
     const i = p.alternatives.findIndex((a) => !pris.has(a) && this._recettes.some((r) => r.id === a));
     if (i < 0) return;
+    this._refuser(p);
     const [rid] = p.alternatives.splice(i, 1);
     if (p.type === 'recette') p.alternatives.push(p.id);
     Object.assign(p, { type: 'recette', id: rid, titre: this._recettes.find((r) => r.id === rid).nom, raison: '' });
     delete p.source; delete p.congele; delete p.accompagnements; // ils allaient avec l'ancien plat
     this._majIdees();
+  }
+
+  _refuser(p) {
+    if (!this._c.memoire || p.type !== 'recette' || this._refuses.has(p.id)) return;
+    this._refuses.add(p.id); noterRefus(p.id, (lireRefus()[p.id] || 0) + 1);
+  }
+
+  // Réponse à « Ne plus la proposer ? » : rien n'est écrit sans le « Oui ».
+  async _memoriser(id, oui) {
+    const r = this._recettes.find((x) => x.id === id), n = lireRefus()[id]; if (!r || !n) return; // double toucher
+    noterRefus(id, 0);
+    if (oui) {
+      try {
+        await this._hass.callService('todo', 'add_item', { item: `Ne plus proposer « ${r.nom} »` }, { entity_id: this._c.memoire });
+        for (const p of this._prop || []) p.alternatives = p.alternatives.filter((a) => a !== id);
+        this._message('Noté dans la mémoire repas.');
+      } catch (err) { noterRefus(id, n); this._message('La mémoire repas ne répond pas.'); }
+    }
+    if (this._prop) this._majIdees();
   }
 
   async _poserIdees() {
@@ -1339,6 +1365,7 @@ class RecettesCard extends HTMLElement {
         if (occupes.has(`${p.jour} ${p.creneau}`)) { pris++; continue; }
         // Pas de restes sans leur plat (retiré entre-temps, ou pas posé).
         if (p.type === 'restes' && !cuisines.some((c) => c.id === p.id && (jourDe(p.jour) - jourDe(c.jour)) / 86400000 <= 3.5 && (c.jour < p.jour || (c.jour === p.jour && c.creneau === 'midi' && p.creneau === 'soir')))) continue;
+        if (p.type === 'recette') noterRefus(p.id, 0); // acceptée : le compte repart de zéro
         try { await this._creer(p.jour, p.creneau, p.titre, p.id ? `${p.type}:${p.id}${p.congele ? ' congele' : p.type === 'recette' ? this._suffixe(p.parts) : ''}` : ''); ok++; } catch (err) { continue; }
         for (const a of p.accompagnements || []) await this._creer(p.jour, p.creneau, a.titre, a.id ? `acc recette:${a.id}${this._suffixe(this._c.convives)}` : 'acc').catch(() => this._message(`Accompagnement non ajouté : ${a.titre}`));
         if (p.congele) await this._hass.callService('todo', 'remove_item', { item: p.congele }, { entity_id: this._c.congelateur }).catch(() => this._message('Repas posé, mais encore sur la liste du congélateur.'));
@@ -2093,7 +2120,8 @@ class RecettesCard extends HTMLElement {
     else if (act === 'envie') { const k = b.dataset.k; this._envies.has(k) ? this._envies.delete(k) : this._envies.add(k); b.setAttribute('aria-pressed', String(this._envies.has(k))); }
     else if (act === 'proposer') this._proposer();
     else if (act === 'changer') this._changer(+b.dataset.n);
-    else if (act === 'ecarter') { this._prop.splice(+b.dataset.n, 1); this._majIdees(); }
+    else if (act === 'ecarter') { this._refuser(this._prop[+b.dataset.n]); this._prop.splice(+b.dataset.n, 1); this._majIdees(); }
+    else if (act === 'memo-oui' || act === 'memo-non') this._memoriser(b.dataset.id, act === 'memo-oui');
     else if (act === 'poser-idees') this._poserIdees();
     else if (act === 'poser-ici') { const d = jourDe(b.dataset.jour), quand = `${b.dataset.jour === cleJour(new Date()) ? "aujourd'hui" : i18nJour(d) + ' ' + d.getDate()} ${CRENEAUX[b.dataset.cr][2].toLowerCase()}`; this._poser(b.dataset.jour, b.dataset.cr, r.nom, 'recette:' + r.id + this._suffixe(this._n)).then((ok) => ok && this._message(`Ajouté au planning : ${quand}`)); }
     else if (act === 'annuler-retrait') this._annulerRetrait();

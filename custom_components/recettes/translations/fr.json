@@ -283,6 +283,10 @@
         "congelateur": {
           "name": "Liste du congélateur",
           "description": "Liste de tâches des repas congelés, proposés en priorité les soirs chargés."
+        },
+        "memoire": {
+          "name": "Mémoire repas",
+          "description": "Liste de tâches : une ligne par chose à retenir sur les goûts de la famille."
         }
       }
     },
