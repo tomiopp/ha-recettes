@@ -497,13 +497,27 @@ class RecettesCard extends HTMLElement {
       const d = Math.max(0, dy);
       g.el.style.transform = `translateY(${d}px) scale(${1 - Math.min(d / 800, 1) * 0.12})`;
     }, { passive: false });
-    this._page.addEventListener('touchend', () => {
+    this._page.addEventListener('touchend', (e) => {
       const g = this._bas; if (!g || !g.el) { this._bas = null; return; }
-      if (this._vue === 'fiche' && g.v > -0.3 && (g.dy > 160 || (g.v > 0.5 && g.dy > 40))) { this._bas = null; this._retour(); } else this._revenir();
+      if (e.timeStamp - g.t > 100) g.v = 0; // doigt arrêté avant de lâcher : plus de coup sec
+      if (this._vue === 'fiche' && g.v > -0.3 && (g.dy > 160 || (g.v > 0.5 && g.dy > 40))) this._sortir(); else this._revenir();
     });
     this._page.addEventListener('touchcancel', () => this._revenir());
     this._majSoir();
     this._charger();
+  }
+
+  // La fiche finit de sortir par le bas pendant que la page d'avant se charge.
+  _sortir() {
+    const el = this._bas.el, de = el.style.transform; this._bas = null;
+    let sortie;
+    const retour = new Promise((fini) => { sortie = fini; });
+    this._retour(retour); // d'abord : la photo part de là où le doigt l'a laissée
+    this._vue = 'sortie'; // un second glissement ne relance rien
+    if (!el.animate || sansMouvement()) return sortie();
+    el.style.transform = 'translateY(100%) scale(.88)';
+    el.animate([{ transform: de, offset: 0 }], { duration: 250, easing: 'cubic-bezier(.32,.72,0,1)' });
+    setTimeout(sortie, 250); // pas « onfinish » : un navigateur qui ralentit l'animation retiendrait la page
   }
 
   // Geste abandonné : la fiche reprend sa place en douceur.
@@ -544,10 +558,10 @@ class RecettesCard extends HTMLElement {
     } catch (e) { this._message((e && e.message) || 'Photo non enregistrée.'); }
   }
 
-  async _charger() {
+  async _charger(attente) {
     if (!this._recettes) this._afficher(`<div class="centre">Chargement des recettes…</div>`);
     try {
-      await this._lire();
+      await Promise.all([this._lire(), attente]);
     } catch (err) {
       this._recettes = null;
       this._afficher(`<div class="centre"><b style="color:var(--t);font-size:22px">Recettes indisponibles</b><span>Le module Recettes ne répond pas.</span><button class="pastille verre" data-act="recharger">${svg(I.rafraichir)}Réessayer</button></div>`);
@@ -692,10 +706,10 @@ class RecettesCard extends HTMLElement {
     this._voler(f, media);
   }
 
-  async _retour() {
+  async _retour(attente) {
     const r = this._r, media = this._root.querySelector('.media');
     const f = r && r.photo && media && this._fantome(r.photo, this._zone(media));
-    try { await this._charger(); } catch (err) { if (f) f.remove(); throw err; }
+    try { await this._charger(attente); } catch (err) { if (f) f.remove(); throw err; }
     const liste = this._root.querySelector('.liste'); if (liste) liste.scrollTop = this._defil || 0; // la tuile revient sous le doigt
     if (!f) return;
     const tuile = r && this._root.querySelectorAll(`[data-act="fiche"][data-id="${r.id}"]`)[Math.max(0, this._rang)];

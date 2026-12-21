@@ -1446,11 +1446,11 @@ test('fiche : la page suit le doigt, se ferme assez loin ou d’un coup sec, rev
   sh.querySelector('[data-act="fiche"]').click();
   const h = () => sh.querySelector('h1'), W = sh.ownerDocument.defaultView, ecran = () => h().closest('.ecran');
   const ev = (type, x, y, ms) => { const e = new W.Event(type, { bubbles: true, composed: true, cancelable: true }), p = [{ clientX: x, clientY: y }]; Object.defineProperties(e, { touches: { value: p }, changedTouches: { value: p }, timeStamp: { value: ms } }); h().dispatchEvent(e); return e; };
-  const glisser = async (points) => { // [dx, dy, ms]
+  const glisser = async (points, pause = 10) => { // [dx, dy, ms], puis attente avant de lâcher
     ev('touchstart', 600, 100, 0);
     for (const [dx, dy, ms] of points) ev('touchmove', 600 + dx, 100 + dy, ms);
     const suivi = ecran().style.transform;
-    ev('touchend', 600, 100, 9999);
+    ev('touchend', 600, 100, points[points.length - 1][2] + pause);
     await attendre(); await attendre();
     return suivi;
   };
@@ -1460,6 +1460,8 @@ test('fiche : la page suit le doigt, se ferme assez loin ou d’un coup sec, rev
   await glisser([[0, 250, 300], [0, 200, 350]]); // ramené d'un coup vers le haut
   assert.ok(sh.querySelector('.droite'), 'la fiche reste ouverte');
   assert.strictEqual(ecran().style.transform, '');
+  await glisser([[0, 20, 20], [0, 80, 60]], 400); // doigt arrêté avant de lâcher : pas un coup sec
+  assert.ok(sh.querySelector('.droite'));
   await glisser([[0, 20, 20], [0, 80, 60]]); // coup sec, court
   assert.strictEqual(sh.querySelector('.droite'), null);
   sh.querySelector('[data-act="fiche"]').click();
