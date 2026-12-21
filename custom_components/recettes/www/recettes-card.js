@@ -87,7 +87,7 @@ const AVATARS = {
 const TRIS = { az: ['A → Z', '🔤'], recent: ['Récentes', '🆕'], rapide: ['Plus rapides', '⚡'], oublie: ['Pas faites depuis longtemps', '🕰️', 'Oubliées'] }; // 3e : libellé court du bouton
 const tempsTotal = (r) => (r.preparation_min || 0) + (r.cuisson_min || 0);
 // Éléments qui s'éclairent sous le doigt.
-const ECLAIRES = '.pastille:not(span), .pages button, .filtres button, .go, .fermer-m, .nav button, .onglets button, .retirer, .grille-creneaux button, .acc button, .acc-plus, .envoi, .libre input, .m-champ, .parts button, .dock button, .min-carte button';
+const ECLAIRES = '.pastille:not(span), .pages button, .filtres button, .go, .fermer-m, .nav button, .onglets button, .retirer, .grille-creneaux button, .acc button, .acc-plus, .envoi, .question, .libre input, .m-champ, .parts button, .dock button, .min-carte button';
 const CRENEAUX = { midi: [12, 0, 'Midi'], soir: [19, 30, 'Soir'] };
 // Accompagnement : un évènement de plus dans la même case, description « acc » ou « acc recette:<id> parts:N ».
 const AVEC_ACC = ['viande', 'poisson', 'soupe'], ACC_MAX = 2;
@@ -189,7 +189,7 @@ h1{margin:0;font-size:46px;line-height:1.05;font-weight:800;letter-spacing:-.02e
 .rangs{gap:8px}.rangs .pastille{padding:0 12px;gap:6px}.rangs .deroule>button .ic{width:24px;font-size:19px}.rangs .deroule>button .ic img{width:26px;height:26px}
 .rangs .raz{color:var(--t2);width:44px;padding:0;justify-content:center;font-size:20px}.rangs .raz[hidden]{display:none}
 .compte{margin:6px 0 0;font-size:17px;color:var(--t2)}
-.outils{display:flex;align-items:flex-start;gap:8px}.outils>.pastille{margin-top:4px}.tete h1,.tete .pastille,.pages button{white-space:nowrap}.tete h1{overflow:hidden;text-overflow:ellipsis}
+.outils{display:flex;align-items:flex-start;gap:8px}.outils>.pastille,.outils>.deroule.agent{margin-top:4px}.tete h1,.tete .pastille,.pages button{white-space:nowrap}.tete h1{overflow:hidden;text-overflow:ellipsis}
 .cherche{width:300px;padding:0 0 0 16px}.cherche label{flex:1;min-width:0;height:100%;display:flex;align-items:center;gap:8px;cursor:text}.cherche:focus-within{box-shadow:inset 0 0 0 2px var(--acc)}
 .cherche input{flex:1;min-width:0;height:100%;border:0;background:transparent;font:inherit;font-size:16px;font-weight:500;color:var(--t);outline:none}
 .cherche input::placeholder{color:var(--t3)}.cherche input::-webkit-search-cancel-button{display:none}
@@ -329,6 +329,7 @@ h1{margin:0;font-size:46px;line-height:1.05;font-weight:800;letter-spacing:-.02e
 .msg{margin:0;max-width:86%;align-self:flex-start;padding:10px 14px;border-radius:20px 20px 20px 6px;background:#fff;font-size:16px;line-height:1.45;white-space:pre-wrap;overflow-wrap:anywhere}.msg.moi{align-self:flex-end;border-radius:20px 20px 6px 20px;background:var(--t);color:#fff}
 .attend{display:flex;gap:5px;padding:16px}.attend i{width:8px;height:8px;border-radius:50%;background:var(--t3);animation:points 1s ease-in-out infinite}.attend i:nth-child(2){animation-delay:.15s}.attend i:nth-child(3){animation-delay:.3s}
 @keyframes points{0%,60%,100%{opacity:.35;transform:none}30%{opacity:1;transform:translateY(-5px)}}
+.question{align-self:flex-start;flex:none;min-height:44px;padding:0 16px;border-radius:22px;border:1px solid rgba(0,0,0,.14);background:#fff;font:inherit;font-size:15px;font-weight:600;color:var(--t)}
 .saisie{display:flex;gap:8px}.saisie input{flex:1;min-width:0;height:48px;border-radius:24px;border:1px solid rgba(0,0,0,.14);padding:0 18px;font:inherit;font-size:16px;color:var(--t);background:#fff;outline:none}.saisie input:focus{box-shadow:inset 0 0 0 2px var(--acc)}.envoi{width:48px;height:48px;flex:none;border:0;border-radius:50%;display:flex;align-items:center;justify-content:center;background:var(--t);color:#fff}
 @media (prefers-reduced-motion:reduce){.attend i{animation:none;opacity:.7}}
 .pied{display:flex;align-items:center;gap:12px}.pied .go{flex:none;padding:0 28px}.pied .info{flex:1;font-size:15px;color:var(--t2)}
@@ -1274,7 +1275,7 @@ class RecettesCard extends HTMLElement {
 
   // ---- Agent IA : conversation avec l'agent de l'option `agent`, gardée tant que la carte reste ouverte ----
   _agent() {
-    return `<div class="deroule agent"><button class="pastille" data-act="menu" aria-expanded="false">${svg(I.agent, 22, 1.8)}Agent IA</button><div class="chat" role="group" aria-label="Conversation avec l'agent" hidden><div class="fil" role="log">${this._fil()}</div><div class="saisie"><input class="demande" type="text" maxlength="300" placeholder="Écris ton message…" aria-label="Message à l'agent" enterkeyhint="send"><button class="envoi" data-act="demander" aria-label="Envoyer">${svg(I.envoi, 22, 2.4)}</button></div></div></div>`;
+    return `<div class="deroule agent"><button class="pastille" data-act="menu" aria-expanded="false">${svg(I.agent, 22, 1.8)}Agent IA</button><div class="chat" role="group" aria-label="Conversation avec l'agent" hidden><div class="fil" role="log">${this._fil()}</div><button class="question" data-act="question">On mange quoi cette semaine ?</button><div class="saisie"><input class="demande" type="text" maxlength="300" placeholder="Écris ton message…" aria-label="Message à l'agent" enterkeyhint="send"><button class="envoi" data-act="demander" aria-label="Envoyer">${svg(I.envoi, 22, 2.4)}</button></div></div></div>`;
   }
 
   _fil() {
@@ -1303,10 +1304,10 @@ class RecettesCard extends HTMLElement {
     chat.style.transformOrigin = dec && b.offsetWidth < w ? `${-dec / (1 - b.offsetWidth / w)}px top` : 'top left';
   }
 
-  async _demander() {
-    const champ = this._root.querySelector('.demande'), text = champ && champ.value.trim();
+  async _demander(question) {
+    const champ = this._root.querySelector('.demande'), text = question || (champ && champ.value.trim());
     if (!text || this._attend) return;
-    champ.value = '';
+    if (!question) champ.value = ''; // la question toute faite laisse le brouillon en place
     (this._chat = this._chat || []).push({ moi: true, texte: text });
     this._attend = true; this._majChat();
     let texte = null;
@@ -2060,6 +2061,7 @@ class RecettesCard extends HTMLElement {
     else if (act === 'recette-suppr') this._supprimerRecette(b.dataset.id);
     else if (act === 'plan-sem') this._changerPlanSem(+b.dataset.d);
     else if (act === 'demander') this._demander();
+    else if (act === 'question') this._demander(b.textContent);
     else if (act === 'poser-ici') { const d = jourDe(b.dataset.jour), quand = `${b.dataset.jour === cleJour(new Date()) ? "aujourd'hui" : i18nJour(d) + ' ' + d.getDate()} ${CRENEAUX[b.dataset.cr][2].toLowerCase()}`; this._poser(b.dataset.jour, b.dataset.cr, r.nom, 'recette:' + r.id + this._suffixe(this._n)).then((ok) => ok && this._message(`Ajouté au planning : ${quand}`)); }
     else if (act === 'annuler-retrait') this._annulerRetrait();
     else if (act === 'retirer') {
