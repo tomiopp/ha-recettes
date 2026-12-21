@@ -138,6 +138,7 @@ const VITESSES = [1, 1.5, 2];
 const APPUI_LONG_MS = 350; // avant de soulever un repas ; un doigt qui bouge plus tôt fait défiler ou change de page
 // Mascotte du bouton « Agent IA » : deux rendus 3D (Wobnimo) superposés, seuls les yeux changent.
 const RATON = '<span class="raton"><img src="/recettes_static/raton.webp" alt=""><img class="yeux" src="/recettes_static/raton-or.webp" alt=""></span>';
+const herbert = (texte) => `<p class="msg ia"><b>Herbert</b><span>${esc(texte)}</span></p>`;
 const sansMouvement = () => !!window.matchMedia && window.matchMedia('(prefers-reduced-motion:reduce)').matches;
 const I = {
   poubelle: '<path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3"/>',
@@ -324,12 +325,12 @@ h1{margin:0;font-size:46px;line-height:1.05;font-weight:800;letter-spacing:-.02e
 .article input{width:24px;height:24px;flex:none;accent-color:var(--t)}
 .article .n{font-size:17px;font-weight:700}.article .d{font-size:14px;color:var(--t2);margin-left:auto;text-align:right}
 .article.deja{opacity:.6;cursor:default}.article em{font-style:normal;font-size:13px;font-weight:600;color:var(--t3)}
-.outils{position:relative;z-index:4}.deroule.agent>button{width:52px;height:52px;padding:0;border-radius:26px;justify-content:center}.raton{display:grid;width:52px;height:52px}.raton img{grid-area:1/1;width:100%;height:100%}
+.outils{position:relative;z-index:4}.deroule.agent>button{width:52px;height:52px;padding:0;border-radius:26px;justify-content:center;background:none;box-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none}.raton{display:grid;width:52px;height:52px}.raton img{grid-area:1/1;width:100%;height:100%}
 .yeux{animation:dore 4s ease-in-out infinite}@keyframes dore{0%,30%,100%{opacity:0}55%,75%{opacity:1}}
 @media (prefers-reduced-motion:reduce){.yeux{animation:none;opacity:0}}
 .chat{position:absolute;top:calc(100% + 8px);left:0;height:min(560px,calc(100vh - 150px));display:flex;flex-direction:column;gap:10px;padding:12px;border-radius:26px;background:var(--verre-fort);-webkit-backdrop-filter:var(--flou);backdrop-filter:var(--flou);box-shadow:var(--bord),0 18px 48px rgba(31,38,68,.22);text-align:left}.chat[hidden]{display:none}
 .fil{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;display:flex;flex-direction:column;gap:8px}
-.msg{margin:0;max-width:86%;align-self:flex-start;padding:10px 14px;border-radius:20px 20px 20px 6px;background:#fff;font-size:16px;line-height:1.45;white-space:pre-wrap;overflow-wrap:anywhere}.msg.moi{align-self:flex-end;border-radius:20px 20px 6px 20px;background:var(--t);color:#fff}
+.msg{margin:0;max-width:86%;align-self:flex-start;padding:10px 14px;border-radius:20px 20px 20px 6px;background:#fff;font-size:16px;line-height:1.45;white-space:pre-wrap;overflow-wrap:anywhere}.msg b{display:block;font-size:13px;color:var(--t2)}.msg.moi{align-self:flex-end;border-radius:20px 20px 6px 20px;background:var(--t);color:#fff}
 .attend{display:flex;gap:5px;padding:16px}.attend i{width:8px;height:8px;border-radius:50%;background:var(--t3);animation:points 1s ease-in-out infinite}.attend i:nth-child(2){animation-delay:.15s}.attend i:nth-child(3){animation-delay:.3s}
 @keyframes points{0%,60%,100%{opacity:.35;transform:none}30%{opacity:1;transform:translateY(-5px)}}
 .question{align-self:flex-start;flex:none;min-height:44px;padding:0 16px;border-radius:22px;border:1px solid rgba(0,0,0,.14);background:#fff;font:inherit;font-size:15px;font-weight:600;color:var(--t)}
@@ -1278,18 +1279,18 @@ class RecettesCard extends HTMLElement {
 
   // ---- Agent IA : conversation avec l'agent de l'option `agent`, gardée tant que la carte reste ouverte ----
   _agent() {
-    return `<div class="deroule agent"><button class="pastille" data-act="menu" aria-expanded="false" aria-label="Agent IA">${RATON}</button><div class="chat" role="group" aria-label="Conversation avec l'agent" hidden><div class="fil" role="log">${this._fil()}</div><button class="question" data-act="question">On mange quoi cette semaine ?</button><div class="saisie"><input class="demande" type="text" maxlength="300" placeholder="Écris ton message…" aria-label="Message à l'agent" enterkeyhint="send"><button class="envoi" data-act="demander" aria-label="Envoyer">${svg(I.envoi, 22, 2.4)}</button></div></div></div>`;
+    return `<div class="deroule agent"><button class="pastille" data-act="menu" aria-expanded="false" aria-label="Agent IA">${RATON}</button><div class="chat" role="group" aria-label="Conversation avec Herbert" hidden><div class="fil" role="log">${this._fil()}</div><button class="question" data-act="question">On mange quoi cette semaine ?</button><div class="saisie"><input class="demande" type="text" maxlength="300" placeholder="Écris à Herbert…" aria-label="Message à Herbert" enterkeyhint="send"><button class="envoi" data-act="demander" aria-label="Envoyer">${svg(I.envoi, 22, 2.4)}</button></div></div></div>`;
   }
 
   _fil() {
-    const bulles = (this._chat || []).map((m) => `<p class="msg ${m.moi ? 'moi' : 'ia'}">${esc(m.texte)}</p>`).join('');
-    return (bulles || '<p class="msg ia">Qu\u2019est-ce qu\u2019on mange ? Demande-moi.</p>') + (this._attend ? '<p class="msg ia attend" role="status" aria-label="L\u2019agent réfléchit"><i></i><i></i><i></i></p>' : '');
+    const bulles = (this._chat || []).map((m) => (m.moi ? `<p class="msg moi"><span>${esc(m.texte)}</span></p>` : herbert(m.texte))).join('');
+    return (bulles || herbert('Qu\u2019est-ce qu\u2019on mange ? Demande-moi.')) + (this._attend ? '<p class="msg ia attend" role="status" aria-label="Herbert réfléchit"><i></i><i></i><i></i></p>' : '');
   }
 
   _majChat(taper) {
     const fil = this._root.querySelector('.fil'); if (!fil) return;
     fil.innerHTML = this._fil();
-    const bulle = taper && fil.lastElementChild, texte = bulle && bulle.textContent;
+    const bulle = taper && fil.lastElementChild.querySelector('span'), texte = bulle && bulle.textContent;
     if (bulle && bulle.animate && !sansMouvement()) { // frappe en direct, une seconde et demie au plus
       let n = 0;
       const pas = Math.max(2, Math.ceil(texte.length / 90));

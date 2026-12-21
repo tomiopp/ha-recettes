@@ -552,7 +552,7 @@ test('agent IA : bulles, attente, conversation gardée, erreur lisible et messag
   await attendre(); await attendre();
   const sh = m.carte.shadowRoot, clic = async (sel) => { sh.querySelector(sel).click(); await attendre(); await attendre(); };
   await clic('[data-act="p-semaine"]');
-  const chat = sh.querySelector('.chat'), bulles = () => [...sh.querySelectorAll('.msg')].slice(-2).map((x) => x.textContent);
+  const chat = sh.querySelector('.chat'), bulles = () => [...sh.querySelectorAll('.msg span')].slice(-2).map((x) => x.textContent);
   assert.ok(chat.hidden);
   await clic('.agent > [data-act="menu"]');
   assert.ok(!chat.hidden);
@@ -562,6 +562,7 @@ test('agent IA : bulles, attente, conversation gardée, erreur lisible et messag
   repondre('action_done', 'Un <cabillaud> ?\n* **Lundi** : curry'); await attendre(); await attendre();
   await new Promise((r) => setTimeout(r, 300)); // frappe terminée
   assert.ok(!sh.querySelector('.attend'));
+  assert.strictEqual(sh.querySelector('.fil .msg:last-child b').textContent, 'Herbert');
   assert.deepStrictEqual(bulles(), ['du poisson', 'Un <cabillaud> ?\n• Lundi : curry']);
   champ.value = 'oui'; await clic('[data-act="demander"]');
   repondre('error', 'Sorry, 503'); await attendre(); await attendre();

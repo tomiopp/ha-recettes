@@ -48,7 +48,7 @@ Règles de goût exprimées par l'utilisateur. Chaque commentaire garde la date 
   Pourquoi (supposé) : conflit avec le déplacement des repas ou avec les gestes de Kiosk Satellite.
   <!-- 2026-12-17 : « ne fait pas du tout la 3 » -->
 
-- **« Agent IA » déplie une messagerie depuis son bouton, avec l'animation des listes de filtres (pas `_modal`). Trois points pendant l'attente, puis la réponse s'écrit en direct.** Exception à la règle des fenêtres.
+- **« Agent IA » déplie une messagerie depuis son bouton, avec l'animation des listes de filtres (pas `_modal`). Trois points pendant l'attente, puis la réponse s'écrit en direct.** Exception à la règle des fenêtres. Son bouton est la tête du raton laveur « Herbert », sans bulle de verre derrière, et chacune de ses réponses est signée « Herbert ».
   <!-- 2026-12-21 : « appuyer dessus devoile une fenetre de conversation […] meme animation […] que mon animation des boutons saison, cuisine » ; « anime rapidement le texte comme si l'ia taper au clavier » -->
 
 ## Mise en page
