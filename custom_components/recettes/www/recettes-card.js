@@ -513,7 +513,7 @@ class RecettesCard extends HTMLElement {
   // La page d'avant s'affiche aussitôt ; la fiche, posée par-dessus, finit de sortir à la vitesse du doigt.
   _sortir() {
     const g = this._bas, el = g.el, de = el.style.transform; this._bas = null;
-    this._retour(true); // la photo part de là où le doigt l'a laissée
+    this._retour(); // la photo part de là où le doigt l'a laissée
     if (!el.animate || sansMouvement()) return;
     const media = el.querySelector('.media');
     if (media && this._page.querySelector(':scope>.envol')) media.style.visibility = 'hidden'; // la photo est déjà en vol
@@ -711,11 +711,15 @@ class RecettesCard extends HTMLElement {
     this._voler(f, media);
   }
 
-  async _retour(immediat) {
+  async _retour() {
     const r = this._r, media = this._root.querySelector('.media');
     const f = r && r.photo && media && this._fantome(r.photo, this._zone(media));
-    if (immediat && this._recettes) { // ce que la tablette connaît déjà, actualisé ensuite
-      if (this._origine === 'liste' || !this._c.calendrier) { this._liste(); this._lire().then(() => this._majGrille(), () => {}); } else this._semaine(true);
+    if (this._recettes) { // la page d'avant aussitôt, déjà en place : seule la photo (ou la fiche) bouge
+      if (this._origine === 'liste' || !this._c.calendrier) {
+        this._liste(true);
+        const avant = JSON.stringify(this._recettes);
+        this._lire().then(() => { if (JSON.stringify(this._recettes) !== avant) this._majGrille(); }, () => {});
+      } else this._semaine(true, true);
     } else try { await this._charger(); } catch (err) { if (f) f.remove(); throw err; }
     const liste = this._root.querySelector('.liste'); if (liste) liste.scrollTop = this._defil || 0; // la tuile revient sous le doigt
     if (!f) return;
@@ -834,7 +838,7 @@ class RecettesCard extends HTMLElement {
     this._historique = h; this._majGrille();
   }
 
-  _liste() {
+  _liste(fixe) {
     this._vue = 'liste'; this._origine = 'liste'; this._eveil(false);
     const rs = this._recettes;
     if (!rs.length) return this._afficher(`<div class="centre"><b style="color:var(--t);font-size:22px">Aucune recette</b><span>Les recettes ajoutées apparaîtront ici.</span></div>`);
@@ -848,7 +852,7 @@ class RecettesCard extends HTMLElement {
       ${filtres}<div class="grille"></div></div>`);
     this._majGrille();
     if (filtres && this._triActif() === 'oublie') this._chargerHistorique();
-    this._apparaitre('.rangs, .tuile, .grille .vide');
+    if (!fixe) this._apparaitre('.rangs, .tuile, .grille .vide');
   }
 
   // Une liste déroulante : un bouton (choix en cours) et ses options, masquées.
@@ -862,7 +866,7 @@ class RecettesCard extends HTMLElement {
       const [b, liste] = x.children, etait = b.getAttribute('aria-expanded') === 'true', ouvrir = x === d && !etait;
       if (!ouvrir && !etait) return;
       b.setAttribute('aria-expanded', String(ouvrir));
-      const anime = !!b.animate && !sansMouvement(), easing = 'cubic-bezier(.23,1,.32,1)', n = liste.children.length;
+      const anime = !!b.animate && !sansMouvement(), easing = 'cubic-bezier(.23,1,.32,1)';
       if (liste.getAnimations) liste.getAnimations().forEach((a) => a.cancel()); // rouverte pendant sa fermeture
       liste.style.pointerEvents = ouvrir ? '' : 'none';
       if (!ouvrir && anime) { liste.animate([{ opacity: 0 }], { duration: 120, easing, fill: 'forwards' }).onfinish = () => { liste.hidden = true; }; return; }
@@ -870,7 +874,6 @@ class RecettesCard extends HTMLElement {
       if (!ouvrir || !anime) return;
       b.animate([{ transform: 'scale(.94)', offset: 0 }], { duration: 200, easing });
       liste.animate([{ opacity: 0, transform: 'scale(.96)', offset: 0 }], { duration: 160, easing });
-      [...liste.children].forEach((o, i) => o.animate([{ opacity: 0, transform: 'translateY(-10px)', offset: 0 }], { duration: 120, delay: i * 130 / Math.max(1, n - 1), easing, fill: 'backwards' })); // 250 ms en tout
     });
   }
 
@@ -990,7 +993,7 @@ class RecettesCard extends HTMLElement {
   }
 
   // Ouvre sur la semaine prochaine (lundi → dimanche) ; `garder` : retour d'une fiche, on reste sur la semaine regardée.
-  async _semaine(garder) {
+  async _semaine(garder, immediat) {
     this._vue = 'semaine'; this._origine = 'semaine'; this._eveil(false);
     if (!garder || !this._lundi) { this._lundi = lundiDe(new Date()); this._lundi.setDate(this._lundi.getDate() + 7); }
     this._afficher(`<div class="semaine">
@@ -998,13 +1001,15 @@ class RecettesCard extends HTMLElement {
         <div class="outils">${this._c.convives ? '<button class="pastille" data-act="idees">Idées</button>' : ''}${this._c.liste_courses ? `<button class="pastille" data-act="courses-semaine" aria-label="Courses de la semaine">${svg(I.panier)}Courses</button>` : ''}</div></div>
       <div class="jours"></div></div>`);
     this._majEntete();
+    const deja = immediat && this._repas; // retour d'une fiche : les repas connus sont là aussitôt, sans nouvelle apparition
+    if (deja) this._majSemaine();
     this._relu = Date.now();
     try { await this._chargerSemaine(); } catch (err) {
       const j = this._root.querySelector('.jours'); if (j) j.outerHTML = `<div class="centre" style="position:static;flex:1"><b style="color:var(--t);font-size:20px">Planning indisponible</b><span>Le calendrier ${esc(this._c.calendrier)} ne répond pas.</span><button class="pastille verre" data-act="p-semaine">${svg(I.rafraichir)}Réessayer</button></div>`;
       return;
     }
     this._majSemaine();
-    this._apparaitre('.jour');
+    if (!deja) this._apparaitre('.jour');
   }
 
   _majEntete() {

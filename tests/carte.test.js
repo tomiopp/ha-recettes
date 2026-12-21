@@ -1296,7 +1296,7 @@ test('toucher façon iOS : lumière, onglet glissé, photo qui vole et revient, 
   finir(); finir();
   assert.ok(!s.querySelector('.envol') && s.querySelector('.media').style.opacity === '');
   s.querySelector('.media [data-act="liste"]').click();
-  assert.ok(s.querySelector('.envol') && s.querySelector('.media')); // pas d'écran d'attente entre les deux
+  assert.ok(s.querySelector('.envol') && s.querySelector('.tuile')); // la liste est déjà là pendant le retour
   await attendre(); finir(); finir();
   assert.ok(s.querySelector('.tuile') && !s.querySelector('.envol'));
   // ouverture d'une fenêtre : seul son contenu est animé, sinon le flou n'arrive qu'à la fin
@@ -1481,3 +1481,16 @@ test('fiche : la page suit le doigt, se ferme assez loin ou d’un coup sec, rev
   doigts('touchend', [], [d(1, 400)], 910);
   assert.ok(!sh.querySelector('.zone .droite') && sh.querySelector('.zone [data-act="fiche"]'), 'liste affichée aussitôt');
 });
+
+test('fiche : glisser ramène au planning avec ses jours, sans attendre le calendrier', async () => {
+  let attend = false;
+  const m = monter(async () => ({ response: { recettes: [PLAT] } }), { calendrier: 'calendar.repas' }, { callApi: () => (attend ? new Promise(() => {}) : Promise.resolve([])) });
+  await attendre(); await attendre();
+  const sh = m.carte.shadowRoot, W = sh.ownerDocument.defaultView;
+  attend = true;
+  m.carte._fiche(PLAT);
+  const geste = (type, y, ms) => { const e = new W.Event(type, { bubbles: true, composed: true, cancelable: true }), p = [{ clientX: 600, clientY: y }]; Object.defineProperties(e, { touches: { value: p }, changedTouches: { value: p }, timeStamp: { value: ms } }); sh.querySelector('h1').dispatchEvent(e); };
+  geste('touchstart', 100, 0); geste('touchmove', 400, 300); geste('touchend', 400, 310);
+  assert.strictEqual(sh.querySelectorAll('.zone .jour').length, 7);
+});
+
