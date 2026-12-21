@@ -333,6 +333,7 @@ h1{margin:0;font-size:46px;line-height:1.05;font-weight:800;letter-spacing:-.02e
 .idee .vign{width:56px;aspect-ratio:1}
 .idee .txt{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}.idee .txt b{font-size:17px}.idee .txt span{font-size:14px;color:var(--t2)}
 .idee .pastille{background:rgba(0,0,0,.05)}
+.reponse{margin:0;white-space:pre-wrap;font-size:17px;line-height:1.45;padding:12px 16px;border-radius:16px;background:var(--verre-fort);border:var(--bord)}.reponse[hidden]{display:none}
 .attente{margin:0;padding:48px 0;text-align:center;font-size:18px;color:var(--t2)}
 .pied{display:flex;align-items:center;gap:12px}.pied .go{flex:none;padding:0 28px}.pied .info{flex:1;font-size:15px;color:var(--t2)}
 .cases,.ingr ul,.liste,.texte,.jours{scrollbar-width:none}.cases::-webkit-scrollbar,.ingr ul::-webkit-scrollbar,.liste::-webkit-scrollbar,.texte::-webkit-scrollbar{display:none}
@@ -462,6 +463,7 @@ class RecettesCard extends HTMLElement {
     this._page.addEventListener('change', (e) => { if (e.target.matches && e.target.matches('.article input')) { if (this._choixC) this._choixC[e.target.value] = e.target.checked; this._majPied(); } });
     this._page.addEventListener('change', (e) => { if (e.target.type === 'file' && e.target.files[0]) { this._photographier(e.target.files[0]); e.target.value = ''; } });
     this._page.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.matches && e.target.matches('.libre input:not(.cherche-m)')) { if (e.target.classList.contains('chez-in')) this._chezAjouter(); else if (e.target.classList.contains('libre-in')) this._libreAjouter(); else if (e.target.classList.contains('et-nv')) this._etCuisine(); else this._poserLibre(); } });
+    this._page.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.matches && e.target.matches('.demande')) this._demander(); });
     this._page.addEventListener('keydown', (e) => { if (e.key === 'Escape') { this._derouler(null); this._ouvrirMinuteurs(false); } });
     this._page.addEventListener('pointerdown', (e) => {
       if (this._vue === 'cuisine') this._eveil(true);
@@ -1277,10 +1279,29 @@ class RecettesCard extends HTMLElement {
   // ---- Idées : semaine proposée par l'IA ; rien n'est écrit avant « Poser dans le planning » ----
   _idees() {
     this._envies = new Set(); this._prop = null; this._demande = null; this._refuses = new Set(); // un refus au plus par recette et par ouverture
+    this._conversation = null;
     this._modal('Idées pour la semaine', `
       <div class="puces">${Object.entries(ENVIES).map(([k, v]) => `<button class="pastille" data-act="envie" data-k="${k}" aria-pressed="false">${v}</button>`).join('')}</div>
-      <div class="libre"><input class="cherche-m demande" type="text" maxlength="300" placeholder="Une envie ? « invités samedi soir »" aria-label="Demande libre" enterkeyhint="done"></div>
+      <div class="libre"><input class="cherche-m demande" type="text" maxlength="300" placeholder="Une envie ? « invités samedi soir »" aria-label="Demande libre" enterkeyhint="done">${this._c.agent ? '<button class="pastille" data-act="demander">Demander</button>' : ''}</div>
+      <p class="reponse" role="status" hidden></p>
       <div class="resultat"></div>`, '<div class="pied"><span class="info"></span><button class="go" data-act="proposer">Proposer</button></div>');
+  }
+
+  // Question à l'agent de conversation (option `agent`) ; la conversation se poursuit tant que la fenêtre reste ouverte.
+  async _demander() {
+    const champ = this._calque.querySelector('.demande'), z = this._calque.querySelector('.reponse'), b = this._calque.querySelector('[data-act="demander"]');
+    const text = champ && champ.value.trim();
+    if (!text || !b || b.disabled) { if (champ && !text) champ.focus(); return; }
+    b.disabled = true; z.hidden = false; z.textContent = 'Je réfléchis…';
+    try {
+      const rep = (await this._hass.callService('conversation', 'process', { agent_id: this._c.agent, text, language: 'fr', ...(this._conversation ? { conversation_id: this._conversation } : {}) }, undefined, false, true)).response;
+      if (!z.isConnected) return;
+      this._conversation = rep.conversation_id;
+      z.textContent = rep.response.speech.plain.speech;
+      champ.value = '';
+      await this._chargerSemaine(); this._majSemaine(); // il a pu écrire au calendrier
+    } catch (err) { if (z.isConnected) z.textContent = "L'assistant n'a pas répondu."; }
+    b.disabled = false;
   }
 
   async _proposer() {
@@ -2119,6 +2140,7 @@ class RecettesCard extends HTMLElement {
     else if (act === 'idees') this._idees();
     else if (act === 'envie') { const k = b.dataset.k; this._envies.has(k) ? this._envies.delete(k) : this._envies.add(k); b.setAttribute('aria-pressed', String(this._envies.has(k))); }
     else if (act === 'proposer') this._proposer();
+    else if (act === 'demander') this._demander();
     else if (act === 'changer') this._changer(+b.dataset.n);
     else if (act === 'ecarter') { this._refuser(this._prop[+b.dataset.n]); this._prop.splice(+b.dataset.n, 1); this._majIdees(); }
     else if (act === 'memo-oui' || act === 'memo-non') this._memoriser(b.dataset.id, act === 'memo-oui');

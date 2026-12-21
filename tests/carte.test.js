@@ -564,6 +564,24 @@ test('cuisine : filtre sans rangée visible ignoré, recherche par cuisine ; fin
   m1.carte._finGlisse = Date.now() - 1000; v.click(); assert.strictEqual(appels, 1); // un vrai toucher ensuite
 });
 
+test('idées : « Demander » interroge l\'agent et garde la conversation', async () => {
+  const appels = [];
+  const callService = async (d, s, data) => {
+    if (d !== 'conversation') return { response: { recettes: [RECETTE] } };
+    appels.push(data);
+    return { response: { conversation_id: 'c1', response: { speech: { plain: { speech: 'Un <cabillaud> ?' } } } } };
+  };
+  const m = monter(callService, { calendrier: 'calendar.repas', convives: 3, agent: 'conversation.repas' }, { callApi: async () => [] });
+  await attendre(); await attendre();
+  const sh = m.carte.shadowRoot, clic = async (sel) => { sh.querySelector(sel).click(); await attendre(); await attendre(); };
+  await clic('[data-act="idees"]');
+  const champ = sh.querySelector('.demande');
+  champ.value = 'du poisson'; await clic('[data-act="demander"]');
+  assert.strictEqual(sh.querySelector('.reponse').textContent, 'Un <cabillaud> ?');
+  champ.value = 'oui'; await clic('[data-act="demander"]');
+  assert.deepStrictEqual(appels.map((a) => [a.agent_id, a.text, a.conversation_id]), [['conversation.repas', 'du poisson', undefined], ['conversation.repas', 'oui', 'c1']]);
+});
+
 test('idées : proposer, changer, retirer la source retire ses restes, poser sans écraser, idée notée', async () => {
   const appels = [], evenements = [];
   const A = { ...RECETTE, id: 'aaa', nom: 'Agneau' }, B = { ...RECETTE, id: 'bbb', nom: 'Curry' };
