@@ -323,7 +323,7 @@ test('courses depuis la fiche : déjà sur la liste et « à la maison » décoc
     appels.push([d, s, data, target]);
     if (s === 'get_items') return { response: { 'todo.courses': { items: [{ summary: 'carottes', status: 'needs_action' }] } } };
     return { response: { recettes: [PLAT] } };
-  }, { liste_courses: 'todo.courses', a_la_maison: ['gros sel'] });
+  }, { liste_courses: 'todo.courses' }); // « gros sel » décoché grâce à l'exception « sel » des produits par défaut
   await attendre();
   const sh = m.carte.shadowRoot;
   sh.querySelector('[data-act="fiche"]').click();

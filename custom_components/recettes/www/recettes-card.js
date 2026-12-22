@@ -1366,7 +1366,8 @@ class RecettesCard extends HTMLElement {
   // ---- Courses : liste HA (Alexa), noms courts, sans doublon ----
   // Avec `chez_moi`, la liste de tâches HA fait foi (sauf si elle est illisible : on retombe sur `a_la_maison` ou les 7 produits par défaut).
   // Nom exact seulement : « riz » ne cache pas « nouilles de riz », « sucre » ne cache pas « lait concentré non sucré » (une variante est à acheter, à ajouter à « Chez moi » si on l'a).
-  _maison(k) { return ((this._c.chez_moi && this._maisonListe) || this._c.a_la_maison || MAISON).map(cle).includes(k); }
+  // Exception : « sel » couvre toutes ses variantes (gros sel, fleur de sel, sel fin).
+  _maison(k) { return ((this._c.chez_moi && this._maisonListe) || this._c.a_la_maison || MAISON).map(cle).some((x) => k === x || (x === 'sel' && /(^| )sel( |$)/.test(k))); }
 
   async _courses(recettes, titre, semaine) {
     if (!semaine) this._choixC = null;
