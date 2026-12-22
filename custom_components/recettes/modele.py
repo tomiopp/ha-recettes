@@ -75,7 +75,8 @@ RECETTE = vol.Schema(
         vol.Optional("cuisine"): vol.All(_liste, [vol.All(str, vol.Strip, vol.Length(min=1, max=40))], _sans_doublon, vol.Length(min=1, max=6)),
         vol.Optional("profil"): vol.In(PROFILS),
         vol.Optional("effort"): vol.In(EFFORTS),
-        vol.Optional("notes"): TEXTE,
+        vol.Optional("notes"): TEXTE,  # commentaire écrit à l'extraction, non modifiable sur la fiche
+        vol.Optional("memo"): TEXTE,  # note personnelle
     }
 )
 

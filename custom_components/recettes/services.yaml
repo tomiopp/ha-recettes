@@ -100,6 +100,10 @@ ajouter:
       selector:
         text:
           multiline: true
+    memo:
+      selector:
+        text:
+          multiline: true
 
 modifier:
   fields:
@@ -205,6 +209,10 @@ modifier:
             - long
           translation_key: effort
     notes:
+      selector:
+        text:
+          multiline: true
+    memo:
       selector:
         text:
           multiline: true
