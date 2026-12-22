@@ -77,6 +77,9 @@ Règles de goût exprimées par l'utilisateur. Chaque commentaire garde la date 
 
 - **La barre « Ajouter un produit » est dans l'en-tête de la fenêtre, à droite du titre, avant la croix.**
   Pourquoi : elle reste visible sans défiler et la saisie en cours survit au réaffichage de la liste. Un produit tapé arrive coché dans « À acheter », même s'il est chez moi.
+- **Les titres de section (« Produits habituels », « À acheter », « Chez moi ») sont en grand (21 px, gras, texte plein), avec le nombre dans une pastille ; les rayons de « À acheter » sont en 14 px gras, gris foncé.**
+  Pourquoi : le gris clair sur le verre se lisait mal ; la hiérarchie vient de la taille, de la graisse et du contraste (pas du gris pâle).
+  <!-- 2026-12-22 : « aujourd'hui en gris et pas très visible à l'oeil... concocte moi quelques chose de mieux et plus design et respecte /apple-design » -->
 - **Dans « Chez moi », un bouton orange écrit « N recette(s) » et déplie juste les noms des recettes concernées.**
   Pourquoi : une seule information par ligne (pas de compteur en double), lisible d'un coup d'œil. Il ne coche pas la ligne.
 

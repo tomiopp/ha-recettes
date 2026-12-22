@@ -646,7 +646,7 @@ test('courses de la semaine : les habituels configurés sont proposés, décoch�
   assert.ok(!sh.querySelector('[data-act="jour-c"]') && !sh.querySelector('.jours-c')); // une seule liste pour la semaine, pas de choix de jours
   assert.ok(box('Lait') && !box('Lait').querySelector('input').checked && /habituel/.test(box('Lait').textContent)); // aucune recette n'en a besoin : proposé quand même, décoché
   assert.ok(box('Carottes') && box('Carottes').querySelector('input').checked); // habituel utilisé par la recette : coché
-  assert.match(sh.querySelector('.articles h3').textContent, /Produits habituels · 2/);
+  assert.match(sh.querySelector('.articles h3').textContent, /Produits habituels\s*2/);
   assert.ok(box('joues').querySelector('input').checked);
   sh.querySelector('[data-act="fermer-modal"]').click();
   sh.querySelector('[data-act="fiche"]').click(); sh.querySelector('[data-act="courses"]').click(); await attendre(); await attendre();
@@ -839,7 +839,7 @@ test('courses de la semaine : trois sections, ↑ rend un produit habituel (list
   { callApi: async () => [{ uid: 'u1', summary: 'Bœuf carottes', description: 'recette:abc', start: { dateTime: lundi.toISOString() } }], callWS: async () => ({}) });
   await attendre(); await attendre();
   m.carte.shadowRoot.querySelector('[data-act="sem-suiv"]').click(); await attendre(); // repas de la semaine prochaine
-  const sh = m.carte.shadowRoot, titres = () => [...sh.querySelectorAll('.articles h3')].map((h) => h.textContent), ligne = (n) => [...sh.querySelectorAll('.article')].find((l) => l.querySelector('.n').textContent === n);
+  const sh = m.carte.shadowRoot, titres = () => [...sh.querySelectorAll('.articles h3')].map((h) => h.textContent.replace(/(\d+)$/, ' · $1')), ligne = (n) => [...sh.querySelectorAll('.article')].find((l) => l.querySelector('.n').textContent === n);
   sh.querySelector('[data-act="courses-semaine"]').click(); await attendre(); await attendre(); await attendre();
   assert.deepStrictEqual(titres(), ['Produits habituels · 2', 'À acheter · 1', 'Chez moi · 1']);
   assert.ok(ligne('Carottes') && ligne('Carottes').querySelector('input').checked, 'habituel utilisé par la recette : reste dans les habituels, coché'); // « carottes » fusionné avec « Carottes »
@@ -1005,7 +1005,7 @@ test('courses de la semaine : barre de saisie dans « À acheter », produit coc
     { callApi: async () => [{ uid: 'u1', summary: 'Bœuf carottes', description: 'recette:abc', start: { dateTime: lundi.toISOString() } }], callWS: async () => ({}) });
   await attendre(); await attendre();
   m.carte.shadowRoot.querySelector('[data-act="sem-suiv"]').click(); await attendre(); // repas de la semaine prochaine
-  const sh = m.carte.shadowRoot, titres = () => [...sh.querySelectorAll('.articles h3')].map((h) => h.textContent), ligne = (n) => [...sh.querySelectorAll('.article')].find((l) => l.querySelector('.n').textContent === n);
+  const sh = m.carte.shadowRoot, titres = () => [...sh.querySelectorAll('.articles h3')].map((h) => h.textContent.replace(/(\d+)$/, ' · $1')), ligne = (n) => [...sh.querySelectorAll('.article')].find((l) => l.querySelector('.n').textContent === n);
   sh.querySelector('[data-act="courses-semaine"]').click(); await attendre(); await attendre(); await attendre();
   const champ = () => sh.querySelector('.libre-in'), saisir = (t) => { champ().value = t; };
   assert.ok(champ().closest('.tete-m') && champ().closest('.tete-m').querySelector('.fermer-m')); // la barre est dans l'en-tête de la fenêtre, avant la croix
