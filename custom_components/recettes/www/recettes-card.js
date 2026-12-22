@@ -101,6 +101,8 @@ const MAISON = ['sel', 'poivre', 'huile', "huile d'olive", 'sucre', 'farine', 'e
 // Rayons de « À acheter » : le premier qui reconnaît un mot (sans accent, pluriel toléré) gagne, d'où l'ordre : les produits transformés d'abord (« sauce soja » n'est pas une sauce de légumes), l'épicerie courante en dernier. Rien de reconnu : « Autres ».
 // shortcut: liste de mots écrite à la main (vérifiée sur les 354 produits de décembre 2026), un produit nouveau et rare tombe dans « Autres » : allonger la liste au besoin.
 const RAYONS_ORDRE = ['Légumes et herbes', 'Fruits', 'Viandes', 'Poissons', 'Produits laitiers', 'Épicerie', 'Autres'];
+// Couleur de chaque rayon : fond (r,g,b, teinte système iOS) et texte assombri (contraste ≥ 4,5 sur le fond clair).
+const RAYONS_COULEUR = { 'Légumes et herbes': ['52,199,89', '#1c7a38'], Fruits: ['255,149,0', '#a85d00'], Viandes: ['255,59,48', '#c1271c'], Poissons: ['0,122,255', '#0b5fcc'], 'Produits laitiers': ['255,204,0', '#8a6a00'], Épicerie: ['162,132,94', '#6f5334'], Autres: ['60,60,67', '#555b64'] };
 const RAYONS = [
   ['Épicerie', 'bouillon|fonds? de|sauce|concentre|coulis|conserve|pelee|concassee|seche|sechee|deshydrate|poudre|fecule|compote|jus|farine|huile|vinaigre|graines|sel|poivre|sucre|eau|fumet|encre|lait de coco|lait concentre|creme de coco|noix de coco|beurre de cacahuete|puree de cacahuete|espelette|pate de|pate a|pate tikka'],
   ['Produits laitiers', 'lait|creme|beurre|fromage|yaourt|yogourt|cottage cheese|mozzarella|parmesan|pecorino|comte|gruyere|emmental|ricotta|mascarpone|feta|chevre|burrata|oeuf|cheddar|reblochon|raclette|boursin|skyr|gorgonzola|roquefort|camembert|brie|halloumi|paneer|beaufort|edam|provolone|stracciatella|mimolette|cantal|morbier|munster|maroilles|bleu'],
@@ -336,7 +338,7 @@ h1{margin:0;font-size:46px;line-height:1.05;font-weight:800;letter-spacing:-.02e
 .articles{display:flex;flex-direction:column;gap:6px}
 .modal .articles h3{display:flex;align-items:center;gap:10px;margin:24px 4px 6px;font-size:21px;font-weight:700;line-height:1.15;letter-spacing:-.015em;color:var(--t)}.modal .articles h3:first-child{margin-top:0}
 .articles .cpt{min-width:26px;padding:2px 9px;border-radius:999px;text-align:center;font-size:14px;font-weight:600;letter-spacing:0;color:var(--t2);background:rgba(0,0,0,.07)}
-.articles .rayon{margin:14px 4px 0;font-size:14px;font-weight:600;letter-spacing:.01em;color:var(--t2)}.articles h3+.rayon{margin-top:0}
+.articles .rayon{align-self:flex-start;margin:14px 4px 0;padding:3px 12px;border-radius:999px;font-size:14px;font-weight:600;letter-spacing:.01em;color:var(--rt,var(--t2));background:var(--rf,rgba(0,0,0,.07))}.articles h3+.rayon{margin-top:0}
 .article{min-height:56px;display:flex;align-items:center;gap:14px;padding:6px 14px;border-radius:14px;background:#fff;cursor:pointer}
 .article input{width:24px;height:24px;flex:none;accent-color:var(--t)}
 .article .n{font-size:17px;font-weight:700}.article .d{font-size:14px;color:var(--t2);margin-left:auto;text-align:right}
@@ -1459,7 +1461,7 @@ class RecettesCard extends HTMLElement {
         + (n ? `<button type="button" class="pastille chez voir" data-act="voir-recettes" data-k="${esc(a.k)}" aria-expanded="${!!ouvert}">${n} recette${n > 1 ? 's' : ''}</button>` : '');
       return `<label class="article${d ? ' deja' : ''}"><input type="checkbox" value="${nom}" ${coche ? 'checked' : ''} ${d ? 'disabled' : ''}><span class="n">${a.emoji ? esc(a.emoji) + ' ' : ''}${nom}</span>${d ? '<em>déjà sur la liste</em>' : ''}<span class="d">${esc(n ? '' : a.recettes.size ? a.details.join(a.recettes.size > 1 ? ' + ' : ' · ') : a.libre ? 'ajouté à la main' : 'habituel')}</span>${this._c.chez_moi && !d && !maison && !a.hab ? `<button type="button" class="pastille chez" data-act="chez-add" data-nom="${nom}" aria-label="Toujours chez moi : ${nom}">Chez moi</button>` : ''}${bouton}</label>${ouvert ? `<div class="art-recettes">${[...a.recettes].map((r) => `<b>${esc(r)}</b>`).join('')}</div>` : ''}`;
     };
-    const parRayon = (l) => { const g = {}; for (const a of l) (g[rayon(a.nom)] = g[rayon(a.nom)] || []).push(a); return RAYONS_ORDRE.filter((n) => g[n]).map((n) => `<h4 class="rayon">${n}</h4>${g[n].map(ligne).join('')}`).join(''); };
+    const parRayon = (l) => { const g = {}; for (const a of l) (g[rayon(a.nom)] = g[rayon(a.nom)] || []).push(a); return RAYONS_ORDRE.filter((n) => g[n]).map((n) => `<h4 class="rayon" style="--rf:rgba(${RAYONS_COULEUR[n][0]},.16);--rt:${RAYONS_COULEUR[n][1]}">${n}</h4>${g[n].map(ligne).join('')}`).join(''); };
     z.innerHTML = (m.size || this._choixC ? sections.map((l, i) => { const saisieIci = i === 1 && this._choixC; return l.length || saisieIci ? `<h3>${['Produits habituels', 'À acheter', 'Chez moi'][i]}<span class="cpt">${l.length}</span></h3>${i === 1 ? parRayon(l) : l.map(ligne).join('')}` : ''; }).join('') : '')
       + (m.size ? '' : '<p class="note" style="margin:0">Aucun ingrédient pour ces jours.</p>');
     this._majPied();

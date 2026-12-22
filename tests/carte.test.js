@@ -364,6 +364,7 @@ test('courses : « À acheter » rangé par rayon, produits transformés à l\'�
   const rayons = {}; let cur;
   for (const e of sh.querySelectorAll('.articles h4.rayon, .articles .article')) { if (e.matches('h4')) rayons[cur = e.textContent] = []; else rayons[cur].push(e.querySelector('.n').textContent); }
   assert.deepStrictEqual(Object.keys(rayons), ['Légumes et herbes', 'Fruits', 'Viandes', 'Poissons', 'Produits laitiers', 'Épicerie', 'Autres']);
+  assert.strictEqual(new Set([...sh.querySelectorAll('h4.rayon')].map((h) => h.getAttribute('style'))).size, 7); // une couleur par rayon
   assert.deepStrictEqual(rayons, { 'Légumes et herbes': ['carottes', 'pommes de terre'], Fruits: ['pommes'], Viandes: ['poulet'], Poissons: ['filet de saumon'], 'Produits laitiers': ['beurre demi-sel', 'yaourt vanille'], Épicerie: ['lait de coco', 'sauce soja'], Autres: ['zorglub'] });
 });
 
