@@ -137,7 +137,7 @@ const svg = (d, w = 20, sw = 2) => `<svg width="${w}" height="${w}" viewBox="0 0
 const VITESSES = [1, 1.5, 2];
 const APPUI_LONG_MS = 350; // avant de soulever un repas ; un doigt qui bouge plus tôt fait défiler ou change de page
 // Mascotte du bouton « Agent IA » : rendus 3D (Wobnimo), de face puis tête tournée vers la conversation ; seuls les yeux changent de couleur.
-const RATON = ['', '-droite'].map((d) => `<span class="tete${d && ' vers-chat'}"><img src="/recettes_static/raton${d}.webp" alt=""><img class="yeux" src="/recettes_static/raton${d ? '-droite-or' : '-or'}.webp" alt=""></span>`).join('');
+const RATON = ['', '-bas'].map((d) => `<span class="tete${d && ' vers-chat'}"><img src="/recettes_static/raton${d}.webp" alt=""><img class="yeux" src="/recettes_static/raton${d ? '-bas-or' : '-or'}.webp" alt=""></span>`).join('');
 const herbert = (texte) => `<p class="msg ia"><b>Herbert\u00a0:</b><span>${esc(texte)}</span></p>`;
 const sansMouvement = () => !!window.matchMedia && window.matchMedia('(prefers-reduced-motion:reduce)').matches;
 const I = {
