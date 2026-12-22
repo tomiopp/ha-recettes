@@ -813,7 +813,7 @@ class RecettesCard extends HTMLElement {
   // Sous le titre : les tags libres (mijoté, week-end…) puis l'origine (« Reel Instagram »).
   _sousTitre(r) {
     const txt = [...this._rangerTags(r).autres, r.source ? source(r.source) : ''].filter(Boolean).map(esc).join(' · ');
-    return `<div class="sous-l">${txt ? `<p class="sous">${txt}</p>` : ''}<button class="pastille notes-b" data-act="notes" aria-label="Notes${r.notes ? ' (une note enregistrée)' : ''}">${svg(I.note, 18, 2)}Notes${r.notes ? '<i class="pt" aria-hidden="true"></i>' : ''}</button></div>`;
+    return `<div class="sous-l"><button class="pastille notes-b" data-act="notes" aria-label="Notes${r.notes ? ' (une note enregistrée)' : ''}">${svg(I.note, 18, 2)}Notes${r.notes ? '<i class="pt" aria-hidden="true"></i>' : ''}</button>${txt ? `<p class="sous">${txt}</p>` : ''}</div>`;
   }
 
   // Mémo libre de la recette, enregistré à la sortie du champ (et à la fermeture) dans `notes`.
