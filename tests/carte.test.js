@@ -679,13 +679,13 @@ test('congélateur : fin de cuisine, choix dans un créneau vide, retrait du pla
   sh.querySelector('[data-act="choisir"]').click(); await attendre(); await attendre();
   const b = sh.querySelector('[data-act="poser-congel"]'); assert.match(b.textContent, /Bœuf carottes · 2/);
   b.click(); await attendre(); await attendre();
-  assert.strictEqual(ws.find((x) => x.type === 'calendar/event/create').event.description, 'recette:abc congele');
+  assert.strictEqual(ws.find((x) => x.type === 'calendar/event/create').event.description, 'recette:abc congele 3/12'); // la date suit le plat
   assert.deepStrictEqual(appels.filter((a) => a[1] === 'remove_item').map((a) => a[2].item), ['i1']);
   // retrait du planning : le repas retourne dans la liste
   const avant = ajouts().length;
   sh.querySelector('[data-act="retirer"]').click(); await attendre(); await attendre();
   assert.strictEqual(ajouts().length, avant + 1);
-  assert.strictEqual(appels.filter((a) => a[1] === 'add_item').pop()[2].description, 'recette:abc');
+  assert.strictEqual(appels.filter((a) => a[1] === 'add_item').pop()[2].description, 'recette:abc · congelé le 3/12');
 });
 
 test('import depuis un lien : aperçu corrigeable, enregistrement par ajouter, erreur lisible', async () => {
@@ -1614,7 +1614,7 @@ test('repas du planning : lecture et écriture de la description', () => {
   const { lireDescription: lire, decrire } = w.__recettes;
   for (const x of REPAS) {
     const r = JSON.parse(JSON.stringify(lire(x.description)));
-    assert.deepStrictEqual(r, { recette: x.recette || null, restes: !!x.restes, acc: !!x.acc, parts: x.parts || null, congele: !!x.congele }, x.description);
+    assert.deepStrictEqual(r, { recette: x.recette || null, restes: !!x.restes, acc: !!x.acc, parts: x.parts || null, congele: !!x.congele, gele: x.gele || null }, x.description);
     if (x.recette || x.acc) assert.strictEqual(decrire(r), x.description);
   }
 });
@@ -1625,7 +1625,7 @@ const agenda = (evs, rate = () => false) => {
   const hass = {
     callApi: async () => evs,
     callWS: async (m) => { if (rate(m, ecrits)) throw new Error('refus'); ecrits.push(`${m.type.split('/')[2]} ${m.event ? m.event.summary + ' | ' + m.event.description : m.uid}`); },
-    callService: async (d, s, data) => { ecrits.push(`${s} ${data.item}`); },
+    callService: async (d, s, data) => { if (s !== 'get_items') ecrits.push(`${s} ${data.item}`); },
   };
   const a = new w.__recettes.PlanningRepas({ hass: () => hass, config: () => ({ calendrier: 'calendar.repas', congelateur: 'todo.congel' }), lundi: () => new Date(2026, 11, 21), avertir: (t) => avis.push(t) });
   return { a, ecrits, avis };
@@ -1661,4 +1661,25 @@ test('repas du planning : un déplacement refusé à moitié remet tout en place
   await a.deplacer('1|', '2026-12-24', 'soir', () => {}, (e) => { erreur = e.message; });
   assert.deepStrictEqual([erreur, lire()], ['refus', avant]);
   assert.strictEqual(ecrits.length, 2); // le premier écrit, puis défait
+});
+
+test('repas du planning : retirer puis annuler garde la date de congélation, même avec deux portions', async () => {
+  const { w } = monter(async () => ({ response: { recettes: [] } }));
+  const evs = [evt('1', '2026-12-23', 'recette:aa congele 3/12', 'Daube')];
+  let n = 0, items = [{ uid: 'autre', summary: 'Daube', description: 'recette:aa · congelé le 20/12' }];
+  const hass = {
+    callApi: async () => evs, callWS: async () => {},
+    callService: async (d, s, data) => {
+      if (s === 'get_items') return { response: { 'todo.congel': { items: [...items] } } };
+      if (s === 'add_item') items.push({ uid: 'n' + ++n, summary: data.item, description: data.description });
+      if (s === 'remove_item') items.splice(items.findIndex((i) => i.uid === data.item || i.summary === data.item), 1);
+    },
+  };
+  const a = new w.__recettes.PlanningRepas({ hass: () => hass, config: () => ({ calendrier: 'calendar.repas', congelateur: 'todo.congel' }), lundi: () => new Date(2026, 11, 21), avertir: () => {} });
+  await a.charger();
+  const tous = [...a.liste];
+  await a.retirer(tous); evs.length = 0;
+  assert.strictEqual(items[1].description, 'recette:aa · congelé le 3/12');
+  await a.remettre(tous);
+  assert.deepStrictEqual(items.map((i) => i.uid), ['autre']); // c'est bien la portion du 3/12 qui repart
 });

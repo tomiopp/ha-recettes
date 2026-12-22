@@ -2,6 +2,7 @@
   { "description": "recette:aa", "recette": "aa" },
   { "description": "recette:aa parts:4", "recette": "aa", "parts": 4 },
   { "description": "recette:aa congele", "recette": "aa", "congele": true },
+  { "description": "recette:aa congele 3/12", "recette": "aa", "congele": true, "gele": "3/12" },
   { "description": "restes:aa", "recette": "aa", "restes": true },
   { "description": "acc", "acc": true },
   { "description": "acc recette:bb parts:2", "recette": "bb", "acc": true, "parts": 2 },

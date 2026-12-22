@@ -442,14 +442,16 @@ const lireSession = () => { if (SESSION) return SESSION; try { SESSION = JSON.pa
 const ecrireSession = (s) => { SESSION = s; try { s ? sessionStorage.setItem(CLE_SESSION, JSON.stringify(s)) : sessionStorage.removeItem(CLE_SESSION); } catch (e) { /* stockage indisponible : la mémoire suffit */ } };
 
 // ---- Repas du planning : calendrier local HA, un évènement par repas ----
-// Description : « recette:<id> [parts:N] [congele] » (congele : le repas vient du congélateur), « restes:<id> », « acc [recette:<id> parts:N] » (accompagnement) ; sinon texte libre (Pizza, Resto).
+// Description : « recette:<id> [parts:N] [congele [j/m]] » (congele : le repas vient du congélateur, congelé ce jour-là), « restes:<id> », « acc [recette:<id> parts:N] » (accompagnement) ; sinon texte libre (Pizza, Resto).
 // proposer.py lit le même format (exemples communs : tests/repas.json).
 const lireDescription = (d = '') => {
-  const lien = /(recette|restes):([0-9a-f]+)(?: parts:(\d+))?( congele)?/.exec(d);
-  return { recette: lien ? lien[2] : null, restes: !!lien && lien[1] === 'restes', acc: /^acc\b/.test(d), parts: lien && lien[3] ? +lien[3] : null, congele: !!(lien && lien[4]) };
+  const lien = /(recette|restes):([0-9a-f]+)(?: parts:(\d+))?( congele(?: (\d+\/\d+))?)?/.exec(d);
+  return { recette: lien ? lien[2] : null, restes: !!lien && lien[1] === 'restes', acc: /^acc\b/.test(d), parts: lien && lien[3] ? +lien[3] : null, congele: !!(lien && lien[4]), gele: (lien && lien[5]) || null };
 };
-const decrire = ({ recette, restes, acc, parts, congele }) => {
-  const lien = recette ? `${restes ? 'restes' : 'recette'}:${recette}${parts ? ` parts:${parts}` : ''}${congele ? ' congele' : ''}` : '';
+// Description d'un article de la liste du congélateur.
+const auCongelateur = ({ recette, gele }) => `recette:${recette}${gele ? ` · congelé le ${gele}` : ''}`;
+const decrire = ({ recette, restes, acc, parts, congele, gele }) => {
+  const lien = recette ? `${restes ? 'restes' : 'recette'}:${recette}${parts ? ` parts:${parts}` : ''}${congele ? ` congele${gele ? ` ${gele}` : ''}` : ''}` : '';
   return acc ? (lien ? `acc ${lien}` : 'acc') : lien;
 };
 
@@ -528,10 +530,17 @@ class PlanningRepas {
       if (e.acc && sautees.has(k)) continue;
       await this._creer(e.jour, e.creneau, e.titre, e.desc);
       const { congelateur } = this._cfg();
-      if (e.congele && congelateur) await this._ha().callService('todo', 'remove_item', { item: e.titre }, { entity_id: congelateur }).catch(() => this._avertir('Repas remis, mais encore sur la liste du congélateur.'));
+      if (e.congele && congelateur) await this._reprendre(e, congelateur).catch(() => this._avertir('Repas remis, mais encore sur la liste du congélateur.'));
     }
     await this.charger();
     return pris;
+  }
+
+  // Ressort du congélateur la portion qui vient d'y retourner : par son identifiant, pour ne pas en prendre une autre du même plat.
+  async _reprendre(e, id) {
+    const rep = await this._ha().callService('todo', 'get_items', { status: ['needs_action'] }, { entity_id: id }, false, true);
+    const l = rep && rep.response && rep.response[id], x = ((l && l.items) || []).find((i) => i.summary === e.titre && i.description === auCongelateur(e));
+    await this._ha().callService('todo', 'remove_item', { item: x ? x.uid : e.titre }, { entity_id: id });
   }
 
   _evenement(jour, cr, titre, description) {
@@ -549,7 +558,7 @@ class PlanningRepas {
 
   // Retire un repas du calendrier ; un repas du congélateur y retourne.
   _retraitUn(e) {
-    return this._ha().callWS({ type: 'calendar/event/delete', entity_id: this._cfg().calendrier, uid: e.uid, ...(e.rid ? { recurrence_id: e.rid } : {}) }).then(() => e.congele && this._cfg().congelateur && this._ha().callService('todo', 'add_item', { item: e.titre, description: 'recette:' + e.recette }, { entity_id: this._cfg().congelateur }).catch(() => this._avertir('Repas retiré, mais pas remis dans la liste du congélateur.')));
+    return this._ha().callWS({ type: 'calendar/event/delete', entity_id: this._cfg().calendrier, uid: e.uid, ...(e.rid ? { recurrence_id: e.rid } : {}) }).then(() => e.congele && this._cfg().congelateur && this._ha().callService('todo', 'add_item', { item: e.titre, description: auCongelateur(e) }, { entity_id: this._cfg().congelateur }).catch(() => this._avertir('Repas retiré, mais pas remis dans la liste du congélateur.')));
   }
 }
 
@@ -1377,8 +1386,8 @@ class RecettesCard extends HTMLElement {
     try { items = (await this._hass.callService('todo', 'get_items', { status: ['needs_action'] }, { entity_id: this._c.congelateur }, false, true)).response[this._c.congelateur].items; } catch (err) { return; } // liste illisible : le choix n'apparaît pas
     const z = this._calque.querySelector('.congel'); if (!z || this._calque.firstChild !== modal) return;
     const par = new Map();
-    for (const i of items) { const m = /recette:([0-9a-f]+)/.exec(i.description || ''), r = m && this._recettes.find((x) => x.id === m[1]); if (r && !par.has(r.id)) par.set(r.id, { r, uid: i.uid, n: 0 }); if (r) par.get(r.id).n++; }
-    if (par.size) z.innerHTML = `<h3>Du congélateur</h3><div class="puces">${[...par.values()].map((c) => `<button class="pastille" data-act="poser-congel" data-id="${esc(c.r.id)}" data-uid="${esc(c.uid)}">${esc(c.r.nom)}${c.n > 1 ? ` · ${c.n}` : ''}</button>`).join('')}</div>`;
+    for (const i of items) { const m = /recette:([0-9a-f]+)/.exec(i.description || ''), r = m && this._recettes.find((x) => x.id === m[1]); if (r && !par.has(r.id)) par.set(r.id, { r, uid: i.uid, n: 0, gele: (/congelé le (\d+\/\d+)/.exec(i.description) || [])[1] }); if (r) par.get(r.id).n++; } // gele : la date de la première portion, celle qui sortira
+    if (par.size) z.innerHTML = `<h3>Du congélateur</h3><div class="puces">${[...par.values()].map((c) => `<button class="pastille" data-act="poser-congel" data-id="${esc(c.r.id)}" data-uid="${esc(c.uid)}" data-gele="${esc(c.gele || '')}">${esc(c.r.nom)}${c.n > 1 ? ` · ${c.n}` : ''}</button>`).join('')}</div>`;
   }
 
   // Fin du mode cuisine : combien de repas partent au congélateur.
@@ -1392,7 +1401,7 @@ class RecettesCard extends HTMLElement {
   async _congelOk() {
     const r = this._congelR, k = this._k, d = new Date(); let ok = 0;
     for (let i = 0; i < k; i++) {
-      try { await this._hass.callService('todo', 'add_item', { item: r.nom, description: `recette:${r.id} · congelé le ${d.getDate()}/${d.getMonth() + 1}` }, { entity_id: this._c.congelateur }); ok++; } catch (err) { break; }
+      try { await this._hass.callService('todo', 'add_item', { item: r.nom, description: auCongelateur({ recette: r.id, gele: `${d.getDate()}/${d.getMonth() + 1}` }) }, { entity_id: this._c.congelateur }); ok++; } catch (err) { break; }
     }
     this._fermerModal();
     this._message(ok === k ? `${pluriel(ok, 'repas')} au congélateur` : `${ok} sur ${k} repas ajoutés : la liste du congélateur ne répond pas.`);
@@ -2159,7 +2168,7 @@ class RecettesCard extends HTMLElement {
     else if (act === 'import-ok') this._importOk();
     else if (act === 'poser-congel') {
       const x = this._recettes.find((y) => y.id === b.dataset.id);
-      if (x) this._poser(this._cible.jour, this._cible.cr, x.nom, decrire({ recette: x.id, congele: true })).then((ok) => ok && this._hass.callService('todo', 'remove_item', { item: b.dataset.uid }, { entity_id: this._c.congelateur }).catch(() => this._message('Repas posé, mais encore sur la liste du congélateur.')));
+      if (x) this._poser(this._cible.jour, this._cible.cr, x.nom, decrire({ recette: x.id, congele: true, gele: b.dataset.gele })).then((ok) => ok && this._hass.callService('todo', 'remove_item', { item: b.dataset.uid }, { entity_id: this._c.congelateur }).catch(() => this._message('Repas posé, mais encore sur la liste du congélateur.')));
     }
     else if (act === 'congel-moins' || act === 'congel-plus') { this._k = Math.min(20, Math.max(1, this._k + (act === 'congel-plus' ? 1 : -1))); this._calque.querySelector('.parts span').textContent = this._k; }
     else if (act === 'congel-ok') this._congelOk();
