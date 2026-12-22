@@ -664,13 +664,14 @@ test('congélateur : fin de cuisine, choix dans un créneau vide, retrait du pla
   }, { calendrier: 'calendar.repas', congelateur: 'todo.congel' }, { callApi: async () => evs, callWS: async (msg) => { ws.push(msg); if (msg.type === 'calendar/event/create') evs = [{ uid: 'u1', summary: msg.event.summary, description: msg.event.description, start: { dateTime: msg.event.dtstart } }]; return {}; } });
   await attendre(); await attendre();
   const sh = m.carte.shadowRoot, ajouts = () => appels.filter((a) => a[1] === 'add_item').map((a) => a[2].item);
-  // fin du mode cuisine : 2 repas
+  // depuis la fiche : 2 repas (la fin du mode cuisine ne demande plus rien)
   sh.querySelector('[data-act="fiche"]') || sh.querySelector('[data-act="p-recettes"]').click();
   await attendre();
   const fiche = sh.querySelector('[data-act="fiche"]'); if (fiche) fiche.click(); else m.carte._fiche(PLAT);
   sh.querySelector('[data-act="cuisiner"]').click();
   for (let i = 0; i < PLAT.etapes.length; i++) sh.querySelector('[data-act="suiv"]').click();
-  assert.ok(sh.querySelector('[data-act="congel-ok"]'));
+  assert.ok(!sh.querySelector('[data-act="congel-ok"]'));
+  sh.querySelector('[data-act="congeler"]').click();
   sh.querySelector('[data-act="congel-plus"]').click(); sh.querySelector('[data-act="congel-ok"]').click(); await attendre(); await attendre();
   assert.deepStrictEqual(ajouts(), ['Bœuf carottes', 'Bœuf carottes']);
   assert.match(appels.find((a) => a[1] === 'add_item')[2].description, /^recette:abc · congelé le \d+\/\d+$/);
@@ -1682,4 +1683,29 @@ test('repas du planning : retirer puis annuler garde la date de congélation, m�
   assert.strictEqual(items[1].description, 'recette:aa · congelé le 3/12');
   await a.remettre(tous);
   assert.deepStrictEqual(items.map((i) => i.uid), ['autre']); // c'est bien la portion du 3/12 qui repart
+});
+
+test('congélateur : les plats cuisinés ces 3 derniers jours se congèlent après coup, à la date du repas', async () => {
+  const jour = (n) => { const d = new Date(); d.setDate(d.getDate() + n); return d; };
+  const ev = (uid, n, description) => { const d = jour(n); d.setHours(19, 30, 0, 0); return { uid, summary: 'x', description, start: { dateTime: d.toISOString() } }; };
+  const recettes = ['aa', 'bb', 'cc', 'dd', 'ee', 'ff'].map((id) => ({ ...RECETTE, id, nom: 'Plat ' + id }));
+  const items = [];
+  const m = monter(async (d, s, data) => {
+    if (s === 'get_items') return { response: { 'todo.congel': { items: [...items] } } };
+    if (s === 'add_item') { items.push({ uid: 'n' + items.length, summary: data.item, description: data.description }); return {}; }
+    return { response: { recettes } };
+  }, { calendrier: 'calendar.repas', congelateur: 'todo.congel' }, { callApi: async () => [
+    ev('1', -1, 'recette:aa'), ev('2', -6, 'recette:bb'), ev('3', 1, 'recette:cc'), // trop vieux et à venir : non proposés
+    ev('4', -1, 'restes:dd'), ev('5', -2, 'recette:ee congele 1/12'), ev('6', -1, 'acc recette:ff'),
+  ] });
+  await attendre(); await attendre();
+  const sh = m.carte.shadowRoot, proposes = () => [...sh.querySelectorAll('[data-act="congel-recent"]')].map((b) => b.dataset.id);
+  sh.querySelector('[data-act="p-congel"]').click(); await attendre(); await attendre(); await attendre();
+  assert.deepStrictEqual(proposes(), ['aa']);
+  sh.querySelector('[data-act="congel-recent"]').click();
+  sh.querySelector('[data-act="congel-ok"]').click(); await attendre(); await attendre(); await attendre(); await attendre();
+  const hier = jour(-1);
+  assert.strictEqual(items[0].description, `recette:aa · congelé le ${hier.getDate()}/${hier.getMonth() + 1}`);
+  assert.deepStrictEqual(proposes(), []); // déjà au congélateur : plus proposé
+  assert.match(sh.querySelector('.conge-liste').textContent, /Plat aa/);
 });

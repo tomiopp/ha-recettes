@@ -86,6 +86,9 @@ Règles de goût exprimées par l'utilisateur. Chaque commentaire garde la date 
 - **Dans « Chez moi », un bouton orange écrit « N recette(s) » et déplie juste les noms des recettes concernées.**
   Pourquoi : une seule information par ligne (pas de compteur en double), lisible d'un coup d'œil. Il ne coche pas la ligne.
 
+- **On décide de congeler après coup, jamais à la fin de la cuisson : la page Congélateur propose les plats du planning des 3 derniers jours, datés du jour du repas ; la fiche a aussi un bouton « Congeler ».**
+  Pourquoi : en finissant de cuisiner, on ne sait pas encore s’il y aura des restes à congeler. <!-- 2026-12-22 : « on ne va pas savoir tout de suite apres avoir cuisiner si ce plat va aller au congélateur ou pas » -->
+
 ## Fiche recette
 
 - **Les étiquettes (saison, cuisine, type de plat, personnes) sont en haut à droite de la fiche, en listes déroulantes du même format que la page Recettes, à cocher.**
