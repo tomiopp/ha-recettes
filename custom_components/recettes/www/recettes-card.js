@@ -112,6 +112,7 @@ const RAYONS = [
   ['Fruits', 'pomme|poire|banane|orange|citron|mandarine|clementine|pamplemousse|fraise|framboise|myrtille|cerise|peche|abricot|prune|raisin|ananas|mangue|kiwi|melon|pasteque|figue|datte|grenade|fruit|avocat|litchi|papaye|cassis|groseille|mure|nectarine|rhubarbe|kaki|canneberge|cranberr\\w+|yuzu|combava|lime|zeste'],
   ['Épicerie', 'riz|pate|nouille|vermicelle|spaghetti|tagliatelle|penne|lasagne|semoule|couscous|lentille|pois chiche|coquillette|rigatoni|paccheri|gigantoni|udon|fusilli|farfalle|macaroni|amande|noisette|pistache|noix|cacahuete|pignon|sesame|pain|tortilla|wrap|croutons?|chips|cafe|the|chocolat|cacao|vanille|arome|extrait|biscuit|gelatine|cognac|vin|biere|rhum|miel|moutarde|miso|kombu|nori|tahin\\w*|harissa|ketchup|mayonnaise|cornichon|olive|caper|epice|assaisonnement|cumin|paprika|curcuma|cannelle|muscade|origan|clou|anis|safran|carvi|baie|curry|za.?atar|sriracha|gochujang|nuoc|vetsin|sirop|cassonade|bicarbonate|levure|maizena|chapelure|panko|tempura|flocons|chia|lin|pesto|proteine|whey|chilli|quatre-epices|bouquet'],
 ].map(([n, m]) => [n, new RegExp('\\b(?:' + m + ')[sx]?\\b')]);
+const titreRayon = (n) => `<h4 class="rayon" style="--rf:rgba(${RAYONS_COULEUR[n][0]},.16);--rt:${RAYONS_COULEUR[n][1]}">${n}</h4>`;
 const rayon = (nom) => { const s = sansAccent(nom).replace('demi-sel', 'demisel'); return (RAYONS.find(([, re]) => re.test(s)) || ['Autres'])[0]; }; // « beurre demi-sel » n'est pas du sel
 const cleJour = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 const jourDe = (cle) => { const [a, m, j] = cle.split('-').map(Number); return new Date(a, m - 1, j); };
@@ -338,7 +339,8 @@ h1{margin:0;font-size:46px;line-height:1.05;font-weight:800;letter-spacing:-.02e
 .articles{display:flex;flex-direction:column;gap:6px}
 .modal .articles h3{display:flex;align-items:center;gap:10px;margin:24px 4px 6px;font-size:21px;font-weight:700;line-height:1.15;letter-spacing:-.015em;color:var(--t)}.modal .articles h3:first-child{margin-top:0}
 .articles .cpt{min-width:26px;padding:2px 9px;border-radius:999px;text-align:center;font-size:14px;font-weight:600;letter-spacing:0;color:var(--t2);background:rgba(0,0,0,.07)}
-.articles .rayon{align-self:flex-start;margin:14px 4px 0;padding:3px 12px;border-radius:999px;font-size:14px;font-weight:600;letter-spacing:.01em;color:var(--rt,var(--t2));background:var(--rf,rgba(0,0,0,.07))}.articles h3+.rayon{margin-top:0}
+.chez-nom{display:flex;align-items:center;gap:10px}.chez-nom .emo{font-size:22px;line-height:1}.conge-liste .rayon:first-child{margin-top:0}
+.rayon{align-self:flex-start;margin:14px 4px 0;padding:3px 12px;border-radius:999px;font-size:14px;font-weight:600;letter-spacing:.01em;color:var(--rt,var(--t2));background:var(--rf,rgba(0,0,0,.07))}.articles h3+.rayon{margin-top:0}
 .article{min-height:56px;display:flex;align-items:center;gap:14px;padding:6px 14px;border-radius:14px;background:#fff;cursor:pointer}
 .article input{width:24px;height:24px;flex:none;accent-color:var(--t)}
 .article .n{font-size:17px;font-weight:700}.article .d{font-size:14px;color:var(--t2);margin-left:auto;text-align:right}
@@ -1001,7 +1003,13 @@ class RecettesCard extends HTMLElement {
     this._root.querySelector('.compte').textContent = !tri ? '' : tri.length ? `${tri.length} produit${tri.length > 1 ? 's' : ''}` : 'Vide';
     z.innerHTML = !tri ? '<div class="vide">Liste « Chez moi » indisponible</div>'
       : !tri.length ? '<div class="vide">Aucun produit pour l\'instant</div>'
-      : tri.map((i) => `<div class="conge-ligne"><div><b>${esc(i.summary)}</b></div><button class="pastille" data-act="chez-retirer" data-uid="${esc(i.uid)}" data-nom="${esc(i.summary)}" aria-label="Retirer ${esc(i.summary)}">Retirer</button></div>`).join('');
+      : (() => {
+        const emo = new Map(); // l'émoji d'un produit vient des recettes qui l'utilisent (ceux que Thomas a choisis)
+        for (const r of this._recettes) for (const i of r.ingredients) if (i.emoji && !emo.has(cle(i.court || i.texte))) emo.set(cle(i.court || i.texte), i.emoji);
+        const ligne = (i) => `<div class="conge-ligne"><div class="chez-nom">${emo.has(cle(i.summary)) ? `<span class="emo">${esc(emo.get(cle(i.summary)))}</span>` : ''}<b>${esc(i.summary)}</b></div><button class="pastille" data-act="chez-retirer" data-uid="${esc(i.uid)}" data-nom="${esc(i.summary)}" aria-label="Retirer ${esc(i.summary)}">Retirer</button></div>`;
+        const g = {}; for (const i of tri) (g[rayon(i.summary)] = g[rayon(i.summary)] || []).push(i);
+        return RAYONS_ORDRE.filter((n) => g[n]).map((n) => titreRayon(n) + g[n].map(ligne).join('')).join('');
+      })();
     this._apparaitre('.conge-ligne, .conge-liste .vide');
   }
 
@@ -1461,7 +1469,7 @@ class RecettesCard extends HTMLElement {
         + (n ? `<button type="button" class="pastille chez voir" data-act="voir-recettes" data-k="${esc(a.k)}" aria-expanded="${!!ouvert}">${n} recette${n > 1 ? 's' : ''}</button>` : '');
       return `<label class="article${d ? ' deja' : ''}"><input type="checkbox" value="${nom}" ${coche ? 'checked' : ''} ${d ? 'disabled' : ''}><span class="n">${a.emoji ? esc(a.emoji) + ' ' : ''}${nom}</span>${d ? '<em>déjà sur la liste</em>' : ''}<span class="d">${esc(n ? '' : a.recettes.size ? a.details.join(a.recettes.size > 1 ? ' + ' : ' · ') : a.libre ? 'ajouté à la main' : 'habituel')}</span>${this._c.chez_moi && !d && !maison && !a.hab ? `<button type="button" class="pastille chez" data-act="chez-add" data-nom="${nom}" aria-label="Toujours chez moi : ${nom}">Chez moi</button>` : ''}${bouton}</label>${ouvert ? `<div class="art-recettes">${[...a.recettes].map((r) => `<b>${esc(r)}</b>`).join('')}</div>` : ''}`;
     };
-    const parRayon = (l) => { const g = {}; for (const a of l) (g[rayon(a.nom)] = g[rayon(a.nom)] || []).push(a); return RAYONS_ORDRE.filter((n) => g[n]).map((n) => `<h4 class="rayon" style="--rf:rgba(${RAYONS_COULEUR[n][0]},.16);--rt:${RAYONS_COULEUR[n][1]}">${n}</h4>${g[n].map(ligne).join('')}`).join(''); };
+    const parRayon = (l) => { const g = {}; for (const a of l) (g[rayon(a.nom)] = g[rayon(a.nom)] || []).push(a); return RAYONS_ORDRE.filter((n) => g[n]).map((n) => `${titreRayon(n)}${g[n].map(ligne).join('')}`).join(''); };
     z.innerHTML = (m.size || this._choixC ? sections.map((l, i) => { const saisieIci = i === 1 && this._choixC; return l.length || saisieIci ? `<h3>${['Produits habituels', 'À acheter', 'Chez moi'][i]}<span class="cpt">${l.length}</span></h3>${i === 1 ? parRayon(l) : l.map(ligne).join('')}` : ''; }).join('') : '')
       + (m.size ? '' : '<p class="note" style="margin:0">Aucun ingrédient pour ces jours.</p>');
     this._majPied();

@@ -732,6 +732,17 @@ test('congélateur : page dédiée, vide puis avec ses repas, « Sorti » retire
   assert.match(sh.querySelector('.conge-liste').textContent, /est vide/);
 });
 
+test('chez moi : produits rangés par rayon (pastille de couleur), émoji repris des recettes', async () => {
+  const plat = { ...PLAT, ingredients: [{ texte: '1 brin de thym', court: 'thym', emoji: '🌿' }, { texte: '1 c. à soupe d\'huile', court: 'huile' }] };
+  const m = monter(async (d, s, data, cible) => (s === 'get_items' ? { response: { 'todo.chez': { items: [{ uid: 'h1', summary: 'huile' }, { uid: 't1', summary: 'thyms' }, { uid: 'z1', summary: 'zorglub' }] } } } : { response: { recettes: [plat] } }),
+    { calendrier: 'calendar.repas', chez_moi: 'todo.chez' }, { callApi: async () => [], callWS: async () => ({}) });
+  await attendre(); await attendre();
+  const sh = m.carte.shadowRoot;
+  sh.querySelector('[data-act="p-chez"]').click(); await attendre(); await attendre();
+  assert.deepStrictEqual([...sh.querySelectorAll('.chez-liste h4.rayon')].map((h) => h.textContent), ['Légumes et herbes', 'Épicerie', 'Autres']);
+  assert.deepStrictEqual([...sh.querySelectorAll('.chez-liste .conge-ligne')].map((l) => [l.querySelector('b').textContent, (l.querySelector('.emo') || {}).textContent || '']), [['thyms', '🌿'], ['huile', ''], ['zorglub', '']]);
+});
+
 test('chez moi : page triée, ajout, doublon refusé, retrait avec « Annuler », absente sans l\'option', async () => {
   const appels = []; let items = [{ uid: 't1', summary: 'thym' }, { uid: 'h1', summary: 'huile' }];
   const m = monter(async (d, s, data, cible) => {
@@ -744,21 +755,21 @@ test('chez moi : page triée, ajout, doublon refusé, retrait avec « Annuler »
   await attendre(); await attendre();
   const sh = m.carte.shadowRoot, noms = () => [...sh.querySelectorAll('.chez-liste b')].map((b) => b.textContent), ajouts = () => appels.filter((a) => a[1] === 'add_item');
   sh.querySelector('[data-act="p-chez"]').click(); await attendre(); await attendre();
-  assert.deepStrictEqual(noms(), ['huile', 'thym']);
+  assert.deepStrictEqual(noms(), ['thym', 'huile']); // rangés par rayon : légumes et herbes avant épicerie
   assert.match(sh.querySelector('.compte').textContent, /2 produits/);
   const champ = sh.querySelector('.chez-in');
   champ.value = 'Sauge'; sh.querySelector('[data-act="chez-saisie"]').click(); await attendre(); await attendre(); await attendre();
   assert.deepStrictEqual(ajouts().map((a) => [a[2].item, a[3].entity_id]), [['Sauge', 'todo.chez']]);
-  assert.deepStrictEqual(noms(), ['huile', 'Sauge', 'thym']);
+  assert.deepStrictEqual(noms(), ['Sauge', 'thym', 'huile']);
   sh.querySelector('.chez-in').value = 'Thyms'; sh.querySelector('[data-act="chez-saisie"]').click(); await attendre(); await attendre();
   assert.strictEqual(ajouts().length, 1); // « thyms » = « thym » : pas de doublon
-  sh.querySelector('[data-act="chez-retirer"]').click(); await attendre(); await attendre(); await attendre();
+  sh.querySelector('[data-act="chez-retirer"][data-nom="huile"]').click(); await attendre(); await attendre(); await attendre();
   assert.deepStrictEqual(appels.filter((a) => a[1] === 'remove_item').map((a) => a[2].item), ['h1']);
   assert.deepStrictEqual(noms(), ['Sauge', 'thym']);
   assert.ok(sh.querySelector('.annulation.on') && /Retiré de chez moi/.test(sh.querySelector('.annulation').textContent));
   sh.querySelector('[data-act="annuler-retrait"]').click(); await attendre(); await attendre(); await attendre();
   assert.deepStrictEqual(ajouts().pop()[2].item, 'huile');
-  assert.deepStrictEqual(noms(), ['huile', 'Sauge', 'thym']);
+  assert.deepStrictEqual(noms(), ['Sauge', 'thym', 'huile']);
   const sans = monter(async () => ({ response: { recettes: [PLAT] } }), { calendrier: 'calendar.repas' }, { callApi: async () => [], callWS: async () => ({}) });
   await attendre();
   assert.ok(!sans.carte.shadowRoot.querySelector('[data-act="p-chez"]'));

@@ -80,6 +80,9 @@ Règles de goût exprimées par l'utilisateur. Chaque commentaire garde la date 
 - **Les titres de section (« Produits habituels », « À acheter », « Chez moi ») sont en grand (21 px, gras, texte plein), avec le nombre dans une pastille ; les rayons de « À acheter » sont en 14 px gras, gris foncé.**
   Pourquoi : le gris clair sur le verre se lisait mal ; la hiérarchie vient de la taille, de la graisse et du contraste (pas du gris pâle).
   <!-- 2026-12-22 : « aujourd'hui en gris et pas très visible à l'oeil... concocte moi quelques chose de mieux et plus design et respecte /apple-design » -->
+- **Les rayons ont une pastille de couleur (vert légumes, orange fruits, rouge viandes, bleu poissons, jaune laitiers, brun épicerie, gris autres), dans « À acheter » comme sur la page « Chez moi », où chaque produit reprend en plus l'émoji que ses recettes lui donnent.**
+  Pourquoi : distinguer les rayons d'un coup d'œil ; l'émoji n'est pas inventé, il vient des recettes (un produit sans émoji dans les recettes n'en a pas).
+  <!-- 2026-12-22 : « mettre des couleurs pour les catégories pour mieux distinguer » ; « mettre les catégories dans page Chez moi et les emojis aussi » -->
 - **Dans « Chez moi », un bouton orange écrit « N recette(s) » et déplie juste les noms des recettes concernées.**
   Pourquoi : une seule information par ligne (pas de compteur en double), lisible d'un coup d'œil. Il ne coche pas la ligne.
 
