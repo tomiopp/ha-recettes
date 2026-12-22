@@ -1719,3 +1719,9 @@ test('fiche : le commentaire d’extraction est affiché en gris sous la note, s
   assert.strictEqual(sh.querySelector('.notes-champ').value, '');
   assert.match(sh.querySelector('.modal .nt-extrait').textContent, /Quantités <estimées>/);
 });
+
+test('type « Pizza & tarte » : au filtre et sur la fiche, servi avec un accompagnement', () => {
+  const source = require('fs').readFileSync('custom_components/recettes/www/recettes-card.js', 'utf8');
+  assert.match(source, /const AVEC_ACC = \[[^\]]*'pizza & tarte'/);
+  assert.match(source, /const TYPES = \{[^}]*'pizza & tarte': 'Pizza & tarte'/);
+});

@@ -17,11 +17,11 @@ CUISSON_SEMAINE_MAX = 60  # minutes, du lundi au vendredi
 JOURS = ("lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi", "dimanche")
 CATEGORIES_SAISON = ("hiver", "printemps", "ete", "automne")
 MOIS = ("janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre", "décembre")
-TYPES = ("petit-déjeuner", "entrée", "plat", "viande", "poisson", "soupe", "grande salade", "accompagnement", "sauce", "dessert")
+TYPES = ("petit-déjeuner", "entrée", "plat", "pizza & tarte", "viande", "poisson", "soupe", "grande salade", "accompagnement", "sauce", "dessert")
 # seules ces étiquettes partent à l'IA : les autres (prénoms de la famille…) ne sortent pas de la maison
 ETIQUETTES = ("rapide", "léger", "four", "mijoté", "gratin", "curry", "ragoût", "pâtes", "familial", "batch cooking",
               "bistrot", "week-end", "fêtes", "végétarien", "asiatique", "italien", "oriental")
-AVEC_ACC = ("viande", "poisson", "soupe")  # types servis avec un ou deux accompagnements
+AVEC_ACC = ("viande", "poisson", "soupe", "pizza & tarte")  # types servis avec un ou deux accompagnements
 ACC_SIMPLES = ("Riz", "Grains", "Pommes de terre", "Pâtes", "Semoule", "Pain", "Légumes verts", "Salade")
 ACC_SOUPE = ("Pain", "Tartines", "Fromage", "Œuf")
 FICHIER_MAX = 6000  # caractères lus d'un fichier de contexte : au-delà la demande à l'IA enfle sans profit
@@ -163,7 +163,7 @@ def consigne(recettes: list[dict], repas: list[dict], libres, lundi: date, aujou
            "Produits de saison :", produits] if produits else []),
         *(["Contexte de la famille :", contexte] if contexte else []),
         *(["Mémoire de la famille (à respecter) :", "\n".join(f"- {x}" for x in memoire)[:FICHIER_MAX]] if memoire else []),
-        "- « accompagnements » : pour un plat de type viande ou poisson, un (deux au plus) parmi les identifiants ou les noms ci-dessous ; "
+        "- « accompagnements » : pour un plat de type viande, poisson ou pizza & tarte, un (deux au plus) parmi les identifiants ou les noms ci-dessous ; "
         f"pour une soupe, un parmi : {', '.join(ACC_SOUPE)}. Liste vide pour tout le reste. Cuisine 974 : Riz et Grains.",
         "Accompagnements : " + "; ".join([f"{r['id']} {r['nom']}" for r in recettes if type_de(r) == "accompagnement"] + list(ACC_SIMPLES)),
         *(["Au congélateur, à proposer pour un soir chargé (type « recette », avec l'identifiant) : " + ", ".join(congeles)] if congeles else []),

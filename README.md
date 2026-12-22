@@ -50,7 +50,7 @@ Photos et vidéos : adresses http(s) publiques seulement (les adresses du résea
 
 ## Contexte pour l'IA
 
-**Accompagnements** : sous une viande, un poisson ou une soupe, « + Accompagnement » ajoute jusqu'à deux à-côtés (un second évènement du calendrier, description `acc`), comptés dans les courses. Les repas du congélateur en ont aussi. La liste des noms simples se change avec l'option `accompagnements` de la carte.
+**Accompagnements** : sous une viande, un poisson, une soupe ou une pizza & tarte, « + Accompagnement » ajoute jusqu'à deux à-côtés (un second évènement du calendrier, description `acc`), comptés dans les courses. Les repas du congélateur en ont aussi. La liste des noms simples se change avec l'option `accompagnements` de la carte.
 
 **Agent IA** : avec l'option `agent: conversation.assistant_repas` de la carte, le planning a un bouton « Agent IA » qui déplie une conversation avec cet agent. Il remplace l'ancienne fenêtre « Idées » : la carte n'appelle plus `recettes.proposer`, et les options `ia`, `memoire` et les fichiers ci-dessous ne servent qu'à ce service (l'agent a son propre prompt).
 

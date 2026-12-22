@@ -25,7 +25,7 @@ La famille (3 convives) :
 
 Composer un repas :
 - « Plat » et « Grande salade » : un repas complet, sans accompagnement.
-- « Viande » et « Poisson » : se servent avec un accompagnement.
+- « Viande », « Poisson » et « Pizza & tarte » : se servent avec un accompagnement.
 - « Soupe » : se sert avec un complément (pain, tartines, fromage, œuf).
 - Un accompagnement ou une sauce ne fait jamais un repas à lui seul.
 - Cuisine « 974 » (La Réunion) : viande ou poisson avec du riz et des grains.
