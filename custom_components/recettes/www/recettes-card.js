@@ -196,6 +196,7 @@ const I = {
   panier: '<circle cx="9" cy="20" r="1.3"/><circle cx="18" cy="20" r="1.3"/><path d="M2 3h3l2.6 12.4a2 2 0 0 0 2 1.6h8.2a2 2 0 0 0 2-1.6L21.5 7H6"/>',
   appareil: '<path d="M4 8h3l2-3h6l2 3h3a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13" r="3.5"/>',
   note: '<path d="M5 3.5h14a1 1 0 0 1 1 1V15l-5 5.5H5a1 1 0 0 1-1-1v-15a1 1 0 0 1 1-1z"/><path d="M15 20.5V16a1 1 0 0 1 1-1h4M8 8.5h8M8 12h5"/>',
+  flocon: '<path d="M12 2v20M3.3 7l17.4 10M3.3 17L20.7 7M9 3.5l3 3 3-3M9 20.5l3-3 3 3M3 11l4.1-1.1L6 5.8M18 18.2l-1.1-4.1L21 13M6 18.2l1.1-4.1L3 13M21 11l-4.1-1.1L18 5.8"/>',
   agenda: '<rect x="3" y="4.5" width="18" height="16" rx="3"/><path d="M3 9.5h18M8 3v3M16 3v3"/>',
   marmite: '<path d="M4 10h16v6a4 4 0 0 1-4 4H8a4 4 0 0 1-4-4v-6zM2 10h2M20 10h2M9 6V4M12 6V3M15 6V4"/>',
   minuteur: '<circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2M9 2h6"/>', coche: '<path d="M5 12l5 5 9-10"/>',
@@ -1222,7 +1223,7 @@ class RecettesCard extends HTMLElement {
     const recents = (await semaine) && items ? this._aCongeler(items) : [];
     const z = this._root.querySelector('.conge-liste'); if (!z || this._vue !== 'congel') return;
     this._root.querySelector('.compte').textContent = !items ? '' : items.length ? `${items.length} repas` : 'Vide';
-    const bloc = recents.length ? `<h3>Cuisiné ces 3 derniers jours</h3>${recents.map(({ r, e }) => `<div class="conge-ligne"><div><b>${esc(r.nom)}</b><span>${i18nJour(jourDe(e.jour)).toLowerCase()} ${CRENEAUX[e.creneau][2].toLowerCase()}</span></div><button class="pastille" data-act="congel-recent" data-id="${esc(r.id)}" data-jour="${e.jour}">Congeler</button></div>`).join('')}<h3>Au congélateur</h3>` : '';
+    const bloc = recents.length ? `<h3>Cuisiné ces 3 derniers jours</h3>${recents.map(({ r, e }) => `<div class="conge-ligne"><div><b>${esc(r.nom)}</b><span>${i18nJour(jourDe(e.jour)).toLowerCase()} ${CRENEAUX[e.creneau][2].toLowerCase()}</span></div><button class="pastille" data-act="congel-recent" data-id="${esc(r.id)}" data-jour="${e.jour}">${svg(I.flocon, 18)}Congeler</button></div>`).join('')}<h3>Au congélateur</h3>` : '';
     z.innerHTML = bloc + (!items ? '<div class="vide">Liste du congélateur indisponible</div>'
       : !items.length ? '<div class="vide">Le congélateur est vide</div>'
       : items.map((i) => `<div class="conge-ligne"><div><b>${esc(i.summary)}</b><span>${esc((i.description || '').split(' · ')[1] || '')}</span></div><button class="pastille" data-act="congel-sorti" data-uid="${esc(i.uid)}">Sorti</button></div>`).join(''));
@@ -1791,7 +1792,7 @@ class RecettesCard extends HTMLElement {
         <div class="actions">
           ${this._c.liste_courses ? `<button class="pastille" data-act="courses">${svg(I.panier)}Courses</button>` : ''}
           ${this._c.calendrier ? `<button class="pastille" data-act="planning">${svg(I.agenda)}Planning</button>` : ''}
-          ${this._c.congelateur ? '<button class="pastille" data-act="congeler">Congeler</button>' : ''}
+          ${this._c.congelateur ? `<button class="pastille" data-act="congeler">${svg(I.flocon)}Congeler</button>` : ''}
           <button class="go" data-act="cuisiner">${svg(I.marmite, 22)}Commencer à cuisiner</button>
         </div>
       </div>`, r.photo);
