@@ -91,7 +91,7 @@ chez_moi: todo.chez_moi            # facultatif : liste HA « un article = un pr
 
 **Étiquettes et suppression** : en haut à droite de la fiche, quatre listes déroulantes à cocher (saison, cuisine, type de plat, personnes ; plusieurs cuisines possibles, `cuisine` est une liste, un texte seul reste lu), chaque choix enregistré aussitôt via `recettes.modifier`. Un appui long sur une recette de la liste propose « Supprimer la recette », qui la retire de l'écran ; le module ne l'efface (`recettes.supprimer`, photo et vidéo comprises) qu'après 5 s, et « Annuler » la rend intacte.
 
-**Restes** (`recettes.proposer`) : seulement pour les plats portant l'une des étiquettes `mijoté`, `gratin`, `curry`, `soupe` ou `ragoût` (viande grillée ou poêlée : non), et jamais pour `pâtes`. Une cuisson qui a ses restes est proposée pour 2 × `convives`.
+**Restes** (`recettes.proposer`) : seulement pour les plats portant l'une des étiquettes `mijoté`, `gratin`, `curry`, `soupe`, `ragoût` ou `pâtes` (viande grillée ou poêlée : non). Une cuisson qui a ses restes est proposée pour 2 × `convives`.
 
 **Congélateur** : en fin de mode cuisine, on choisit combien de repas congeler ; un créneau vide propose « Du congélateur » (`recette:<id> congele` dans l'évènement ; retirer le repas du planning le remet dans la liste).
 

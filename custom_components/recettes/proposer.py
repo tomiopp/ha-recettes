@@ -10,9 +10,8 @@ ENVIES = ("rapide", "facile", "leger", "reconfortant")
 HISTORIQUE_JOURS = 56
 IDEES_MAX = 2
 RESTES_JOURS = 3
-PATES = ("pâtes", "pates")  # étiquettes des plats qui ne se réchauffent pas ; tout le reste se réchauffe
 # étiquettes des plats bons en restes (viande grillée ou poêlée : non) ; une recette sans l'une d'elles n'en a pas
-BONS_RESTES = ("mijoté", "mijote", "gratin", "curry", "soupe", "ragoût", "ragout")
+BONS_RESTES = ("mijoté", "mijote", "gratin", "curry", "soupe", "ragoût", "ragout", "pâtes", "pates")
 HORS_REPAS = ("dessert", "petit-déjeuner", "entrée", "entree", "sauce", "accompagnement")  # étiquettes jamais proposées au déjeuner ni au dîner
 CUISSON_SEMAINE_MAX = 60  # minutes, du lundi au vendredi
 JOURS = ("lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi", "dimanche")
@@ -75,12 +74,8 @@ def _etiquettes(recette: dict) -> str:
     return f"{type_} | {', '.join(t for t in ETIQUETTES if t in tags) or '-'}"
 
 
-def se_rechauffe(recette: dict) -> bool:
-    return not any(t.casefold() in PATES for t in recette.get("tags") or [])
-
-
 def bon_en_restes(recette: dict) -> bool:
-    return se_rechauffe(recette) and any(t.casefold() in BONS_RESTES for t in recette.get("tags") or [])
+    return any(t.casefold() in BONS_RESTES for t in recette.get("tags") or [])
 
 
 def mijote(recette: dict) -> bool:
@@ -139,8 +134,7 @@ def consigne(recettes: list[dict], repas: list[dict], libres, lundi: date, aujou
             f"{total} min" if total else "?", "/".join(r.get("saisons") or ["toute l'année"]),
             f"cuisinée il y a {(aujourdhui - derniere[r['id']]).days} j" if r["id"] in derniere else "pas faite depuis longtemps",
             ", ".join(i["court"] for i in r["ingredients"][:8]),
-        ]) + (" | WEEK-END SEULEMENT" if mijote(r) else "") + ("" if se_rechauffe(r) else " | NE SE RÉCHAUFFE PAS")
-          + (" | BON EN RESTES" if bon_en_restes(r) else ""))
+        ]) + (" | WEEK-END SEULEMENT" if mijote(r) else "") + (" | BON EN RESTES" if bon_en_restes(r) else ""))
     semaine = [f"{r['jour']} {r['creneau']} : {r['type']} {r['id'] or ''}".strip()
                for r in repas if lundi - timedelta(days=RESTES_JOURS) <= r["jour"] < lundi + timedelta(days=7)]
     contexte = sans_commentaires(contexte)
@@ -152,8 +146,8 @@ def consigne(recettes: list[dict], repas: list[dict], libres, lundi: date, aujou
         "- Privilégie les recettes de la liste, de saison, pas faites depuis longtemps ; jamais deux fois la même.",
         "- Alterne léger et réconfortant. Midi : restes ou plat rapide et léger. Soir : plat principal.",
         f"- Cuisiner une fois, manger deux fois : un créneau « restes » reprend une recette des {RESTES_JOURS} jours précédents ; "
-        "elle sera cuisinée en double. Restes seulement d'une recette marquée BON EN RESTES (plat mijoté, gratin, curry, soupe) : "
-        "jamais de viande grillée ou poêlée (steak, poulet poêlé…) ni de pâtes.",
+        "elle sera cuisinée en double. Restes seulement d'une recette marquée BON EN RESTES (plat mijoté, gratin, curry, soupe, pâtes) : "
+        "jamais de viande grillée ou poêlée (steak, poulet poêlé…).",
         "- Varie : pas deux jours de suite le même genre de plat (pâtes, gratin, soupe…).",
         f"- Du lundi au vendredi, pas de recette à plus de {CUISSON_SEMAINE_MAX} min de cuisson (marquée WEEK-END SEULEMENT) ; "
         "ses restes restent possibles.",

@@ -31,16 +31,16 @@ def test_ecarte_id_inconnu_creneau_pris_hors_semaine_et_doublons():
     assert [(p["jour"], p["id"]) for p in r] == [("2026-12-22", "bb")]
 
 
-def test_restes_seulement_apres_la_source_dans_les_3_jours_et_si_le_plat_se_rechauffe():
+def test_restes_seulement_apres_la_source_dans_les_3_jours_et_si_le_plat_est_bon_en_restes():
     r = valider([
         x("2026-12-21", "midi", "restes", "aa"),   # avant la source
         x("2026-12-22", "midi", "restes", "aa"),   # ok (source lundi soir), dépend de la proposition
         x("2026-12-21", "soir", recette="aa"),
         x("2026-12-23", "midi", "restes", "aa"),   # déjà mangés une fois
-        x("2026-12-23", "soir", recette="cc"), x("2026-12-24", "midi", "restes", "cc"),  # pâtes : pas de restes
+        x("2026-12-23", "soir", recette="cc"), x("2026-12-24", "midi", "restes", "cc"),  # pâtes : restes permis
     ])
-    assert [(p["creneau"], p["type"], p["id"]) for p in r] == [("soir", "recette", "aa"), ("midi", "restes", "aa"), ("soir", "recette", "cc")]
-    assert [p.get("parts") for p in r] == [6, None, 3]  # la cuisson qui a ses restes est doublée
+    assert [(p["creneau"], p["type"], p["id"]) for p in r] == [("soir", "recette", "aa"), ("midi", "restes", "aa"), ("soir", "recette", "cc"), ("midi", "restes", "cc")]
+    assert [p.get("parts") for p in r] == [6, None, 6, None]  # la cuisson qui a ses restes est doublée
     assert r[1]["source"] == "2026-12-21 soir" and r[1]["titre"] == "Restes de AA"
     deja = valider([x("2026-12-21", "soir", "restes", "aa")], [evt("2026-12-20T19:30:00+01:00", "recette:aa")])
     assert deja[0]["id"] == "aa" and "source" not in deja[0]
@@ -148,13 +148,13 @@ def test_en_semaine_pas_de_cuisson_de_plus_d_une_heure_mais_ses_restes_oui():
     assert lundi_restes[0]["id"] == "aa"
     texte = P.consigne(recettes, [], libres, LUNDI, AVANT.date(), 3, [], "")
     assert texte.count(" | WEEK-END SEULEMENT") == 1 and "2026-12-21 midi (lundi)" in texte
-    assert P.consigne(RECETTES, [], libres, LUNDI, AVANT.date(), 3, [], "").count(" | NE SE RÉCHAUFFE PAS") == 1
+    assert " | NE SE RÉCHAUFFE PAS" not in P.consigne(RECETTES, [], libres, LUNDI, AVANT.date(), 3, [], "")
 
 
 def test_restes_seulement_des_plats_mijotes_gratins_ou_en_sauce():
     r = valider([x("2026-12-21", "soir", recette="dd"), x("2026-12-22", "midi", "restes", "dd")])  # dd : ni mijoté ni gratin ni sauce
     assert [(p["type"], p["id"]) for p in r] == [("recette", "dd")]
-    assert P.consigne(RECETTES, [], [], LUNDI, AVANT.date(), 3, [], "").count(" | BON EN RESTES") == 1
+    assert P.consigne(RECETTES, [], [], LUNDI, AVANT.date(), 3, [], "").count(" | BON EN RESTES") == 2
 
 
 def test_que_des_plats_principaux_aux_repas():
