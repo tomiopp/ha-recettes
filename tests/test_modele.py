@@ -44,9 +44,9 @@ def test_cles():
 
 
 def test_fusion_retire_un_champ_a_none():
-    actuelle = {**modele.valider({**MINIMALE, "source": "https://a.fr", "notes": "x"}), "id": "abc", "photo": "/local/recettes/x.webp"}
+    actuelle = {**modele.valider({**MINIMALE, "source": "https://a.fr", "notes": "x", "memo": "à moi"}), "id": "abc", "photo": "/local/recettes/x.webp"}
     r = modele.fusionner(actuelle, {"source": None, "nom": "Pâtes au pesto"})
-    assert "source" not in r and r["notes"] == "x" and r["nom"] == "Pâtes au pesto"
+    assert "source" not in r and r["notes"] == "x" and r["memo"] == "à moi" and r["nom"] == "Pâtes au pesto"
     assert "id" not in r and "photo" not in r  # champs du module gérés à part
 
 

@@ -275,7 +275,7 @@ h1{margin:0;font-size:46px;line-height:1.05;font-weight:800;letter-spacing:-.02e
 .ligne{display:flex;align-items:center;justify-content:space-between;gap:12px}
 .src{height:36px;padding:0 14px;border-radius:18px;display:inline-flex;align-items:center;gap:8px;background:rgba(255,255,255,.6);font-size:14px;font-weight:600;color:#3a3f47}
 .sous-l{display:flex;align-items:center;flex-wrap:wrap;gap:8px 14px;margin-top:8px}.sous{margin:0;font-size:17px;color:var(--t2)}
-.notes-b{height:34px;padding:0 14px;border-radius:17px;font-size:15px}.notes-b .pt{width:8px;height:8px;border-radius:50%;background:var(--acc)}
+.nt-extrait{flex:none;padding:14px 16px;border-radius:16px;background:rgba(60,60,67,.1);color:#55555c;font-size:14px;line-height:1.45;white-space:pre-wrap;max-height:30vh;overflow:auto}.nt-extrait b{display:block;font-size:13px;margin-bottom:4px}.notes-b{height:34px;padding:0 14px;border-radius:17px;font-size:15px}.notes-b .pt{width:8px;height:8px;border-radius:50%;background:var(--acc)}
 .infos{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);padding:16px 8px}
 .infos div{padding:0 14px}.infos div+div{border-left:1px solid rgba(0,0,0,.07)}
 .infos small{display:block;font-size:13px;color:var(--t3)}.parts{display:flex!important;align-items:center;gap:6px}.parts button{width:44px;height:44px;border-radius:22px;background:rgba(0,0,0,.06);font-size:24px;font-weight:600;line-height:1}.parts button:disabled{opacity:.35}.parts span{min-width:28px;text-align:center}.rappel{margin:0;font-size:15px;color:var(--t2)}.infos b{display:block;margin-top:4px;font-size:22px}
@@ -967,23 +967,23 @@ class RecettesCard extends HTMLElement {
   // Sous le titre : les tags libres (mijoté, week-end…) puis l'origine (« Reel Instagram »).
   _sousTitre(r) {
     const txt = [...this._rangerTags(r).autres, r.source ? source(r.source) : ''].filter(Boolean).map(esc).join(' · ');
-    return `<div class="sous-l"><button class="pastille notes-b" data-act="notes" aria-label="Notes${r.notes ? ' (une note enregistrée)' : ''}">${svg(I.note, 18, 2)}Notes${r.notes ? '<i class="pt" aria-hidden="true"></i>' : ''}</button>${txt ? `<p class="sous">${txt}</p>` : ''}</div>`;
+    return `<div class="sous-l"><button class="pastille notes-b" data-act="notes" aria-label="Notes${r.memo ? ' (une note enregistrée)' : ''}">${svg(I.note, 18, 2)}Notes${r.memo ? '<i class="pt" aria-hidden="true"></i>' : ''}</button>${txt ? `<p class="sous">${txt}</p>` : ''}</div>`;
   }
 
-  // Mémo libre de la recette, enregistré à la sortie du champ (et à la fermeture) dans `notes`.
+  // Mémo libre de la recette, enregistré à la sortie du champ (et à la fermeture) dans `memo`. `notes` (commentaire d’extraction) est seulement affiché.
   _notes() {
     const r = this._r;
-    this._modal(`Notes · ${r.nom}`, `<textarea class="m-champ notes-champ" rows="9" maxlength="2000" placeholder="Un mémo pour la prochaine fois : cuisson, astuce, ce qu'on change…" aria-label="Notes sur la recette">${esc(this._brouillons?.[r.id] ?? r.notes ?? '')}</textarea><p class="note nt-etat" role="status" style="margin:0">Enregistré automatiquement.</p>`);
+    this._modal(`Notes · ${r.nom}`, `<textarea class="m-champ notes-champ" rows="9" maxlength="2000" placeholder="Un mémo pour la prochaine fois : cuisson, astuce, ce qu'on change…" aria-label="Notes sur la recette">${esc(this._brouillons?.[r.id] ?? r.memo ?? '')}</textarea><p class="note nt-etat" role="status" style="margin:0">Enregistré automatiquement.</p>${r.notes ? `<div class="nt-extrait"><b>À l’extraction de la recette</b>${esc(r.notes)}</div>` : ''}`);
   }
 
   async _notesEnregistrer(champ) {
     const r = this._r, v = champ.value.trim();
-    if (v === (r.notes || '')) { if (this._brouillons) delete this._brouillons[r.id]; return; }
+    if (v === (r.memo || '')) { if (this._brouillons) delete this._brouillons[r.id]; return; }
     // shortcut: brouillon gardé en mémoire seulement (perdu au rechargement de la page).
     (this._brouillons = this._brouillons || {})[r.id] = champ.value;
     try {
-      await this._hass.callService('recettes', 'modifier', { id: r.id, notes: v || null }, undefined, false, true); // null : plus de note
-      if (v) r.notes = v; else delete r.notes;
+      await this._hass.callService('recettes', 'modifier', { id: r.id, memo: v || null }, undefined, false, true); // null : plus de note
+      if (v) r.memo = v; else delete r.memo;
       delete this._brouillons[r.id];
       const z = this._root.querySelector('.sous-l'); if (z && this._vue === 'fiche' && this._r === r) z.outerHTML = this._sousTitre(r);
       const e = this._root.querySelector('.nt-etat'); if (e) e.textContent = 'Enregistré ✓';

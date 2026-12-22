@@ -138,6 +138,10 @@
           "name": "Notes",
           "description": "Remarques libres."
         },
+        "memo": {
+          "name": "Note perso",
+          "description": "Mémo personnel sur la recette."
+        },
         "video_url": {
           "name": "Adresse de la vidéo",
           "description": "Vidéo MP4 publique (30 Mo au plus). Sans photo_url, l'image de couverture est tirée de la vidéo."
@@ -211,6 +215,10 @@
         "notes": {
           "name": "Notes",
           "description": "Remarques libres."
+        },
+        "memo": {
+          "name": "Note perso",
+          "description": "Mémo personnel sur la recette."
         },
         "id": {
           "name": "Identifiant",

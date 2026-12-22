@@ -1107,29 +1107,29 @@ test('fiche : étiquettes en listes déroulantes à cocher, enregistrées à cha
   assert.ok(!sh.querySelector('[data-act="recette-suppr"]') && !sh.querySelector('[data-act="etiquettes"]')); // plus de corbeille sur la fiche
 });
 
-test('fiche : bouton « Notes » à côté des tags, mémo enregistré dans `notes` (vide = supprimé)', async () => {
+test('fiche : bouton « Notes » à côté des tags, mémo enregistré dans `memo` (vide = supprimé)', async () => {
   const appels = [], plat = { ...PLAT, tags: ['mijoté'] };
   const m = monter(async (d, s, data) => { appels.push([s, JSON.parse(JSON.stringify(data || {}))]); return { response: { recettes: [plat] } }; });
   await attendre(); await attendre();
   const sh = m.carte.shadowRoot, dernier = () => appels.filter((a) => a[0] === 'modifier').at(-1)[1];
   sh.querySelector('[data-act="fiche"]').click();
   assert.strictEqual(sh.querySelector('.sous-l .sous').textContent, 'mijoté');
-  assert.ok(!sh.querySelector('.notes-b .pt')); // pas encore de note : pas de pastille
+  assert.ok(!sh.querySelector('.notes-b .pt')); // le commentaire d'extraction ne compte pas : pas de pastille
   sh.querySelector('[data-act="notes"]').click();
   const champ = sh.querySelector('.modal .notes-champ'); assert.strictEqual(champ.value, '');
   champ.value = '  Cuire 5 min de moins  '; champ.dispatchEvent(new m.w.Event('change', { bubbles: true })); await attendre();
-  assert.deepStrictEqual(dernier(), { id: 'abc', notes: 'Cuire 5 min de moins' });
+  assert.deepStrictEqual(dernier(), { id: 'abc', memo: 'Cuire 5 min de moins' });
   assert.ok(sh.querySelector('.notes-b .pt')); // la fiche montre qu'une note existe
   sh.querySelector('[data-act="fermer-modal"]').click(); sh.querySelector('[data-act="notes"]').click();
   assert.strictEqual(sh.querySelector('.notes-champ').value, 'Cuire 5 min de moins'); // retrouvée à la réouverture
   sh.querySelector('.notes-champ').value = ' '; sh.querySelector('[data-act="fermer-modal"]').click(); await attendre(); // enregistrée aussi à la fermeture
-  assert.deepStrictEqual(dernier(), { id: 'abc', notes: null });
+  assert.deepStrictEqual(dernier(), { id: 'abc', memo: null });
   assert.ok(!sh.querySelector('.notes-b .pt'));
 });
 
 test('fiche : note refusée, le texte reste à la réouverture et repart à la fermeture', async () => {
   let panne = true; const appels = [];
-  const m = monter(async (d, s, data) => { if (s === 'modifier') { appels.push(data.notes); if (panne) throw new Error('refus'); } return { response: { recettes: [{ ...PLAT }] } }; });
+  const m = monter(async (d, s, data) => { if (s === 'modifier') { appels.push(data.memo); if (panne) throw new Error('refus'); } return { response: { recettes: [{ ...PLAT }] } }; });
   await attendre(); await attendre();
   const sh = m.carte.shadowRoot;
   sh.querySelector('[data-act="fiche"]').click(); sh.querySelector('[data-act="notes"]').click();
@@ -1708,4 +1708,14 @@ test('congélateur : les plats cuisinés ces 3 derniers jours se congèlent apr�
   assert.strictEqual(items[0].description, `recette:aa · congelé le ${hier.getDate()}/${hier.getMonth() + 1}`);
   assert.deepStrictEqual(proposes(), []); // déjà au congélateur : plus proposé
   assert.match(sh.querySelector('.conge-liste').textContent, /Plat aa/);
+});
+
+test('fiche : le commentaire d’extraction est affiché en gris sous la note, sans pouvoir le modifier', async () => {
+  const m = monter(async () => ({ response: { recettes: [{ ...PLAT, notes: 'Quantités <estimées>' }] } }), {});
+  await attendre(); await attendre();
+  const sh = m.carte.shadowRoot;
+  sh.querySelector('[data-act="fiche"]').click(); sh.querySelector('[data-act="notes"]').click();
+  assert.ok(!sh.querySelector('.notes-b .pt'));
+  assert.strictEqual(sh.querySelector('.notes-champ').value, '');
+  assert.match(sh.querySelector('.modal .nt-extrait').textContent, /Quantités <estimées>/);
 });
