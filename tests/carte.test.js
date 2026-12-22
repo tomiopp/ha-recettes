@@ -1106,6 +1106,26 @@ test('fiche : étiquettes en listes déroulantes à cocher, enregistrées à cha
   assert.ok(!sh.querySelector('[data-act="recette-suppr"]') && !sh.querySelector('[data-act="etiquettes"]')); // plus de corbeille sur la fiche
 });
 
+test('fiche : bouton « Notes » à côté des tags, mémo enregistré dans `notes` (vide = supprimé)', async () => {
+  const appels = [], plat = { ...PLAT, tags: ['mijoté'] };
+  const m = monter(async (d, s, data) => { appels.push([s, JSON.parse(JSON.stringify(data || {}))]); return { response: { recettes: [plat] } }; });
+  await attendre(); await attendre();
+  const sh = m.carte.shadowRoot, dernier = () => appels.filter((a) => a[0] === 'modifier').at(-1)[1];
+  sh.querySelector('[data-act="fiche"]').click();
+  assert.strictEqual(sh.querySelector('.sous-l .sous').textContent, 'mijoté');
+  assert.ok(!sh.querySelector('.notes-b .pt')); // pas encore de note : pas de pastille
+  sh.querySelector('[data-act="notes"]').click();
+  const champ = sh.querySelector('.modal .notes-champ'); assert.strictEqual(champ.value, '');
+  champ.value = '  Cuire 5 min de moins  '; champ.dispatchEvent(new m.w.Event('change', { bubbles: true })); await attendre();
+  assert.deepStrictEqual(dernier(), { id: 'abc', notes: 'Cuire 5 min de moins' });
+  assert.ok(sh.querySelector('.notes-b .pt')); // la fiche montre qu'une note existe
+  sh.querySelector('[data-act="fermer-modal"]').click(); sh.querySelector('[data-act="notes"]').click();
+  assert.strictEqual(sh.querySelector('.notes-champ').value, 'Cuire 5 min de moins'); // retrouvée à la réouverture
+  sh.querySelector('.notes-champ').value = ' '; sh.querySelector('[data-act="fermer-modal"]').click(); await attendre(); // enregistrée aussi à la fermeture
+  assert.deepStrictEqual(dernier(), { id: 'abc', notes: null });
+  assert.ok(!sh.querySelector('.notes-b .pt'));
+});
+
 test('fiche : un enregistrement refusé n\'annule pas le choix fait juste après', async () => {
   const plat = { ...PLAT, tags: [], saisons: ['hiver'], cuisine: 'Italienne' };
   let refuser;

@@ -164,6 +164,7 @@ const I = {
   envoi: '<path d="M12 19V5M6 11l6-6 6 6"/>',
   panier: '<circle cx="9" cy="20" r="1.3"/><circle cx="18" cy="20" r="1.3"/><path d="M2 3h3l2.6 12.4a2 2 0 0 0 2 1.6h8.2a2 2 0 0 0 2-1.6L21.5 7H6"/>',
   appareil: '<path d="M4 8h3l2-3h6l2 3h3a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13" r="3.5"/>',
+  note: '<path d="M5 3.5h14a1 1 0 0 1 1 1V15l-5 5.5H5a1 1 0 0 1-1-1v-15a1 1 0 0 1 1-1z"/><path d="M15 20.5V16a1 1 0 0 1 1-1h4M8 8.5h8M8 12h5"/>',
   agenda: '<rect x="3" y="4.5" width="18" height="16" rx="3"/><path d="M3 9.5h18M8 3v3M16 3v3"/>',
   marmite: '<path d="M4 10h16v6a4 4 0 0 1-4 4H8a4 4 0 0 1-4-4v-6zM2 10h2M20 10h2M9 6V4M12 6V3M15 6V4"/>',
   minuteur: '<circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2M9 2h6"/>', coche: '<path d="M5 12l5 5 9-10"/>',
@@ -241,7 +242,8 @@ h1{margin:0;font-size:46px;line-height:1.05;font-weight:800;letter-spacing:-.02e
 .droite{position:absolute;left:544px;right:40px;top:36px;bottom:32px;display:flex;flex-direction:column;gap:20px}
 .ligne{display:flex;align-items:center;justify-content:space-between;gap:12px}
 .src{height:36px;padding:0 14px;border-radius:18px;display:inline-flex;align-items:center;gap:8px;background:rgba(255,255,255,.6);font-size:14px;font-weight:600;color:#3a3f47}
-.sous{margin:8px 0 0;font-size:17px;color:var(--t2)}
+.sous-l{display:flex;align-items:center;flex-wrap:wrap;gap:8px 14px;margin-top:8px}.sous{margin:0;font-size:17px;color:var(--t2)}
+.notes-b{height:34px;padding:0 14px;border-radius:17px;font-size:15px}.notes-b .pt{width:8px;height:8px;border-radius:50%;background:var(--acc)}
 .infos{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);padding:16px 8px}
 .infos div{padding:0 14px}.infos div+div{border-left:1px solid rgba(0,0,0,.07)}
 .infos small{display:block;font-size:13px;color:var(--t3)}.parts{display:flex!important;align-items:center;gap:6px}.parts button{width:44px;height:44px;border-radius:22px;background:rgba(0,0,0,.06);font-size:24px;font-weight:600;line-height:1}.parts button:disabled{opacity:.35}.parts span{min-width:28px;text-align:center}.rappel{margin:0;font-size:15px;color:var(--t2)}.infos b{display:block;margin-top:4px;font-size:22px}
@@ -483,6 +485,7 @@ class RecettesCard extends HTMLElement {
       else if (e.target.matches('.cherche-m')) this._majMini(e.target.value);
     });
     this._page.addEventListener('change', (e) => { if (e.target.matches && e.target.matches('.article input')) { if (this._choixC) this._choixC[e.target.value] = e.target.checked; this._majPied(); } });
+    this._page.addEventListener('change', (e) => { if (e.target.matches && e.target.matches('.notes-champ')) this._notesEnregistrer(e.target); });
     this._page.addEventListener('change', (e) => { if (e.target.type === 'file' && e.target.files[0]) { this._photographier(e.target.files[0]); e.target.value = ''; } });
     this._page.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.matches && e.target.matches('.libre input:not(.cherche-m)')) { if (e.target.classList.contains('chez-in')) this._chezAjouter(); else if (e.target.classList.contains('libre-in')) this._libreAjouter(); else if (e.target.classList.contains('et-nv')) this._etCuisine(); else this._poserLibre(); } });
     this._page.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.matches && e.target.matches('.demande')) this._demander(); });
@@ -810,7 +813,24 @@ class RecettesCard extends HTMLElement {
   // Sous le titre : les tags libres (mijoté, week-end…) puis l'origine (« Reel Instagram »).
   _sousTitre(r) {
     const txt = [...this._rangerTags(r).autres, r.source ? source(r.source) : ''].filter(Boolean).map(esc).join(' · ');
-    return txt ? `<p class="sous">${txt}</p>` : '';
+    return `<div class="sous-l">${txt ? `<p class="sous">${txt}</p>` : ''}<button class="pastille notes-b" data-act="notes" aria-label="Notes${r.notes ? ' (une note enregistrée)' : ''}">${svg(I.note, 18, 2)}Notes${r.notes ? '<i class="pt" aria-hidden="true"></i>' : ''}</button></div>`;
+  }
+
+  // Mémo libre de la recette, enregistré à la sortie du champ (et à la fermeture) dans `notes`.
+  _notes() {
+    const r = this._r;
+    this._modal(`Notes · ${r.nom}`, `<textarea class="m-champ notes-champ" rows="9" maxlength="2000" placeholder="Un mémo pour la prochaine fois : cuisson, astuce, ce qu'on change…" aria-label="Notes sur la recette">${esc(r.notes || '')}</textarea><p class="note nt-etat" role="status" style="margin:0">Enregistré automatiquement.</p>`);
+  }
+
+  async _notesEnregistrer(champ) {
+    const r = this._r, v = champ.value.trim();
+    if (v === (r.notes || '')) return;
+    try {
+      await this._hass.callService('recettes', 'modifier', { id: r.id, notes: v || null }, undefined, false, true); // null : plus de note
+      if (v) r.notes = v; else delete r.notes;
+      const z = this._root.querySelector('.sous-l'); if (z && this._vue === 'fiche' && this._r === r) z.outerHTML = this._sousTitre(r);
+      const e = this._root.querySelector('.nt-etat'); if (e) e.textContent = 'Enregistré ✓';
+    } catch (err) { this._message((err && err.message) || 'Enregistrement impossible.'); }
   }
 
   // Redessine les étiquettes en laissant ouverte la liste où l'on coche.
@@ -1529,7 +1549,8 @@ class RecettesCard extends HTMLElement {
   }
 
   _fermerModal() {
-    const m = this._calque.firstChild;
+    const m = this._calque.firstChild, nt = m && m.querySelector('.notes-champ');
+    if (nt) this._notesEnregistrer(nt); // le clavier tactile ne fait pas toujours « change » avant la fermeture
     if (m && m.animate && !sansMouvement()) {
       const d = m.querySelector('.defile'), haut = d ? d.scrollTop : 0, f = this._calque.cloneNode(false);
       f.classList.add('sortie'); f.appendChild(m); this._calque.after(f); if (d) d.scrollTop = haut;
@@ -2077,6 +2098,7 @@ class RecettesCard extends HTMLElement {
     else if (act === 'congel-sorti') this._hass.callService('todo', 'remove_item', { item: b.dataset.uid }, { entity_id: this._c.congelateur }).then(() => this._congelo(), () => this._message('Impossible de retirer ce repas de la liste.'));
     else if (act === 'choisir') this._choisir(b.dataset.jour, b.dataset.cr);
     else if (act === 'fermer-modal') this._fermerModal();
+    else if (act === 'notes') this._notes();
     else if (act === 'acc') this._choisirAcc(b.dataset.jour, b.dataset.cr);
     else if (act === 'acc-poser') this._poserAcc(b);
     else if (act === 'poser-recette') { const x = this._recettes.find((y) => y.id === b.dataset.id); if (x) this._poser(this._cible.jour, this._cible.cr, x.nom, 'recette:' + x.id + this._suffixe(this._defaut(x))); }
