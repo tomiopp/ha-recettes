@@ -353,6 +353,20 @@ test('courses : pluriels et « frais » regroupés, « crème fraîche » intact
   assert.deepStrictEqual(etat, { 'crème fraîche': 'coché', 'crème liquide': 'coché', gingembre: 'coché', oignons: 'liste', 'sauce soja foncée': 'coché', thyms: 'décoché', "za'atar": 'décoché', échalote: 'coché' });
 });
 
+test('courses : « À acheter » rangé par rayon, produits transformés à l\'épicerie, inconnu dans « Autres »', async () => {
+  const ing = (...cs) => cs.map((c) => ({ texte: `1 ${c}`, court: c }));
+  const plat = { ...PLAT, ingredients: ing('poulet', 'carottes', 'pommes', 'filet de saumon', 'yaourt vanille', 'lait de coco', 'sauce soja', 'pommes de terre', 'beurre demi-sel', 'zorglub') };
+  const m = monter(async (d, s) => (s === 'get_items' ? { response: { 'todo.courses': { items: [] } } } : { response: { recettes: [plat] } }), { liste_courses: 'todo.courses', a_la_maison: [] });
+  await attendre();
+  const sh = m.carte.shadowRoot;
+  sh.querySelector('[data-act="fiche"]').click();
+  sh.querySelector('[data-act="courses"]').click(); await attendre(); await attendre();
+  const rayons = {}; let cur;
+  for (const e of sh.querySelectorAll('.articles h4.rayon, .articles .article')) { if (e.matches('h4')) rayons[cur = e.textContent] = []; else rayons[cur].push(e.querySelector('.n').textContent); }
+  assert.deepStrictEqual(Object.keys(rayons), ['Légumes et herbes', 'Fruits', 'Viandes', 'Poissons', 'Produits laitiers', 'Épicerie', 'Autres']);
+  assert.deepStrictEqual(rayons, { 'Légumes et herbes': ['carottes', 'pommes de terre'], Fruits: ['pommes'], Viandes: ['poulet'], Poissons: ['filet de saumon'], 'Produits laitiers': ['beurre demi-sel', 'yaourt vanille'], Épicerie: ['lait de coco', 'sauce soja'], Autres: ['zorglub'] });
+});
+
 test('sans calendrier ni liste configurés : pas de Planning, pas de boutons', async () => {
   const m = monter(async () => ({ response: { recettes: [PLAT] } }));
   await attendre();
