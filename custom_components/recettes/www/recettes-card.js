@@ -1370,14 +1370,15 @@ class RecettesCard extends HTMLElement {
   async _courses(recettes, titre, semaine) {
     if (!semaine) this._choixC = null;
     const vue = this._vue;
-    let deja = new Set();
-    try {
-      const rep = await this._hass.callService('todo', 'get_items', { status: ['needs_action'] }, { entity_id: this._c.liste_courses }, false, true);
-      const l = rep && rep.response && rep.response[this._c.liste_courses];
-      deja = new Set(((l && l.items) || []).map((x) => cle(x.summary)));
-    } catch (err) { /* liste illisible : on enverra quand même, sans détection des doublons */ }
-    if (this._c.chez_moi) { const l = await this._lireChezMoi(); this._maisonListe = l && l.map((i) => i.summary); }
-    if (typeof this._c.habituels === 'string') { const l = await this._lireListe(this._c.habituels); if (l) this._habCache = l.map((i) => i.summary); else if (!this._habCache) this._message('Produits habituels illisibles : la liste ne répond pas.'); } // illisible : on garde la dernière lecture
+    // Les trois lectures partent ensemble : un seul aller-retour au lieu de trois à la suite (sensible par grisfamily.com).
+    const [rep, maison, hab] = await Promise.all([
+      this._hass.callService('todo', 'get_items', { status: ['needs_action'] }, { entity_id: this._c.liste_courses }, false, true).catch(() => null), // liste illisible : on enverra quand même, sans détection des doublons
+      this._c.chez_moi ? this._lireChezMoi() : null,
+      typeof this._c.habituels === 'string' ? this._lireListe(this._c.habituels) : null,
+    ]);
+    const l = rep && rep.response && rep.response[this._c.liste_courses], deja = new Set(((l && l.items) || []).map((x) => cle(x.summary)));
+    if (this._c.chez_moi) this._maisonListe = maison && maison.map((i) => i.summary);
+    if (typeof this._c.habituels === 'string') { if (hab) this._habCache = hab.map((i) => i.summary); else if (!this._habCache) this._message('Produits habituels illisibles : la liste ne répond pas.'); } // illisible : on garde la dernière lecture
     if (this._vue !== vue) return; // écran changé pendant la lecture de la liste
     this._deja = deja;
     this._modal(titre, '<div class="articles"></div>',
