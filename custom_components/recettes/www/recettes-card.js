@@ -372,7 +372,7 @@ h1{margin:0;font-size:46px;line-height:1.05;font-weight:800;letter-spacing:-.02e
 .articles{display:flex;flex-direction:column;gap:6px}
 .modal .articles h3{display:flex;align-items:center;gap:10px;margin:24px 4px 6px;font-size:21px;font-weight:700;line-height:1.15;letter-spacing:-.015em;color:var(--t)}.modal .articles h3:first-child{margin-top:0}
 .articles .cpt{min-width:26px;padding:2px 9px;border-radius:999px;text-align:center;font-size:14px;font-weight:600;letter-spacing:0;color:var(--t2);background:rgba(0,0,0,.07)}
-.chez-nom{display:flex;align-items:center;gap:10px}.chez-nom .emo{font-size:22px;line-height:1}.conge-liste .rayon:first-child{margin-top:0}
+.conge-liste h3{margin:8px 0 0;font-size:21px}.chez-nom{display:flex;align-items:center;gap:10px}.chez-nom .emo{font-size:22px;line-height:1}.conge-liste .rayon:first-child{margin-top:0}
 .rayon{align-self:flex-start;margin:14px 4px 0;padding:3px 12px;border-radius:999px;font-size:14px;font-weight:600;letter-spacing:.01em;color:var(--rt,var(--t2));background:var(--rf,rgba(0,0,0,.07))}.articles h3+.rayon{margin-top:0}
 .article{min-height:56px;display:flex;align-items:center;gap:14px;padding:6px 14px;border-radius:14px;background:#fff;cursor:pointer}
 .article input{width:24px;height:24px;flex:none;accent-color:var(--t)}
@@ -449,6 +449,7 @@ const lireDescription = (d = '') => {
   return { recette: lien ? lien[2] : null, restes: !!lien && lien[1] === 'restes', acc: /^acc\b/.test(d), parts: lien && lien[3] ? +lien[3] : null, congele: !!(lien && lien[4]), gele: (lien && lien[5]) || null };
 };
 // Description d'un article de la liste du congélateur.
+const jourMois = (d) => `${d.getDate()}/${d.getMonth() + 1}`;
 const auCongelateur = ({ recette, gele }) => `recette:${recette}${gele ? ` · congelé le ${gele}` : ''}`;
 const decrire = ({ recette, restes, acc, parts, congele, gele }) => {
   const lien = recette ? `${restes ? 'restes' : 'recette'}:${recette}${parts ? ` parts:${parts}` : ''}${congele ? ` congele${gele ? ` ${gele}` : ''}` : ''}` : '';
@@ -1216,13 +1217,30 @@ class RecettesCard extends HTMLElement {
     this._vue = 'congel'; this._eveil(false);
     this._afficher(`<div class="liste"><div class="tete" data-menu="p-congel"><div><h1>Congélateur</h1><p class="compte"></p></div></div><div class="conge-liste"></div></div>`);
     let items;
+    const semaine = this._c.calendrier ? this._chargerSemaine().then(() => true, () => false) : Promise.resolve(false); // planning illisible : la liste reste
     try { items = (await this._hass.callService('todo', 'get_items', { status: ['needs_action'] }, { entity_id: this._c.congelateur }, false, true)).response[this._c.congelateur].items; } catch (err) { items = null; }
+    const recents = (await semaine) && items ? this._aCongeler(items) : [];
     const z = this._root.querySelector('.conge-liste'); if (!z || this._vue !== 'congel') return;
     this._root.querySelector('.compte').textContent = !items ? '' : items.length ? `${items.length} repas` : 'Vide';
-    z.innerHTML = !items ? '<div class="vide">Liste du congélateur indisponible</div>'
+    const bloc = recents.length ? `<h3>Cuisiné ces 3 derniers jours</h3>${recents.map(({ r, e }) => `<div class="conge-ligne"><div><b>${esc(r.nom)}</b><span>${i18nJour(jourDe(e.jour)).toLowerCase()} ${CRENEAUX[e.creneau][2].toLowerCase()}</span></div><button class="pastille" data-act="congel-recent" data-id="${esc(r.id)}" data-jour="${e.jour}">Congeler</button></div>`).join('')}<h3>Au congélateur</h3>` : '';
+    z.innerHTML = bloc + (!items ? '<div class="vide">Liste du congélateur indisponible</div>'
       : !items.length ? '<div class="vide">Le congélateur est vide</div>'
-      : items.map((i) => `<div class="conge-ligne"><div><b>${esc(i.summary)}</b><span>${esc((i.description || '').split(' · ')[1] || '')}</span></div><button class="pastille" data-act="congel-sorti" data-uid="${esc(i.uid)}">Sorti</button></div>`).join('');
+      : items.map((i) => `<div class="conge-ligne"><div><b>${esc(i.summary)}</b><span>${esc((i.description || '').split(' · ')[1] || '')}</span></div><button class="pastille" data-act="congel-sorti" data-uid="${esc(i.uid)}">Sorti</button></div>`).join(''));
     this._apparaitre('.conge-ligne, .conge-liste .vide');
+  }
+
+  // Plats du planning des 3 derniers jours (dernier repas de chaque recette), pas encore mis au congélateur depuis.
+  _aCongeler(items) {
+    const jours = [0, 1, 2, 3].map((n) => { const d = new Date(); d.setDate(d.getDate() - n); return d; });
+    const cles = jours.map(cleJour), par = new Map();
+    for (const e of this._repas) {
+      if (!e.recette || e.restes || e.acc || e.congele || !cles.includes(e.jour)) continue;
+      if (!par.has(e.recette) || par.get(e.recette).jour < e.jour) par.set(e.recette, e);
+    }
+    return [...par.values()].sort((a, b) => b.jour.localeCompare(a.jour)).map((e) => ({ e, r: this._recettes.find((x) => x.id === e.recette) })).filter(({ e, r }) => {
+      const depuis = jours.slice(0, cles.indexOf(e.jour) + 1).map((d) => auCongelateur({ recette: e.recette, gele: jourMois(d) }));
+      return r && !items.some((i) => depuis.includes(i.description));
+    });
   }
 
   // ---- Planning : l'écran ; la lecture et l'écriture des repas sont dans PlanningRepas ----
@@ -1391,20 +1409,21 @@ class RecettesCard extends HTMLElement {
   }
 
   // Fin du mode cuisine : combien de repas partent au congélateur.
-  _congeler(r) {
-    this._k = 1;
+  _congeler(r, jour) {
+    this._k = 1; this._congelJour = jour;
     this._modal('Au congélateur ?', `<p class="note" style="margin:0">Un repas = ce qu'il faut pour toute la famille.</p><div class="libre"><b class="parts"><button data-act="congel-moins" aria-label="Un repas de moins">−</button><span>1</span><button data-act="congel-plus" aria-label="Un repas de plus">+</button></b></div>`,
       '<div class="pied"><span class="info"></span><button class="go" data-act="congel-ok">Ajouter</button></div>');
     this._congelR = r;
   }
 
   async _congelOk() {
-    const r = this._congelR, k = this._k, d = new Date(); let ok = 0;
+    const r = this._congelR, k = this._k, gele = jourMois(this._congelJour ? jourDe(this._congelJour) : new Date()); let ok = 0;
     for (let i = 0; i < k; i++) {
-      try { await this._hass.callService('todo', 'add_item', { item: r.nom, description: auCongelateur({ recette: r.id, gele: `${d.getDate()}/${d.getMonth() + 1}` }) }, { entity_id: this._c.congelateur }); ok++; } catch (err) { break; }
+      try { await this._hass.callService('todo', 'add_item', { item: r.nom, description: auCongelateur({ recette: r.id, gele }) }, { entity_id: this._c.congelateur }); ok++; } catch (err) { break; }
     }
     this._fermerModal();
     this._message(ok === k ? `${pluriel(ok, 'repas')} au congélateur` : `${ok} sur ${k} repas ajoutés : la liste du congélateur ne répond pas.`);
+    if (this._vue === 'congel') this._congelo();
   }
 
   _majMini(q) {
@@ -1772,6 +1791,7 @@ class RecettesCard extends HTMLElement {
         <div class="actions">
           ${this._c.liste_courses ? `<button class="pastille" data-act="courses">${svg(I.panier)}Courses</button>` : ''}
           ${this._c.calendrier ? `<button class="pastille" data-act="planning">${svg(I.agenda)}Planning</button>` : ''}
+          ${this._c.congelateur ? '<button class="pastille" data-act="congeler">Congeler</button>' : ''}
           <button class="go" data-act="cuisiner">${svg(I.marmite, 22)}Commencer à cuisiner</button>
         </div>
       </div>`, r.photo);
@@ -2172,6 +2192,8 @@ class RecettesCard extends HTMLElement {
     }
     else if (act === 'congel-moins' || act === 'congel-plus') { this._k = Math.min(20, Math.max(1, this._k + (act === 'congel-plus' ? 1 : -1))); this._calque.querySelector('.parts span').textContent = this._k; }
     else if (act === 'congel-ok') this._congelOk();
+    else if (act === 'congeler') this._congeler(r);
+    else if (act === 'congel-recent') { const x = this._recettes.find((y) => y.id === b.dataset.id); if (x) this._congeler(x, b.dataset.jour); }
     else if (act === 'planning') this._planning(r);
     else if (act === 'et-choix') this._etChoisir(b.dataset.g, b.dataset.v);
     else if (act === 'et-cuisine') this._etCuisine();
@@ -2206,7 +2228,7 @@ class RecettesCard extends HTMLElement {
     else if (act === 'onglet') { this._s.onglet = b.dataset.o; ecrireSession(this._s); this._majOnglet(); }
     else if (act === 'cocher') { const n = +b.dataset.n, c = this._s.coches; this._s.coches = c.includes(n) ? c.filter((x) => x !== n) : c.concat(n); ecrireSession(this._s); this._majCases(); }
     else if (act === 'prec' && this._s.etape > 0) { this._s.etape--; ecrireSession(this._s); this._majEtape(); }
-    else if (act === 'suiv') { if (this._s.etape < r.etapes.length - 1) { this._s.etape++; ecrireSession(this._s); this._majEtape(); } else { ecrireSession(null); this._fiche(r, this._n); if (this._c.congelateur) this._congeler(r); } }
+    else if (act === 'suiv') { if (this._s.etape < r.etapes.length - 1) { this._s.etape++; ecrireSession(this._s); this._majEtape(); } else { ecrireSession(null); this._fiche(r, this._n); } }
     else if (act === 'minuteur') this._lancerMinuteur(+b.dataset.s);
     else if (act === 'minuteurs') this._ouvrirMinuteurs();
     else if (act === 'min-fermer') this._ouvrirMinuteurs(false);
