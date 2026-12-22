@@ -1,4 +1,6 @@
+import json
 from datetime import date, datetime
+from pathlib import Path
 
 import proposer as P
 
@@ -177,3 +179,14 @@ def test_une_idee_doit_se_declarer_plat():
     wok = x("2026-12-21", "soir", "idee", titre="Wok", nature="plat")
     assert [p["titre"] for p in P.valider({"repas": [wok]}, RECETTES, [], libres, LUNDI, 3)] == ["Wok"]
     assert P.STRUCTURE["repas"]["selector"]["object"]["fields"]["nature"]["required"]
+
+
+def test_lecture_des_repas_comme_la_carte():
+    # Mêmes exemples que tests/carte.test.js (tests/repas.json).
+    for x in json.loads((Path(__file__).parent / "repas.json").read_text(encoding="utf-8")):
+        lus = P.repas_du_calendrier([evt("2026-12-21T19:30:00+01:00", x["description"])])
+        if x.get("acc"):
+            assert lus == [], x["description"]
+            continue
+        genre = "restes" if x.get("restes") else "recette" if x.get("recette") else "libre"
+        assert (lus[0]["type"], lus[0]["id"]) == (genre, x.get("recette")), x["description"]

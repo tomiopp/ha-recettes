@@ -1605,3 +1605,60 @@ test('calcul des courses : semaine, habituels, produit tapé à la main, case ga
   assert.deepStrictEqual(calcul({ recettes: [plat('A', 'lait', 'riz')], habituels: ['Lait', 'Café'], libres: ['sel'], maison: ['sel'], choix: { riz: false } }),
     { habituels: ['Café', 'lait ✓'].sort((a, b) => a.localeCompare(b, 'fr')), acheter: ['Épicerie', 'riz', 'sel ✓'], chezMoi: [], total: 4 });
 });
+
+// Mêmes exemples que tests/test_proposer.py : la carte et Python lisent les repas pareil.
+const REPAS = require('./repas.json');
+
+test('repas du planning : lecture et écriture de la description', () => {
+  const { w } = monter(async () => ({ response: { recettes: [] } }));
+  const { lireDescription: lire, decrire } = w.__recettes;
+  for (const x of REPAS) {
+    const r = JSON.parse(JSON.stringify(lire(x.description)));
+    assert.deepStrictEqual(r, { recette: x.recette || null, restes: !!x.restes, acc: !!x.acc, parts: x.parts || null, congele: !!x.congele }, x.description);
+    if (x.recette || x.acc) assert.strictEqual(decrire(r), x.description);
+  }
+});
+
+const agenda = (evs, rate = () => false) => {
+  const { w } = monter(async () => ({ response: { recettes: [] } }));
+  const ecrits = [], avis = [];
+  const hass = {
+    callApi: async () => evs,
+    callWS: async (m) => { if (rate(m, ecrits)) throw new Error('refus'); ecrits.push(`${m.type.split('/')[2]} ${m.event ? m.event.summary + ' | ' + m.event.description : m.uid}`); },
+    callService: async (d, s, data) => { ecrits.push(`${s} ${data.item}`); },
+  };
+  const a = new w.__recettes.PlanningRepas({ hass: () => hass, config: () => ({ calendrier: 'calendar.repas', congelateur: 'todo.congel' }), lundi: () => new Date(2026, 11, 21), avertir: (t) => avis.push(t) });
+  return { a, ecrits, avis };
+};
+const evt = (uid, jour, description, summary) => ({ uid, summary, description, start: { dateTime: `${jour}T19:30:00` } });
+
+test('repas du planning : poser refuse un double toucher', async () => {
+  const { a, ecrits } = agenda([]);
+  const [un, deux] = await Promise.all([a.poser('2026-12-23', 'soir', [['Pizza', '']]), a.poser('2026-12-23', 'soir', [['Pizza', '']])]);
+  assert.deepStrictEqual([un, deux, ecrits], [true, null, ['create Pizza | ']]);
+});
+
+test('repas du planning : un repas congelé retiré puis remis fait l\'aller-retour avec le congélateur', async () => {
+  const evs = [evt('1', '2026-12-23', 'recette:aa congele', 'Daube')];
+  const { a, ecrits } = agenda(evs);
+  await a.charger();
+  const tous = [...a.liste];
+  const fini = a.retirer(tous);
+  assert.strictEqual(a.liste.length, 0); // retiré de l'écran sans attendre
+  await fini; evs.length = 0;
+  assert.strictEqual(await a.remettre(tous), 0);
+  assert.deepStrictEqual(ecrits, ['delete 1', 'add_item Daube', 'create Daube | recette:aa congele', 'remove_item Daube']);
+});
+
+test('repas du planning : un déplacement refusé à moitié remet tout en place', async () => {
+  let refuse = false;
+  const { a, ecrits } = agenda([evt('1', '2026-12-23', 'recette:aa', 'Daube'), evt('2', '2026-12-24', 'recette:bb', 'Gratin')],
+    (m, faits) => !refuse && faits.length === 1 && (refuse = true)); // le 2e écrit échoue, une seule fois
+  await a.charger();
+  let erreur;
+  const lire = () => JSON.stringify(a.liste.map((e) => [e.titre, e.jour]));
+  const avant = lire();
+  await a.deplacer('1|', '2026-12-24', 'soir', () => {}, (e) => { erreur = e.message; });
+  assert.deepStrictEqual([erreur, lire()], ['refus', avant]);
+  assert.strictEqual(ecrits.length, 2); // le premier écrit, puis défait
+});

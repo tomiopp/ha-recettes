@@ -441,6 +441,118 @@ let SESSION = null;
 const lireSession = () => { if (SESSION) return SESSION; try { SESSION = JSON.parse(sessionStorage.getItem(CLE_SESSION)); } catch (e) { SESSION = null; } return SESSION; };
 const ecrireSession = (s) => { SESSION = s; try { s ? sessionStorage.setItem(CLE_SESSION, JSON.stringify(s)) : sessionStorage.removeItem(CLE_SESSION); } catch (e) { /* stockage indisponible : la mémoire suffit */ } };
 
+// ---- Repas du planning : calendrier local HA, un évènement par repas ----
+// Description : « recette:<id> [parts:N] [congele] » (congele : le repas vient du congélateur), « restes:<id> », « acc [recette:<id> parts:N] » (accompagnement) ; sinon texte libre (Pizza, Resto).
+// proposer.py lit le même format (exemples communs : tests/repas.json).
+const lireDescription = (d = '') => {
+  const lien = /(recette|restes):([0-9a-f]+)(?: parts:(\d+))?( congele)?/.exec(d);
+  return { recette: lien ? lien[2] : null, restes: !!lien && lien[1] === 'restes', acc: /^acc\b/.test(d), parts: lien && lien[3] ? +lien[3] : null, congele: !!(lien && lien[4]) };
+};
+const decrire = ({ recette, restes, acc, parts, congele }) => {
+  const lien = recette ? `${restes ? 'restes' : 'recette'}:${recette}${parts ? ` parts:${parts}` : ''}${congele ? ' congele' : ''}` : '';
+  return acc ? (lien ? `acc ${lien}` : 'acc') : lien;
+};
+
+// Lit et écrit les repas ; ne dessine rien. `liste` est la copie affichée, modifiée avant l'écriture quand l'écran ne doit pas attendre ; `occupe` bloque le double toucher.
+class PlanningRepas {
+  constructor({ hass, config, lundi, avertir }) {
+    Object.assign(this, { _ha: hass, _cfg: config, _lundi: lundi, _avertir: avertir, liste: [], occupe: false });
+  }
+
+  async charger(lundi) {
+    const auj = new Date(); auj.setHours(0, 0, 0, 0); const l = lundi || this._lundi() || auj; // la semaine affichée et aujourd'hui
+    const d = new Date(Math.min(auj, l)); d.setDate(d.getDate() - 3); // 3 jours avant : pour proposer les restes
+    const f = new Date(Math.max(auj, l)); f.setDate(f.getDate() + 7 + 28); // 4 semaines de plus : les flèches s'affichent sans attendre le réseau
+    this.fin = f;
+    const evs = await this._ha().callApi('GET', `calendars/${this._cfg().calendrier}?start=${encodeURIComponent(d.toISOString())}&end=${encodeURIComponent(f.toISOString())}`);
+    this.liste = (evs || []).filter((e) => e.start && e.start.dateTime).map((e) => { // une journée entière n'est pas un repas
+      const debut = new Date(e.start.dateTime);
+      return { uid: e.uid, rid: e.recurrence_id || null, cle: `${e.uid}|${e.recurrence_id || ''}`, jour: cleJour(debut), creneau: debut.getHours() < 16 ? 'midi' : 'soir', titre: e.summary || '', ...lireDescription(e.description), desc: e.description || '' };
+    });
+    this.jourCharge = cleJour(new Date());
+  }
+
+  plat(jour, cr) { return this.liste.find((x) => !x.acc && x.jour === jour && x.creneau === cr); }
+  accs(jour, cr) { return this.liste.filter((x) => x.acc && x.jour === jour && x.creneau === cr); }
+
+  // `lignes` : [titre, description] par évènement. `ecrit(err)` est appelé avant la relecture. Rend null si une écriture est déjà en cours.
+  async poser(jour, cr, lignes, ecrit = () => {}) {
+    if (this.occupe) return null;
+    this.occupe = true;
+    try {
+      let err = null;
+      try { for (const [titre, desc] of lignes) await this._creer(jour, cr, titre, desc); } catch (e) { err = e; }
+      ecrit(err);
+      if (!err || lignes.length > 1) await this.charger().catch(() => {}); // plusieurs lignes : certaines ont pu passer
+      return !err;
+    } finally { this.occupe = false; }
+  }
+
+  // Affiché tout de suite (`afficher`), puis écrit ; un échec remet les deux repas à leur place. Rend null si le déplacement est impossible.
+  deplacer(cle, jour, cr, afficher, echec) {
+    const a = this.liste.find((x) => x.cle === cle);
+    if (!a || this.occupe) return null;
+    const b = this.plat(jour, cr), avec = (e, j, c) => [e, ...this.accs(e.jour, e.creneau)].map((x) => [x, j, c]); // les accompagnements suivent leur plat
+    const mouvements = [...avec(a, jour, cr), ...(b ? avec(b, a.jour, a.creneau) : [])], avant = mouvements.map(([e]) => [e, e.jour, e.creneau]);
+    this.occupe = true;
+    for (const [e, j, c] of mouvements) { e.jour = j; e.creneau = c; }
+    afficher();
+    return (async () => {
+      let faits = 0;
+      try {
+        for (const [e] of mouvements) { await this._modifier(e, e.jour, e.creneau); faits++; }
+      } catch (err) {
+        for (const [e, j, c] of avant.slice(0, faits)) await this._modifier(e, j, c).catch(() => {});
+        for (const [e, j, c] of avant) { e.jour = j; e.creneau = c; }
+        echec(err);
+      }
+      await this.charger().catch(() => {});
+      this.occupe = false;
+    })();
+  }
+
+  // Enlevés de la liste tout de suite, puis du calendrier ; un repas du congélateur y retourne. La promesse échoue si un retrait est refusé.
+  retirer(repas) {
+    this.liste = this.liste.filter((x) => !repas.includes(x));
+    return Promise.all(repas.map((e) => this._retraitUn(e)));
+  }
+
+  // « Annuler » un retrait. Rend le nombre de cases reprises entre-temps (repas non remis).
+  async remettre(repas) {
+    await this.charger();
+    let pris = 0;
+    const sautees = new Set(); // case reprise entre-temps : ni le plat ni ses accompagnements
+    for (const e of repas) {
+      const k = `${e.jour} ${e.creneau}`;
+      if (!e.acc && this.plat(e.jour, e.creneau)) { sautees.add(k); pris++; continue; }
+      if (e.acc && sautees.has(k)) continue;
+      await this._creer(e.jour, e.creneau, e.titre, e.desc);
+      const { congelateur } = this._cfg();
+      if (e.congele && congelateur) await this._ha().callService('todo', 'remove_item', { item: e.titre }, { entity_id: congelateur }).catch(() => this._avertir('Repas remis, mais encore sur la liste du congélateur.'));
+    }
+    await this.charger();
+    return pris;
+  }
+
+  _evenement(jour, cr, titre, description) {
+    const d = jourDe(jour); d.setHours(CRENEAUX[cr][0], CRENEAUX[cr][1], 0, 0);
+    return { summary: titre, dtstart: d.toISOString(), dtend: new Date(d.getTime() + 3600000).toISOString(), description };
+  }
+
+  _creer(jour, cr, titre, description) {
+    return this._ha().callWS({ type: 'calendar/event/create', entity_id: this._cfg().calendrier, event: this._evenement(jour, cr, titre, description || '') });
+  }
+
+  _modifier(e, jour, cr) {
+    return this._ha().callWS({ type: 'calendar/event/update', entity_id: this._cfg().calendrier, uid: e.uid, ...(e.rid ? { recurrence_id: e.rid } : {}), event: this._evenement(jour, cr, e.titre, e.desc) });
+  }
+
+  // Retire un repas du calendrier ; un repas du congélateur y retourne.
+  _retraitUn(e) {
+    return this._ha().callWS({ type: 'calendar/event/delete', entity_id: this._cfg().calendrier, uid: e.uid, ...(e.rid ? { recurrence_id: e.rid } : {}) }).then(() => e.congele && this._cfg().congelateur && this._ha().callService('todo', 'add_item', { item: e.titre, description: 'recette:' + e.recette }, { entity_id: this._cfg().congelateur }).catch(() => this._avertir('Repas retiré, mais pas remis dans la liste du congélateur.')));
+  }
+}
+
 class RecettesCard extends HTMLElement {
   setConfig(config) {
     this._c = Object.assign({ minuteurs: ['timer.minuteur_recette_1', 'timer.minuteur_recette_2', 'timer.minuteur_recette_3'], noms_minuteurs: ['input_text.nom_minuteur_recette_1', 'input_text.nom_minuteur_recette_2', 'input_text.nom_minuteur_recette_3'], satellite: null, arret_sonnerie: 'script.recettes_arreter_sonnerie', alexa_minuteurs: ['input_boolean.alexa_minuteur_recette_1', 'input_boolean.alexa_minuteur_recette_2', 'input_boolean.alexa_minuteur_recette_3'], calendrier: null, liste_courses: null, convives: null, ia: null, boite: null, congelateur: null, chez_moi: null }, config);
@@ -451,9 +563,9 @@ class RecettesCard extends HTMLElement {
     const premier = !this._hass;
     this._hass = hass;
     if (premier) this._demarrer(); else this._majChips();
-    if (!premier && this._vue === 'semaine' && !this._calque.innerHTML && (this._jourCharge !== cleJour(new Date()) || Date.now() - (this._relu || 0) > 600000)) {
+    if (!premier && this._vue === 'semaine' && !this._calque.innerHTML && (this._agenda.jourCharge !== cleJour(new Date()) || Date.now() - (this._relu || 0) > 600000)) {
       this._relu = Date.now();
-      if (this._jourCharge !== cleJour(new Date())) this._semaine(); else this._chargerSemaine().then(() => this._majSemaine(), () => {});
+      if (this._agenda.jourCharge !== cleJour(new Date())) this._semaine(); else this._chargerSemaine().then(() => this._majSemaine(), () => {});
     } // ne jamais reconstruire l'écran ici (la vidéo repartirait)
   }
 
@@ -489,7 +601,7 @@ class RecettesCard extends HTMLElement {
     this._menu = sh.querySelector('.pages');
     this._agentEl = sh.querySelector('.agent'); // dans la coquille comme le menu : présent sur toutes les pages
     if (window.ResizeObserver) new ResizeObserver(() => { const w = this._menu.offsetWidth; if (!w) return; this._page.style.setProperty('--mw', w + 'px'); const t = this._menu.querySelector('button:last-of-type').lastChild, r = document.createRange(); r.selectNodeContents(t); this._page.style.setProperty('--pg', this._menu.getBoundingClientRect().right - r.getBoundingClientRect().right + 'px'); }).observe(this._menu); // --pg : l'espace entre le dernier texte du menu et son bord, repris à gauche du raton // les en-têtes réservent la place réelle du menu
-    this._repas = [];
+    this._agenda = new PlanningRepas({ hass: () => this._hass, config: () => this._c, lundi: () => this._lundi, avertir: (t) => this._message(t) });
     this._reserves = new Set();
     this._libelles = {};
     this._roues = [0, 0, 0]; // heures, minutes, secondes du minuteur à la carte
@@ -1104,20 +1216,10 @@ class RecettesCard extends HTMLElement {
     this._apparaitre('.conge-ligne, .conge-liste .vide');
   }
 
-  // ---- Planning : calendrier local HA, un évènement par repas ----
-  // Description de l'évènement : « recette:<id> [parts:N] [congele] » (congele : le repas vient du congélateur) ou « restes:<id> » ; sinon texte libre (Pizza, Resto).
-  async _chargerSemaine(lundi) {
-    const auj = new Date(); auj.setHours(0, 0, 0, 0); const l = lundi || this._lundi || auj; // la semaine affichée et aujourd'hui
-    const d = new Date(Math.min(auj, l)); d.setDate(d.getDate() - 3); // 3 jours avant : pour proposer les restes
-    const f = new Date(Math.max(auj, l)); f.setDate(f.getDate() + 7 + 28); // 4 semaines de plus : les flèches s'affichent sans attendre le réseau
-    this._fin = f;
-    const evs = await this._hass.callApi('GET', `calendars/${this._c.calendrier}?start=${encodeURIComponent(d.toISOString())}&end=${encodeURIComponent(f.toISOString())}`);
-    this._repas = (evs || []).filter((e) => e.start && e.start.dateTime).map((e) => { // une journée entière n'est pas un repas
-      const debut = new Date(e.start.dateTime), lien = /(recette|restes):([0-9a-f]+)(?: parts:(\d+))?( congele)?/.exec(e.description || '');
-      return { uid: e.uid, rid: e.recurrence_id || null, cle: `${e.uid}|${e.recurrence_id || ''}`, jour: cleJour(debut), creneau: debut.getHours() < 16 ? 'midi' : 'soir', titre: e.summary || '', recette: lien ? lien[2] : null, restes: !!lien && lien[1] === 'restes', acc: /^acc\b/.test(e.description || ''), parts: lien && lien[3] ? +lien[3] : null, congele: !!(lien && lien[4]), desc: e.description || '' };
-    });
-    this._jourCharge = cleJour(new Date());
-  }
+  // ---- Planning : l'écran ; la lecture et l'écriture des repas sont dans PlanningRepas ----
+  get _repas() { return this._agenda.liste; }
+
+  _chargerSemaine(lundi) { return this._agenda.charger(lundi); }
 
   // Ouvre sur la semaine en cours (lundi → dimanche) ; `garder` : retour d'une fiche, on reste sur la semaine regardée.
   async _semaine(garder, immediat) {
@@ -1152,7 +1254,7 @@ class RecettesCard extends HTMLElement {
     if (l < lundiDe(new Date())) return;
     this._lundi = l; this._majEntete();
     const fin = new Date(l); fin.setDate(fin.getDate() + 7);
-    const chargee = this._fin && fin <= this._fin; // déjà en mémoire : affichée tout de suite, relue ensuite
+    const chargee = this._agenda.fin && fin <= this._agenda.fin; // déjà en mémoire : affichée tout de suite, relue ensuite
     const arrivee = () => this._apparaitre('.jour', `translateX(${delta > 0 ? 40 : -40}px)`);
     if (chargee) { this._majSemaine(); arrivee(); }
     this._chargerSemaine().then(() => { this._majSemaine(); if (!chargee) arrivee(); }, () => { if (!chargee) this._message('Planning indisponible.'); });
@@ -1167,14 +1269,11 @@ class RecettesCard extends HTMLElement {
     if (z._html !== html) { z._html = html; z.innerHTML = html; }
   }
 
-  _plat(jour, cr) { return this._repas.find((x) => !x.acc && x.jour === jour && x.creneau === cr); }
-  _accs(jour, cr) { return this._repas.filter((x) => x.acc && x.jour === jour && x.creneau === cr); }
-
   _creneau(jour, cr) {
-    const e = this._plat(jour, cr), lib = CRENEAUX[cr][2];
+    const e = this._agenda.plat(jour, cr), lib = CRENEAUX[cr][2];
     if (!e) return `<button class="creneau ajout" data-act="choisir" data-jour="${jour}" data-cr="${cr}" aria-label="Ajouter un repas : ${lib}"><span class="lib">${lib}</span><span class="plus">+ Ajouter</span></button>`;
     const r = e.recette && this._recettes.find((x) => x.id === e.recette);
-    const accs = this._accs(jour, cr), plus = AVEC_ACC.includes(typeDe(r)) && accs.length < ACC_MAX;
+    const accs = this._agenda.accs(jour, cr), plus = AVEC_ACC.includes(typeDe(r)) && accs.length < ACC_MAX;
     const cotes = accs.map((a) => `<div class="acc"><span>+ ${esc(a.titre)}</span><button data-act="retirer" data-cle="${esc(a.cle)}" aria-label="Retirer l'accompagnement ${esc(a.titre)}">${svg(I.fermer, 14, 2.6)}</button></div>`).join('')
       + (plus ? `<button class="acc-plus" data-act="acc" data-jour="${jour}" data-cr="${cr}">+ Accompagnement</button>` : '');
     return `<div class="creneau" data-jour="${jour}" data-cr="${cr}" data-cle="${esc(e.cle)}"><button class="plat${r && r.photo ? '' : ' sans'}" ${r ? `data-act="fiche" data-id="${esc(r.id)}"${e.parts ? ` data-parts="${e.parts}"` : ''}` : 'disabled'}>${r && r.photo ? `<span class="vign" style="background-image:url('${r.photo}')"></span>` : ''}<span class="txt"><span class="lib">${lib}</span><span class="nom">${esc(e.titre)}</span></span></button>`
@@ -1182,45 +1281,31 @@ class RecettesCard extends HTMLElement {
   }
 
   _choisirAcc(jour, cr) {
-    const e = this._plat(jour, cr), r = e && this._recettes.find((x) => x.id === e.recette); if (!r) return;
+    const e = this._agenda.plat(jour, cr), r = e && this._recettes.find((x) => x.id === e.recette); if (!r) return;
     this._cible = { jour, cr };
-    const soupe = typeDe(r) === 'soupe', pei = !soupe && cuisinesDe(r).includes('974') && !this._accs(jour, cr).length;
+    const soupe = typeDe(r) === 'soupe', pei = !soupe && cuisinesDe(r).includes('974') && !this._agenda.accs(jour, cr).length;
     const puce = (attr, lib) => `<button class="pastille" data-act="acc-poser" ${attr}>${esc(lib)}</button>`;
     const recettes = soupe ? [] : this._recettes.filter((x) => typeDe(x) === 'accompagnement');
     this._modal(`Avec · ${e.titre}`, `<div class="puces">${pei ? puce('data-noms="Riz|Grains"', 'Riz + grains') : ''}${(soupe ? ACC_SOUPE : this._c.accompagnements || ACC_SIMPLES).map((n) => puce(`data-noms="${esc(n)}"`, n)).join('')}</div>${recettes.length ? `<div><h3>Tes recettes</h3><div class="puces">${recettes.map((x) => puce(`data-id="${esc(x.id)}"`, x.nom)).join('')}</div></div>` : ''}`);
   }
 
   async _poserAcc(b) {
-    if (this._pose) return;
-    const { jour, cr } = this._cible, e = this._plat(jour, cr), r = b.dataset.id && this._recettes.find((x) => x.id === b.dataset.id);
-    this._pose = true;
-    try {
-      for (const [titre, desc] of r ? [[r.nom, `acc recette:${r.id}${this._suffixe((e && e.parts) || this._c.convives)}`]] : b.dataset.noms.split('|').map((n) => [n, 'acc'])) await this._creer(jour, cr, titre, desc);
-    } catch (err) { this._message(`Impossible d'ajouter l'accompagnement : ${(err && err.message) || err}`); }
-    this._fermerModal();
-    await this._chargerSemaine().catch(() => {});
-    this._pose = false;
-    this._majSemaine();
+    const { jour, cr } = this._cible, e = this._agenda.plat(jour, cr), r = b.dataset.id && this._recettes.find((x) => x.id === b.dataset.id);
+    const lignes = r ? [[r.nom, decrire({ acc: true, recette: r.id, parts: (e && e.parts) || this._c.convives })]] : b.dataset.noms.split('|').map((n) => [n, decrire({ acc: true })]);
+    const fait = await this._agenda.poser(jour, cr, lignes, (err) => { if (err) this._message(`Impossible d'ajouter l'accompagnement : ${(err && err.message) || err}`); this._fermerModal(); });
+    if (fait !== null) this._majSemaine();
   }
 
+  // false : rien posé (refus, ou double toucher).
   async _poser(jour, cr, titre, lien) {
-    if (this._pose) return false; // double toucher : un seul évènement
-    this._pose = true;
-    try { return await this._poser1(jour, cr, titre, lien); } finally { this._pose = false; }
-  }
-
-  _evenement(jour, cr, titre, description) {
-    const d = jourDe(jour); d.setHours(CRENEAUX[cr][0], CRENEAUX[cr][1], 0, 0);
-    return { summary: titre, dtstart: d.toISOString(), dtend: new Date(d.getTime() + 3600000).toISOString(), description };
-  }
-
-  _creer(jour, cr, titre, lien) {
-    return this._hass.callWS({ type: 'calendar/event/create', entity_id: this._c.calendrier, event: this._evenement(jour, cr, titre, lien || '') });
+    const fait = await this._agenda.poser(jour, cr, [[titre, lien]], (err) => { this._fermerModal(); if (err) this._message(`Impossible d'ajouter le repas : ${(err && err.message) || err}`); });
+    if (fait) this._majSemaine();
+    return !!fait;
   }
 
   // ---- Déplacer un repas : appui long, glisser, lâcher sur une autre case (occupée : les deux s'échangent) ----
   _appui(e) {
-    if (this._tiroir || this._vue !== 'semaine' || this._port || this._pose || e.button) return;
+    if (this._tiroir || this._vue !== 'semaine' || this._port || this._agenda.occupe || e.button) return;
     const c = e.target.closest('.creneau'); if (!c || !c.dataset.cle || e.target.closest('.retirer, .acc, .acc-plus')) return;
     const p = this._port = { c, id: e.pointerId, x: e.clientX, y: e.clientY, actif: false, cible: null };
     p.t = setTimeout(() => {
@@ -1266,40 +1351,9 @@ class RecettesCard extends HTMLElement {
     });
   }
 
-  _modifier(e, jour, cr) {
-    return this._hass.callWS({ type: 'calendar/event/update', entity_id: this._c.calendrier, uid: e.uid, ...(e.rid ? { recurrence_id: e.rid } : {}), event: this._evenement(jour, cr, e.titre, e.desc) });
-  }
-
-  // Affiché tout de suite, puis écrit ; un échec remet les deux repas à leur place.
-  async _deplacer(cle, jour, cr) {
-    const a = this._repas.find((x) => x.cle === cle);
-    if (!a || this._pose) return this._majSemaine();
-    const b = this._plat(jour, cr), avec = (e, j, c) => [e, ...this._accs(e.jour, e.creneau)].map((x) => [x, j, c]); // les accompagnements suivent leur plat
-    const mouvements = [...avec(a, jour, cr), ...(b ? avec(b, a.jour, a.creneau) : [])], avant = mouvements.map(([e]) => [e, e.jour, e.creneau]);
-    this._pose = true;
-    for (const [e, j, c] of mouvements) { e.jour = j; e.creneau = c; }
-    this._majSemaine();
-    let faits = 0;
-    try {
-      for (const [e] of mouvements) { await this._modifier(e, e.jour, e.creneau); faits++; }
-    } catch (err) {
-      for (const [e, j, c] of avant.slice(0, faits)) await this._modifier(e, j, c).catch(() => {});
-      for (const [e, j, c] of avant) { e.jour = j; e.creneau = c; }
-      this._message(`Impossible de déplacer le repas : ${(err && err.message) || err}`);
-    }
-    await this._chargerSemaine().catch(() => {});
-    this._pose = false;
-    this._majSemaine();
-  }
-
-  async _poser1(jour, cr, titre, lien) {
-    try {
-      await this._creer(jour, cr, titre, lien);
-    } catch (err) { this._fermerModal(); this._message(`Impossible d'ajouter le repas : ${(err && err.message) || err}`); return false; }
-    this._fermerModal();
-    await this._chargerSemaine().catch(() => {});
-    this._majSemaine();
-    return true;
+  _deplacer(cle, jour, cr) {
+    const fini = this._agenda.deplacer(cle, jour, cr, () => this._majSemaine(), (err) => this._message(`Impossible de déplacer le repas : ${(err && err.message) || err}`));
+    return fini ? fini.then(() => this._majSemaine()) : this._majSemaine();
   }
 
   // Fenêtre « ajouter un repas » pour un créneau : recette, restes d'un repas récent, ou texte libre.
@@ -1428,7 +1482,7 @@ class RecettesCard extends HTMLElement {
     const auj = cleJour(new Date()), ecart = Math.round((this._planSem - lundiDe(new Date())) / 604800000);
     const fl = (d, icone, lib) => `<button class="pastille plan-fl" data-act="plan-sem" data-d="${d}" aria-label="${lib}" ${d < 0 && ecart <= 0 ? 'disabled' : ''}>${svg(icone, 22, 2.4)}</button>`; // flèche seule : le libellé reste pour les lecteurs d'écran
     z.innerHTML = `<div class="grille-creneaux">${fl(-1, I.fhaut, 'Semaine précédente')}<p class="plan-titre">${plage(this._planSem)}</p>${joursDe(this._planSem).map((d) => `<b>${cleJour(d) === auj ? "Aujourd'hui" : majuscule(i18nJour(d)) + ' ' + d.getDate()}</b>${['midi', 'soir'].map((cr) => {
-      const k = cleJour(d), e = this._plat(k, cr);
+      const k = cleJour(d), e = this._agenda.plat(k, cr);
       return k < auj ? `<button disabled>${CRENEAUX[cr][2]}</button>` : e ? `<button disabled>${CRENEAUX[cr][2]} · ${esc(e.titre)}</button>` : `<button data-act="poser-ici" data-jour="${k}" data-cr="${cr}">${svg(I.agenda, 18)}${CRENEAUX[cr][2]}</button>`;
     }).join('')}`).join('')}${fl(1, I.fbas, 'Semaine suivante')}</div>`; // les flèches sont dans la grille : ↑ juste au-dessus de « Lundi », ↓ juste sous « Dimanche"
   }
@@ -1438,7 +1492,7 @@ class RecettesCard extends HTMLElement {
     if (l < lundiDe(new Date())) return;
     this._planSem = l; this._majPlanSem(); // la semaine s'affiche tout de suite, le calendrier suit si elle dépasse ce qui est chargé
     const fin = new Date(l); fin.setDate(fin.getDate() + 7);
-    if (this._fin && fin <= this._fin) return;
+    if (this._agenda.fin && fin <= this._agenda.fin) return;
     try { await this._chargerSemaine(new Date(Math.max(l, this._lundi || 0))); } catch (err) { return this._message('Planning indisponible.'); }
     if (this._planSem === l) this._majPlanSem();
   }
@@ -1675,7 +1729,6 @@ class RecettesCard extends HTMLElement {
   }
 
   _defaut(r) { return r.parts || null; } // « recette pour X » : on ouvre sur X parts (le planning peut en imposer d'autres)
-  _suffixe(n) { return n ? ` parts:${n}` : ''; }
   _mise(r, n) { return n && r.parts && n !== r.parts ? { ...r, ingredients: r.ingredients.map((i) => ({ ...i, texte: echelle(i.texte, n / r.parts) })) } : r; }
 
   _parts(r) {
@@ -1809,25 +1862,10 @@ class RecettesCard extends HTMLElement {
       return;
     }
     try {
-      await this._chargerSemaine();
-      let pris = 0;
-      const sautees = new Set(); // case reprise entre-temps : ni le plat ni ses accompagnements
-      for (const e of r.e.tous || [r.e]) {
-        const k = `${e.jour} ${e.creneau}`;
-        if (!e.acc && this._plat(e.jour, e.creneau)) { sautees.add(k); pris++; continue; }
-        if (e.acc && sautees.has(k)) continue;
-        await this._creer(e.jour, e.creneau, e.titre, e.desc);
-        if (e.congele && this._c.congelateur) await this._hass.callService('todo', 'remove_item', { item: e.titre }, { entity_id: this._c.congelateur }).catch(() => this._message('Repas remis, mais encore sur la liste du congélateur.'));
-      }
-      await this._chargerSemaine();
+      const pris = await this._agenda.remettre(r.e.tous || [r.e]);
       this._majSemaine();
       if (pris) this._message(pris === 1 ? 'La case est déjà prise : repas non remis.' : `${pris} cases déjà prises : repas non remis.`);
     } catch (err) { this._message(`Impossible de remettre le repas : ${(err && err.message) || err}`); }
-  }
-
-  // Retire un repas du calendrier ; un repas du congélateur y retourne.
-  _retraitUn(e) {
-    return this._hass.callWS({ type: 'calendar/event/delete', entity_id: this._c.calendrier, uid: e.uid, ...(e.rid ? { recurrence_id: e.rid } : {}) }).then(() => e.congele && this._c.congelateur && this._hass.callService('todo', 'add_item', { item: e.titre, description: 'recette:' + e.recette }, { entity_id: this._c.congelateur }).catch(() => this._message('Repas retiré, mais pas remis dans la liste du congélateur.')));
   }
 
   // ---- Minuteurs (entités timer de HA) : pastilles à droite de l'écran sur toutes les pages ; un toucher ouvre la fenêtre agrandie ----
@@ -2113,15 +2151,15 @@ class RecettesCard extends HTMLElement {
     else if (act === 'notes') this._notes();
     else if (act === 'acc') this._choisirAcc(b.dataset.jour, b.dataset.cr);
     else if (act === 'acc-poser') this._poserAcc(b);
-    else if (act === 'poser-recette') { const x = this._recettes.find((y) => y.id === b.dataset.id); if (x) this._poser(this._cible.jour, this._cible.cr, x.nom, 'recette:' + x.id + this._suffixe(this._defaut(x))); }
-    else if (act === 'poser-restes') { const x = this._recettes.find((y) => y.id === b.dataset.id); if (x) this._poser(this._cible.jour, this._cible.cr, 'Restes de ' + x.nom, 'restes:' + x.id); }
+    else if (act === 'poser-recette') { const x = this._recettes.find((y) => y.id === b.dataset.id); if (x) this._poser(this._cible.jour, this._cible.cr, x.nom, decrire({ recette: x.id, parts: this._defaut(x) })); }
+    else if (act === 'poser-restes') { const x = this._recettes.find((y) => y.id === b.dataset.id); if (x) this._poser(this._cible.jour, this._cible.cr, 'Restes de ' + x.nom, decrire({ recette: x.id, restes: true })); }
     else if (act === 'poser-libre') this._poserLibre();
     else if (act === 'importer') this._importer();
     else if (act === 'import-lire') this._importLire();
     else if (act === 'import-ok') this._importOk();
     else if (act === 'poser-congel') {
       const x = this._recettes.find((y) => y.id === b.dataset.id);
-      if (x) this._poser(this._cible.jour, this._cible.cr, x.nom, 'recette:' + x.id + ' congele').then((ok) => ok && this._hass.callService('todo', 'remove_item', { item: b.dataset.uid }, { entity_id: this._c.congelateur }).catch(() => this._message('Repas posé, mais encore sur la liste du congélateur.')));
+      if (x) this._poser(this._cible.jour, this._cible.cr, x.nom, decrire({ recette: x.id, congele: true })).then((ok) => ok && this._hass.callService('todo', 'remove_item', { item: b.dataset.uid }, { entity_id: this._c.congelateur }).catch(() => this._message('Repas posé, mais encore sur la liste du congélateur.')));
     }
     else if (act === 'congel-moins' || act === 'congel-plus') { this._k = Math.min(20, Math.max(1, this._k + (act === 'congel-plus' ? 1 : -1))); this._calque.querySelector('.parts span').textContent = this._k; }
     else if (act === 'congel-ok') this._congelOk();
@@ -2132,21 +2170,21 @@ class RecettesCard extends HTMLElement {
     else if (act === 'plan-sem') this._changerPlanSem(+b.dataset.d);
     else if (act === 'demander') this._demander();
     else if (act === 'question') this._demander(b.textContent);
-    else if (act === 'poser-ici') { const d = jourDe(b.dataset.jour), quand = `${b.dataset.jour === cleJour(new Date()) ? "aujourd'hui" : i18nJour(d) + ' ' + d.getDate()} ${CRENEAUX[b.dataset.cr][2].toLowerCase()}`; this._poser(b.dataset.jour, b.dataset.cr, r.nom, 'recette:' + r.id + this._suffixe(this._n)).then((ok) => ok && this._message(`Ajouté au planning : ${quand}`)); }
+    else if (act === 'poser-ici') { const d = jourDe(b.dataset.jour), quand = `${b.dataset.jour === cleJour(new Date()) ? "aujourd'hui" : i18nJour(d) + ' ' + d.getDate()} ${CRENEAUX[b.dataset.cr][2].toLowerCase()}`; this._poser(b.dataset.jour, b.dataset.cr, r.nom, decrire({ recette: r.id, parts: this._n })).then((ok) => ok && this._message(`Ajouté au planning : ${quand}`)); }
     else if (act === 'annuler-retrait') this._annulerRetrait();
     else if (act === 'retirer') {
       const cle = b.dataset.cle, e = this._repas.find((x) => x.cle === cle); if (!e) return;
-      const tous = e.acc ? [e] : [e, ...this._accs(e.jour, e.creneau)];
-      this._repas = this._repas.filter((x) => !tous.includes(x)); this._majSemaine();
-      const fini = Promise.all(tous.map((x) => this._retraitUn(x))).then(() => true, (err) => { this._oublierRetrait(); this._message(`Impossible de retirer le repas : ${(err && err.message) || err}`); return false; });
+      const tous = e.acc ? [e] : [e, ...this._agenda.accs(e.jour, e.creneau)];
+      const retraits = this._agenda.retirer(tous); this._majSemaine();
+      const fini = retraits.then(() => true, (err) => { this._oublierRetrait(); this._message(`Impossible de retirer le repas : ${(err && err.message) || err}`); return false; });
       fini.then(() => this._chargerSemaine()).then(() => this._majSemaine(), () => {});
       this._proposerAnnulation({ tous }, fini, e.acc ? 'Accompagnement retiré' : 'Repas retiré');
     }
     else if (act === 'vider-semaine') {
       const auj = cleJour(new Date()), jours = joursDe(this._lundi).map(cleJour).filter((k) => k >= auj), tous = this._repas.filter((x) => jours.includes(x.jour)).sort((a, b) => a.acc - b.acc); // le plat avant ses accompagnements ; les jours passés restent : c'est l'historique
       if (!tous.length) return this._message('Aucun repas à retirer.');
-      this._repas = this._repas.filter((x) => !tous.includes(x)); this._majSemaine();
-      const fini = Promise.all(tous.map((e) => this._retraitUn(e))).then(() => true, (err) => { this._oublierRetrait(); this._message(`Impossible de tout retirer : ${(err && err.message) || err}`); return false; });
+      const retraits = this._agenda.retirer(tous); this._majSemaine();
+      const fini = retraits.then(() => true, (err) => { this._oublierRetrait(); this._message(`Impossible de tout retirer : ${(err && err.message) || err}`); return false; });
       fini.then(() => this._chargerSemaine()).then(() => this._majSemaine(), () => {});
       this._proposerAnnulation({ tous }, fini, `${tous.filter((x) => !x.acc).length} repas retiré${tous.filter((x) => !x.acc).length > 1 ? 's' : ''}`);
     }
@@ -2176,5 +2214,5 @@ class RecettesCard extends HTMLElement {
 if (!customElements.get('recettes-card')) customElements.define('recettes-card', RecettesCard);
 window.customCards = window.customCards || [];
 if (!window.customCards.some((c) => c.type === 'recettes-card')) window.customCards.push({ type: 'recettes-card', name: 'Recettes', description: 'Fiche recette et mode cuisine (module Recettes).' });
-window.__recettes = { echelle, dureeEtape, saisonDuMois, sansAccent, calculCourses, version: RC_VERSION }; // pour les tests
+window.__recettes = { echelle, dureeEtape, saisonDuMois, sansAccent, calculCourses, lireDescription, decrire, PlanningRepas, version: RC_VERSION }; // pour les tests
 })();
