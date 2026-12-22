@@ -325,7 +325,7 @@ h1{margin:0;font-size:46px;line-height:1.05;font-weight:800;letter-spacing:-.02e
 .article input{width:24px;height:24px;flex:none;accent-color:var(--t)}
 .article .n{font-size:17px;font-weight:700}.article .d{font-size:14px;color:var(--t2);margin-left:auto;text-align:right}
 .article.deja{opacity:.6;cursor:default}.article em{font-style:normal;font-size:13px;font-weight:600;color:var(--t3)}
-.outils{position:relative;z-index:4}.deroule.agent>button{width:52px;height:52px;padding:0;border-radius:26px;justify-content:center;background:none;box-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none}.raton{display:grid;width:52px;height:52px}.raton .tete{grid-area:1/1;display:grid;width:52px;height:52px;transition:opacity .2s}.raton img{grid-area:1/1;width:100%;height:100%}.tete.vers-chat,.agent>button[aria-expanded="true"] .tete:not(.vers-chat){opacity:0}.agent>button[aria-expanded="true"] .tete.vers-chat{opacity:1}
+.deroule.agent{position:absolute;top:44px;right:var(--mw,466px);z-index:4}.deroule.agent.cache{display:none}.pages.avec-agent{grid-template-columns:44px}.ph{width:44px}.deroule.agent>button{width:44px;height:44px;padding:0;border-radius:22px;justify-content:center;background:none;box-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none}.raton{display:grid;width:44px;height:44px}.raton .tete{grid-area:1/1;display:grid;width:44px;height:44px;transition:opacity .2s}.raton img{grid-area:1/1;width:100%;height:100%}.tete.vers-chat,.agent>button[aria-expanded="true"] .tete:not(.vers-chat){opacity:0}.agent>button[aria-expanded="true"] .tete.vers-chat{opacity:1}
 .yeux{animation:dore 4s ease-in-out infinite}@keyframes dore{0%,30%,100%{opacity:0}55%,75%{opacity:1}}
 @media (prefers-reduced-motion:reduce){.yeux{animation:none;opacity:0}}
 .chat{position:absolute;top:calc(100% + 8px);left:0;height:min(560px,calc(100vh - 150px));display:flex;flex-direction:column;gap:10px;padding:12px;border-radius:26px;background:var(--verre-fort);-webkit-backdrop-filter:var(--flou);backdrop-filter:var(--flou);box-shadow:var(--bord),0 18px 48px rgba(31,38,68,.22);text-align:left}.chat[hidden]{display:none}
@@ -428,12 +428,13 @@ class RecettesCard extends HTMLElement {
   _demarrer() {
     if (!this._c) this.setConfig({});
     const sh = this.shadowRoot || this.attachShadow({ mode: 'open' });
-    sh.innerHTML = `<style>${CSS}</style><div class="page"><div class="fond"></div><div class="voile"></div><div class="zone"></div><div class="dock"><div class="forme"><div class="languette"></div><div class="tiroir" role="region" aria-label="Minuteurs"><div class="tiroir-tete"><h2>Minuteurs</h2></div><div class="min-m"></div></div><button class="tiroir-fermer" data-act="min-fermer" aria-label="Refermer les minuteurs">${svg(I.suivant, 20, 2.4)}</button></div></div><div class="alarme" role="alertdialog" aria-label="Minuteur terminé" hidden></div><div class="pages cache" role="group" aria-label="Page"><button data-act="p-semaine" aria-pressed="false">Planning</button><button data-act="p-recettes" aria-pressed="false">Recettes</button>${this._c.congelateur ? '<button data-act="p-congel" aria-pressed="false">Congélateur</button>' : ''}${this._c.chez_moi ? '<button data-act="p-chez" aria-pressed="false">Chez moi</button>' : ''}<i></i></div><div class="calque"></div><div class="messages"></div><div class="annulation" role="status"></div></div>`;
+    sh.innerHTML = `<style>${CSS}</style><div class="page"><div class="fond"></div><div class="voile"></div><div class="zone"></div><div class="dock"><div class="forme"><div class="languette"></div><div class="tiroir" role="region" aria-label="Minuteurs"><div class="tiroir-tete"><h2>Minuteurs</h2></div><div class="min-m"></div></div><button class="tiroir-fermer" data-act="min-fermer" aria-label="Refermer les minuteurs">${svg(I.suivant, 20, 2.4)}</button></div></div><div class="alarme" role="alertdialog" aria-label="Minuteur terminé" hidden></div><div class="pages cache${this._c.agent ? ' avec-agent' : ''}" role="group" aria-label="Page">${this._c.agent ? '<span class="ph" aria-hidden="true"></span>' : ''}<button data-act="p-semaine" aria-pressed="false">Planning</button><button data-act="p-recettes" aria-pressed="false">Recettes</button>${this._c.congelateur ? '<button data-act="p-congel" aria-pressed="false">Congélateur</button>' : ''}${this._c.chez_moi ? '<button data-act="p-chez" aria-pressed="false">Chez moi</button>' : ''}<i></i></div>${this._c.agent ? this._agent() : ''}<div class="calque"></div><div class="messages"></div><div class="annulation" role="status"></div></div>`;
     this._root = sh.querySelector('.zone');
     this._page = sh.querySelector('.page');
     this._fond = sh.querySelector('.fond');
     this._calque = sh.querySelector('.calque');
     this._menu = sh.querySelector('.pages');
+    this._agentEl = sh.querySelector('.agent'); // dans la coquille comme le menu : présent sur toutes les pages
     if (window.ResizeObserver) new ResizeObserver(() => { const w = this._menu.offsetWidth; if (w) this._page.style.setProperty('--mw', w + 'px'); }).observe(this._menu); // les en-têtes réservent la place réelle du menu
     this._repas = [];
     this._reserves = new Set();
@@ -605,7 +606,8 @@ class RecettesCard extends HTMLElement {
   _majMenu() {
     const m = this._menu, v = this._root.querySelector('[data-menu]'), actif = v && v.dataset.menu, vu = !!actif && !!this._c.calendrier;
     const etaitVu = this._menuVu, de = this._onglet; this._menuVu = vu;
-    m.classList.toggle('cache', !vu);
+    if (!vu) this._derouler(null);
+    m.classList.toggle('cache', !vu); if (this._agentEl) this._agentEl.classList.toggle('cache', !vu);
     if (!vu) return;
     const boutons = [...m.querySelectorAll('button')], b = boutons.find((x) => x.dataset.act === actif); if (!b) return;
     boutons.forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
@@ -878,7 +880,7 @@ class RecettesCard extends HTMLElement {
 
   // Ouvre la liste donnée (la referme si elle est ouverte) et ferme les autres ; `null` ferme tout.
   _derouler(d) {
-    this._root.querySelectorAll('.deroule').forEach((x) => {
+    [...this._root.querySelectorAll('.deroule'), ...(this._agentEl ? [this._agentEl] : [])].forEach((x) => {
       const [b, liste] = x.children, etait = b.getAttribute('aria-expanded') === 'true', ouvrir = x === d && !etait;
       if (!ouvrir && !etait) return;
       b.setAttribute('aria-expanded', String(ouvrir));
@@ -1043,7 +1045,7 @@ class RecettesCard extends HTMLElement {
     if (!garder || !this._lundi) this._lundi = lundiDe(new Date());
     this._afficher(`<div class="semaine">
       <div class="tete" data-menu="p-semaine"><div><h1 class="t-sem"></h1><div class="fleches"><button class="pastille" data-act="sem-prec" aria-label="Semaine précédente">${svg(I.retour, 20, 2.2)}</button><p class="compte p-sem"></p><button class="pastille" data-act="sem-suiv" aria-label="Semaine suivante">${svg(I.suivant, 20, 2.2)}</button><button class="pastille vider" data-act="vider-semaine" aria-label="Retirer tous les repas de la semaine">${svg(I.fermer, 18, 2.4)}Vider</button></div></div>
-        <div class="outils">${this._c.agent ? this._agent() : ''}${this._c.liste_courses ? `<button class="pastille" data-act="courses-semaine" aria-label="Courses de la semaine">${svg(I.panier)}Courses</button>` : ''}</div></div>
+        <div class="outils">${this._c.liste_courses ? `<button class="pastille" data-act="courses-semaine" aria-label="Courses de la semaine">${svg(I.panier)}Courses</button>` : ''}</div></div>
       <div class="jours"></div></div>`);
     this._majEntete();
     const deja = immediat && this._repas; // retour d'une fiche : les repas connus sont là aussitôt, sans nouvelle apparition
@@ -1279,7 +1281,7 @@ class RecettesCard extends HTMLElement {
 
   // ---- Agent IA : conversation avec l'agent de l'option `agent`, gardée tant que la carte reste ouverte ----
   _agent() {
-    return `<div class="deroule agent"><button class="pastille" data-act="menu" aria-expanded="false" aria-label="Agent IA"><span class="raton">${RATON}</span></button><div class="chat" role="group" aria-label="Conversation avec Herbert" hidden><div class="fil" role="log">${this._fil()}</div><button class="question" data-act="question">On mange quoi cette semaine ?</button><div class="saisie"><input class="demande" type="text" maxlength="300" placeholder="Écris à Herbert…" aria-label="Message à Herbert" enterkeyhint="send"><button class="envoi" data-act="demander" aria-label="Envoyer">${svg(I.envoi, 22, 2.4)}</button></div></div></div>`;
+    return `<div class="deroule agent cache"><button class="pastille" data-act="menu" aria-expanded="false" aria-label="Agent IA"><span class="raton">${RATON}</span></button><div class="chat" role="group" aria-label="Conversation avec Herbert" hidden><div class="fil" role="log">${this._fil()}</div><button class="question" data-act="question">On mange quoi cette semaine ?</button><div class="saisie"><input class="demande" type="text" maxlength="300" placeholder="Écris à Herbert…" aria-label="Message à Herbert" enterkeyhint="send"><button class="envoi" data-act="demander" aria-label="Envoyer">${svg(I.envoi, 22, 2.4)}</button></div></div></div>`;
   }
 
   _fil() {
@@ -1288,7 +1290,7 @@ class RecettesCard extends HTMLElement {
   }
 
   _majChat(taper) {
-    const fil = this._root.querySelector('.fil'); if (!fil) return;
+    const fil = this._page.querySelector('.fil'); if (!fil) return;
     fil.innerHTML = this._fil();
     const bulle = taper && fil.lastElementChild.querySelector('span'), texte = bulle && bulle.textContent;
     if (bulle && bulle.animate && !sansMouvement()) { // frappe en direct, une seconde et demie au plus
@@ -1309,7 +1311,7 @@ class RecettesCard extends HTMLElement {
   }
 
   async _demander(question) {
-    const champ = this._root.querySelector('.demande'), text = question || (champ && champ.value.trim());
+    const champ = this._page.querySelector('.demande'), text = question || (champ && champ.value.trim());
     if (!text || this._attend) return;
     if (!question) champ.value = ''; // la question toute faite laisse le brouillon en place
     (this._chat = this._chat || []).push({ moi: true, texte: text });
@@ -1325,7 +1327,7 @@ class RecettesCard extends HTMLElement {
     this._attend = false;
     this._chat.push({ texte: texte || "L'IA n'a pas répondu. Réessaie dans un instant." });
     this._majChat(true);
-    const ici = this._root.querySelector('.demande');
+    const ici = this._page.querySelector('.demande');
     if (!texte && ici && !ici.value) ici.value = text; // prêt à renvoyer
     if (this._lundi) { try { await this._chargerSemaine(); this._majSemaine(); } catch (err) { /* planning relu plus tard */ } } // l'agent a pu écrire au calendrier
   }
