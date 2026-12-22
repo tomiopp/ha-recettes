@@ -323,7 +323,7 @@ test('courses depuis la fiche : déjà sur la liste et « à la maison » décoc
     appels.push([d, s, data, target]);
     if (s === 'get_items') return { response: { 'todo.courses': { items: [{ summary: 'carottes', status: 'needs_action' }] } } };
     return { response: { recettes: [PLAT] } };
-  }, { liste_courses: 'todo.courses' });
+  }, { liste_courses: 'todo.courses', a_la_maison: ['gros sel'] });
   await attendre();
   const sh = m.carte.shadowRoot;
   sh.querySelector('[data-act="fiche"]').click();
@@ -350,7 +350,7 @@ test('courses : pluriels et « frais » regroupés, « crème fraîche » intact
   const lignes = [...sh.querySelectorAll('.article')].map((l) => [l.querySelector('.n').textContent, l.querySelector('input')]);
   assert.deepStrictEqual(lignes.map((l) => l[0]).sort(), ['crème fraîche', 'crème liquide', 'gingembre', 'oignons', 'sauce soja foncée', 'thyms', "za'atar", 'échalote']);
   const etat = Object.fromEntries(lignes.map(([n, i]) => [n, i.disabled ? 'liste' : i.checked ? 'coché' : 'décoché']));
-  assert.deepStrictEqual(etat, { 'crème fraîche': 'coché', 'crème liquide': 'coché', gingembre: 'coché', oignons: 'liste', 'sauce soja foncée': 'décoché', thyms: 'décoché', "za'atar": 'décoché', échalote: 'coché' });
+  assert.deepStrictEqual(etat, { 'crème fraîche': 'coché', 'crème liquide': 'coché', gingembre: 'coché', oignons: 'liste', 'sauce soja foncée': 'coché', thyms: 'décoché', "za'atar": 'décoché', échalote: 'coché' });
 });
 
 test('sans calendrier ni liste configurés : pas de Planning, pas de boutons', async () => {
