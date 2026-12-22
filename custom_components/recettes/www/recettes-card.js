@@ -136,8 +136,8 @@ const source = (url) => { try { const h = new URL(url).hostname.replace(/^www\./
 const svg = (d, w = 20, sw = 2) => `<svg width="${w}" height="${w}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
 const VITESSES = [1, 1.5, 2];
 const APPUI_LONG_MS = 350; // avant de soulever un repas ; un doigt qui bouge plus tôt fait défiler ou change de page
-// Mascotte du bouton « Agent IA » : deux rendus 3D (Wobnimo) superposés, seuls les yeux changent.
-const RATON = '<span class="raton"><img src="/recettes_static/raton.webp" alt=""><img class="yeux" src="/recettes_static/raton-or.webp" alt=""></span>';
+// Mascotte du bouton « Agent IA » : rendus 3D (Wobnimo), de face puis tête tournée vers la conversation ; seuls les yeux changent de couleur.
+const RATON = ['', '-droite'].map((d) => `<span class="tete${d && ' vers-chat'}"><img src="/recettes_static/raton${d}.webp" alt=""><img class="yeux" src="/recettes_static/raton${d ? '-droite-or' : '-or'}.webp" alt=""></span>`).join('');
 const herbert = (texte) => `<p class="msg ia"><b>Herbert\u00a0:</b><span>${esc(texte)}</span></p>`;
 const sansMouvement = () => !!window.matchMedia && window.matchMedia('(prefers-reduced-motion:reduce)').matches;
 const I = {
@@ -325,7 +325,7 @@ h1{margin:0;font-size:46px;line-height:1.05;font-weight:800;letter-spacing:-.02e
 .article input{width:24px;height:24px;flex:none;accent-color:var(--t)}
 .article .n{font-size:17px;font-weight:700}.article .d{font-size:14px;color:var(--t2);margin-left:auto;text-align:right}
 .article.deja{opacity:.6;cursor:default}.article em{font-style:normal;font-size:13px;font-weight:600;color:var(--t3)}
-.outils{position:relative;z-index:4}.deroule.agent>button{width:52px;height:52px;padding:0;border-radius:26px;justify-content:center;background:none;box-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none}.raton{display:grid;width:52px;height:52px}.raton img{grid-area:1/1;width:100%;height:100%}
+.outils{position:relative;z-index:4}.deroule.agent>button{width:52px;height:52px;padding:0;border-radius:26px;justify-content:center;background:none;box-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none}.raton{display:grid;width:52px;height:52px}.raton .tete{grid-area:1/1;display:grid;width:52px;height:52px;transition:opacity .2s}.raton img{grid-area:1/1;width:100%;height:100%}.tete.vers-chat,.agent>button[aria-expanded="true"] .tete:not(.vers-chat){opacity:0}.agent>button[aria-expanded="true"] .tete.vers-chat{opacity:1}
 .yeux{animation:dore 4s ease-in-out infinite}@keyframes dore{0%,30%,100%{opacity:0}55%,75%{opacity:1}}
 @media (prefers-reduced-motion:reduce){.yeux{animation:none;opacity:0}}
 .chat{position:absolute;top:calc(100% + 8px);left:0;height:min(560px,calc(100vh - 150px));display:flex;flex-direction:column;gap:10px;padding:12px;border-radius:26px;background:var(--verre-fort);-webkit-backdrop-filter:var(--flou);backdrop-filter:var(--flou);box-shadow:var(--bord),0 18px 48px rgba(31,38,68,.22);text-align:left}.chat[hidden]{display:none}
@@ -1279,7 +1279,7 @@ class RecettesCard extends HTMLElement {
 
   // ---- Agent IA : conversation avec l'agent de l'option `agent`, gardée tant que la carte reste ouverte ----
   _agent() {
-    return `<div class="deroule agent"><button class="pastille" data-act="menu" aria-expanded="false" aria-label="Agent IA">${RATON}</button><div class="chat" role="group" aria-label="Conversation avec Herbert" hidden><div class="fil" role="log">${this._fil()}</div><button class="question" data-act="question">On mange quoi cette semaine ?</button><div class="saisie"><input class="demande" type="text" maxlength="300" placeholder="Écris à Herbert…" aria-label="Message à Herbert" enterkeyhint="send"><button class="envoi" data-act="demander" aria-label="Envoyer">${svg(I.envoi, 22, 2.4)}</button></div></div></div>`;
+    return `<div class="deroule agent"><button class="pastille" data-act="menu" aria-expanded="false" aria-label="Agent IA"><span class="raton">${RATON}</span></button><div class="chat" role="group" aria-label="Conversation avec Herbert" hidden><div class="fil" role="log">${this._fil()}</div><button class="question" data-act="question">On mange quoi cette semaine ?</button><div class="saisie"><input class="demande" type="text" maxlength="300" placeholder="Écris à Herbert…" aria-label="Message à Herbert" enterkeyhint="send"><button class="envoi" data-act="demander" aria-label="Envoyer">${svg(I.envoi, 22, 2.4)}</button></div></div></div>`;
   }
 
   _fil() {
