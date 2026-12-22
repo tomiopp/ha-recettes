@@ -1587,3 +1587,21 @@ test('bibliothèque : trois lignes d\'abord, les suivantes au défilement', asyn
   l.dispatchEvent(new m.w.Event('scroll'));
   assert.strictEqual(vues(), 12);
 });
+
+const calcul = (entree) => {
+  const { w } = monter(async () => ({ response: { recettes: [] } }));
+  const c = w.__recettes.calculCourses({ recettes: [], libres: [], habituels: [], maison: [], deja: new w.Set(), choix: null, ...entree });
+  const voir = (l) => l.map((a) => `${a.nom}${a.coche ? ' ✓' : ''}${a.deja ? ' (déjà)' : ''}`);
+  return JSON.parse(JSON.stringify({ habituels: voir(c.habituels), acheter: c.acheter.flatMap(([r, l]) => [r, ...voir(l)]), chezMoi: voir(c.chezMoi), total: c.total })); // valeurs venues de la fenêtre jsdom
+};
+const plat = (nom, ...courts) => ({ nom, ingredients: courts.map((c) => ({ texte: '1 ' + c, court: c })) });
+
+test('calcul des courses : fusion, rayons, chez moi, déjà sur la liste', () => {
+  assert.deepStrictEqual(calcul({ recettes: [plat('A', 'courgettes', 'riz', 'gros sel'), plat('B', 'courgette')], maison: ['sel'], deja: new Set(['riz']) }),
+    { habituels: [], acheter: ['Légumes et herbes', 'courgette ✓', 'Épicerie', 'riz (déjà)'], chezMoi: ['gros sel'], total: 3 });
+});
+
+test('calcul des courses : semaine, habituels, produit tapé à la main, case gardée', () => {
+  assert.deepStrictEqual(calcul({ recettes: [plat('A', 'lait', 'riz')], habituels: ['Lait', 'Café'], libres: ['sel'], maison: ['sel'], choix: { riz: false } }),
+    { habituels: ['Café', 'lait ✓'].sort((a, b) => a.localeCompare(b, 'fr')), acheter: ['Épicerie', 'riz', 'sel ✓'], chezMoi: [], total: 4 });
+});

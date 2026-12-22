@@ -114,6 +114,37 @@ const RAYONS = [
 ].map(([n, m]) => [n, new RegExp('\\b(?:' + m + ')[sx]?\\b')]);
 const titreRayon = (n) => `<h4 class="rayon" style="--rf:rgba(${RAYONS_COULEUR[n][0]},.16);--rt:${RAYONS_COULEUR[n][1]}">${n}</h4>`;
 const rayon = (nom) => { const s = sansAccent(nom).replace('demi-sel', 'demisel'); return (RAYONS.find(([, re]) => re.test(s)) || ['Autres'])[0]; }; // « beurre demi-sel » n'est pas du sel
+// Liste de courses : des recettes et des listes vers les lignes de chaque section, sans rien afficher.
+// Nom exact seulement : « riz » ne cache pas « nouilles de riz », « sucre » ne cache pas « lait concentré non sucré » (une variante est à acheter, à ajouter à « Chez moi » si on l'a).
+// Exception : « sel » couvre toutes ses variantes (gros sel, fleur de sel, sel fin).
+// `choix` : les cases touchées, par nom affiché ; null hors courses de la semaine (les habituels sont alors ignorés).
+function calculCourses({ recettes, libres, habituels, maison, deja, choix }) {
+  const m = new Map(), chez = maison.map(cle);
+  const ligneDe = (k, nom) => { if (!m.has(k)) m.set(k, { nom, k, details: [], recettes: new Set(), emoji: '' }); return m.get(k); };
+  // « Sel, poivre » : une ligne sans quantité faite de petits morceaux séparés par des virgules = plusieurs produits (le nom court n'en garde qu'un)
+  const produits = (i) => { const p = String(i.texte).split(/\s*,\s*/); return !/\d/.test(i.texte) && p.length > 1 && p.every((x) => x && x.split(/\s+/).length <= 3) ? p : [String(i.court || i.texte).trim()]; };
+  for (const r of recettes) for (const i of r.ingredients) for (const nom of produits(i)) {
+    const k = cle(nom); if (!k) continue;
+    const a = ligneDe(k, nom);
+    if (nom.length < a.nom.length) a.nom = nom; // « échalote » plutôt que « échalotes » ; « gingembre » plutôt que « gingembre frais »
+    if (!a.emoji && i.emoji) a.emoji = i.emoji;
+    a.details.push(i.texte); a.recettes.add(r.nom);
+  }
+  for (const nom of libres) ligneDe(cle(nom), nom).libre = true; // produits tapés à la main : toujours « à acheter », même s'ils sont chez moi
+  if (choix) for (const h of habituels) { // courses de la semaine : tous les habituels, même sans recette ; sous le nom de la liste (pour le retirer)
+    const k = cle(h); if (k) Object.assign(ligneDe(k, h), { hab: true, habNom: h });
+  }
+  const sections = [[], [], []]; // habituels, à acheter, chez moi
+  for (const a of [...m.values()].sort((a, b) => a.nom.localeCompare(b.nom, 'fr'))) {
+    a.deja = deja.has(a.k);
+    a.maison = !a.libre && chez.some((x) => a.k === x || (x === 'sel' && /(^| )sel( |$)/.test(a.k)));
+    a.coche = !a.deja && (choix && a.nom in choix ? choix[a.nom] : a.libre ? true : a.hab ? a.recettes.size > 0 && !a.maison : !a.maison);
+    sections[a.hab ? 0 : a.maison ? 2 : 1].push(a);
+  }
+  const rayons = {};
+  for (const a of sections[1]) (rayons[rayon(a.nom)] = rayons[rayon(a.nom)] || []).push(a);
+  return { habituels: sections[0], acheter: RAYONS_ORDRE.filter((n) => rayons[n]).map((n) => [n, rayons[n]]), chezMoi: sections[2], total: m.size };
+}
 const cleJour = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 const jourDe = (cle) => { const [a, m, j] = cle.split('-').map(Number); return new Date(a, m - 1, j); };
 const i18nJour = (d) => JOURS[d.getDay()];
@@ -1414,10 +1445,6 @@ class RecettesCard extends HTMLElement {
 
   // ---- Courses : liste HA (Alexa), noms courts, sans doublon ----
   // Avec `chez_moi`, la liste de tâches HA fait foi (sauf si elle est illisible : on retombe sur `a_la_maison` ou les 7 produits par défaut).
-  // Nom exact seulement : « riz » ne cache pas « nouilles de riz », « sucre » ne cache pas « lait concentré non sucré » (une variante est à acheter, à ajouter à « Chez moi » si on l'a).
-  // Exception : « sel » couvre toutes ses variantes (gros sel, fleur de sel, sel fin).
-  _maison(k) { return ((this._c.chez_moi && this._maisonListe) || this._c.a_la_maison || MAISON).map(cle).some((x) => k === x || (x === 'sel' && /(^| )sel( |$)/.test(k))); }
-
   async _courses(recettes, titre, semaine) {
     if (!semaine) this._choixC = null;
     const vue = this._vue;
@@ -1458,33 +1485,14 @@ class RecettesCard extends HTMLElement {
 
   _majArticles(recettes) {
     this._recettesC = recettes;
-    const m = new Map();
-    // « Sel, poivre » : une ligne sans quantité faite de petits morceaux séparés par des virgules = plusieurs produits (le nom court n'en garde qu'un)
-    const produits = (i) => { const p = String(i.texte).split(/\s*,\s*/); return !/\d/.test(i.texte) && p.length > 1 && p.every((x) => x && x.split(/\s+/).length <= 3) ? p : [String(i.court || i.texte).trim()]; };
-    for (const r of recettes) for (const i of r.ingredients) for (const nom of produits(i)) {
-      const k = cle(nom); if (!k) continue;
-      if (!m.has(k)) m.set(k, { nom, k, details: [], recettes: new Set(), emoji: '' });
-      else if (nom.length < m.get(k).nom.length) m.get(k).nom = nom; // « échalote » plutôt que « échalotes » ; « gingembre » plutôt que « gingembre frais »
-      if (!m.get(k).emoji && i.emoji) m.get(k).emoji = i.emoji;
-      m.get(k).details.push(i.texte); m.get(k).recettes.add(r.nom);
-    }
     if (!this._ouvertC) this._ouvertC = new Set();
-    for (const nom of this._libresC || []) { // produits tapés à la main : toujours « à acheter », même s'ils sont chez moi
-      const k = cle(nom); if (!m.has(k)) m.set(k, { nom, k, details: [], recettes: new Set(), emoji: '' });
-      m.get(k).libre = true;
-    }
-    if (this._choixC) for (const h of this._habituels()) { // courses de la semaine : tous les habituels, même sans recette ; sous le nom de la liste (pour le retirer)
-      const k = cle(h); if (!k) continue;
-      if (!m.has(k)) m.set(k, { nom: h, k, details: [], recettes: new Set(), emoji: '' });
-      Object.assign(m.get(k), { hab: true, habNom: h });
-    }
     const z = this._calque.querySelector('.articles'); if (!z) return;
-    const choix = this._choixC || {}, liste = this._choixC && typeof this._c.habituels === 'string', sections = [[], [], []]; // habituels, à acheter, chez moi
-    for (const a of [...m.values()].sort((a, b) => a.nom.localeCompare(b.nom, 'fr'))) sections[a.hab ? 0 : this._maison(a.k) && !a.libre ? 2 : 1].push(a);
+    const c = calculCourses({ recettes, libres: this._libresC || [], habituels: this._habituels(), deja: this._deja, choix: this._choixC,
+      maison: (this._c.chez_moi && this._maisonListe) || this._c.a_la_maison || MAISON });
+    const liste = this._choixC && typeof this._c.habituels === 'string';
     const ligne = (a) => {
-      const d = this._deja.has(a.k), maison = this._maison(a.k) && !a.libre, nom = esc(a.nom), n = this._choixC && maison && !a.hab ? a.recettes.size : 0, // « Chez moi » : le nombre de recettes qui en ont besoin
-        ouvert = n && this._ouvertC.has(a.k),
-        coche = !d && (a.nom in choix ? choix[a.nom] : a.libre ? true : a.hab ? a.recettes.size > 0 && !maison : !maison);
+      const d = a.deja, maison = a.maison, coche = a.coche, nom = esc(a.nom), n = this._choixC && maison && !a.hab ? a.recettes.size : 0, // « Chez moi » : le nombre de recettes qui en ont besoin
+        ouvert = n && this._ouvertC.has(a.k);
       const fleche = !liste ? '' : a.hab ? `<button type="button" class="pastille chez fleche" data-act="hab-retire" data-nom="${esc(a.habNom)}" aria-label="Ne plus garder ${nom} comme habituel">${svg(I.fbas, 18, 2.4)}</button>`
         : !maison ? `<button type="button" class="pastille chez fleche" data-act="hab-add" data-nom="${nom}" aria-label="Garder ${nom} comme produit habituel">${svg(I.fhaut, 18, 2.4)}</button>` : '';
       const bouton = fleche
@@ -1492,9 +1500,10 @@ class RecettesCard extends HTMLElement {
         + (n ? `<button type="button" class="pastille chez voir" data-act="voir-recettes" data-k="${esc(a.k)}" aria-expanded="${!!ouvert}">${n} recette${n > 1 ? 's' : ''}</button>` : '');
       return `<label class="article${d ? ' deja' : ''}"><input type="checkbox" value="${nom}" ${coche ? 'checked' : ''} ${d ? 'disabled' : ''}><span class="n">${a.emoji ? esc(a.emoji) + ' ' : ''}${nom}</span>${d ? '<em>déjà sur la liste</em>' : ''}<span class="d">${esc(n ? '' : a.recettes.size ? a.details.join(a.recettes.size > 1 ? ' + ' : ' · ') : a.libre ? 'ajouté à la main' : 'habituel')}</span>${this._c.chez_moi && !d && !maison && !a.hab ? `<button type="button" class="pastille chez" data-act="chez-add" data-nom="${nom}" aria-label="Toujours chez moi : ${nom}">Chez moi</button>` : ''}${bouton}</label>${ouvert ? `<div class="art-recettes">${[...a.recettes].map((r) => `<b>${esc(r)}</b>`).join('')}</div>` : ''}`;
     };
-    const parRayon = (l) => { const g = {}; for (const a of l) (g[rayon(a.nom)] = g[rayon(a.nom)] || []).push(a); return RAYONS_ORDRE.filter((n) => g[n]).map((n) => `${titreRayon(n)}${g[n].map(ligne).join('')}`).join(''); };
-    z.innerHTML = (m.size || this._choixC ? sections.map((l, i) => { const saisieIci = i === 1 && this._choixC; return l.length || saisieIci ? `<h3>${['Produits habituels', 'À acheter', 'Chez moi'][i]}<span class="cpt">${l.length}</span></h3>${i === 1 ? parRayon(l) : l.map(ligne).join('')}` : ''; }).join('') : '')
-      + (m.size ? '' : '<p class="note" style="margin:0">Aucun ingrédient pour ces jours.</p>');
+    const corps = [c.habituels.map(ligne).join(''), c.acheter.map(([n, l]) => titreRayon(n) + l.map(ligne).join('')).join(''), c.chezMoi.map(ligne).join('')];
+    const nb = [c.habituels.length, c.acheter.reduce((t, [, l]) => t + l.length, 0), c.chezMoi.length];
+    z.innerHTML = (c.total || this._choixC ? corps.map((h, i) => (nb[i] || (i === 1 && this._choixC) ? `<h3>${['Produits habituels', 'À acheter', 'Chez moi'][i]}<span class="cpt">${nb[i]}</span></h3>${h}` : '')).join('') : '')
+      + (c.total ? '' : '<p class="note" style="margin:0">Aucun ingrédient pour ces jours.</p>');
     this._majPied();
   }
 
@@ -2167,5 +2176,5 @@ class RecettesCard extends HTMLElement {
 if (!customElements.get('recettes-card')) customElements.define('recettes-card', RecettesCard);
 window.customCards = window.customCards || [];
 if (!window.customCards.some((c) => c.type === 'recettes-card')) window.customCards.push({ type: 'recettes-card', name: 'Recettes', description: 'Fiche recette et mode cuisine (module Recettes).' });
-window.__recettes = { echelle, dureeEtape, saisonDuMois, sansAccent, version: RC_VERSION }; // pour les tests
+window.__recettes = { echelle, dureeEtape, saisonDuMois, sansAccent, calculCourses, version: RC_VERSION }; // pour les tests
 })();
