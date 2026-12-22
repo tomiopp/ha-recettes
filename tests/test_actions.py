@@ -238,3 +238,17 @@ def test_proposer_lit_le_calendrier_appelle_l_ia_et_filtre(tmp_path, monkeypatch
         assert err.value.translation_key == "ia"
 
     lancer(tmp_path, monkeypatch, scenario, {})
+
+
+def test_rechargement_sur_installation_neuve_garde_les_recettes(tmp_path, monkeypatch):
+    from homeassistant.helpers.storage import get_internal_store_manager
+
+    async def scenario(hass, appel):
+        # Comme au démarrage de HA : la liste des fichiers de .storage est prise une fois, avant tout ajout.
+        await get_internal_store_manager(hass).async_initialize()
+        await appel("ajouter", BASE)
+        await R.async_unload_entry(hass, None)
+        await R.async_setup_entry(hass, None)
+        assert [r["nom"] for r in (await appel("lister", {}))["recettes"]] == ["X"]
+
+    lancer(tmp_path, monkeypatch, scenario, {})
