@@ -23,7 +23,7 @@ from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.json import json_dumps
-from homeassistant.helpers.storage import Store
+from homeassistant.helpers.storage import Store, get_internal_store_manager
 from homeassistant.helpers.typing import ConfigType
 from homeassistant.util import dt as dt_util
 from homeassistant.util.file import write_utf8_file_atomic
@@ -64,6 +64,8 @@ class Donnees:
         except Exception as err:
             await self.effacer(hass, nouveaux)
             raise HomeAssistantError(translation_domain=DOMAIN, translation_key="ecriture") from err
+        # Écrit sans passer par Store : sinon HA croit encore le fichier absent au rechargement (installation neuve).
+        get_internal_store_manager(hass).async_invalidate(DOMAIN)
         self.recettes = recettes
 
 
