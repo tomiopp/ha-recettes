@@ -325,7 +325,7 @@ h1{margin:0;font-size:46px;line-height:1.05;font-weight:800;letter-spacing:-.02e
 .article input{width:24px;height:24px;flex:none;accent-color:var(--t)}
 .article .n{font-size:17px;font-weight:700}.article .d{font-size:14px;color:var(--t2);margin-left:auto;text-align:right}
 .article.deja{opacity:.6;cursor:default}.article em{font-style:normal;font-size:13px;font-weight:600;color:var(--t3)}
-.deroule.agent{position:absolute;top:40px;right:calc(var(--mw,466px) - 5px);z-index:4}.deroule.agent.cache{display:none}.pages.avec-agent{grid-template-columns:49px}.ph{width:49px}.deroule.agent>button{width:52px;height:52px;padding:0;border-radius:26px;justify-content:center;background:none;box-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none}.raton{display:grid;width:52px;height:52px}.raton .tete{grid-area:1/1;display:grid;width:52px;height:52px;transition:opacity .2s}.raton img{grid-area:1/1;width:100%;height:100%}.tete.vers-chat,.agent>button[aria-expanded="true"] .tete:not(.vers-chat){opacity:0}.agent>button[aria-expanded="true"] .tete.vers-chat{opacity:1}
+.deroule.agent{position:absolute;top:40px;right:calc(var(--mw,466px) - var(--pg,26px) - .75px);z-index:4}.deroule.agent.cache{display:none}.pages.avec-agent{grid-template-columns:calc(var(--pg,26px) + 41px)}.deroule.agent>button{width:52px;height:52px;padding:0;border-radius:26px;justify-content:center;background:none;box-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none}.raton{display:grid;width:52px;height:52px}.raton .tete{grid-area:1/1;display:grid;width:52px;height:52px;transition:opacity .2s}.raton img{grid-area:1/1;width:100%;height:100%}.tete.vers-chat,.agent>button[aria-expanded="true"] .tete:not(.vers-chat){opacity:0}.agent>button[aria-expanded="true"] .tete.vers-chat{opacity:1}
 .yeux{animation:dore 4s ease-in-out infinite}@keyframes dore{0%,30%,100%{opacity:0}55%,75%{opacity:1}}
 @media (prefers-reduced-motion:reduce){.yeux{animation:none;opacity:0}}
 .chat{position:absolute;top:calc(100% + 8px);left:0;height:min(560px,calc(100vh - 150px));display:flex;flex-direction:column;gap:10px;padding:12px;border-radius:26px;background:var(--verre-fort);-webkit-backdrop-filter:var(--flou);backdrop-filter:var(--flou);box-shadow:var(--bord),0 18px 48px rgba(31,38,68,.22);text-align:left}.chat[hidden]{display:none}
@@ -435,7 +435,7 @@ class RecettesCard extends HTMLElement {
     this._calque = sh.querySelector('.calque');
     this._menu = sh.querySelector('.pages');
     this._agentEl = sh.querySelector('.agent'); // dans la coquille comme le menu : présent sur toutes les pages
-    if (window.ResizeObserver) new ResizeObserver(() => { const w = this._menu.offsetWidth; if (w) this._page.style.setProperty('--mw', w + 'px'); }).observe(this._menu); // les en-têtes réservent la place réelle du menu
+    if (window.ResizeObserver) new ResizeObserver(() => { const w = this._menu.offsetWidth; if (!w) return; this._page.style.setProperty('--mw', w + 'px'); const t = this._menu.querySelector('button:last-of-type').lastChild, r = document.createRange(); r.selectNodeContents(t); this._page.style.setProperty('--pg', this._menu.getBoundingClientRect().right - r.getBoundingClientRect().right + 'px'); }).observe(this._menu); // --pg : l'espace entre le dernier texte du menu et son bord, repris à gauche du raton // les en-têtes réservent la place réelle du menu
     this._repas = [];
     this._reserves = new Set();
     this._libelles = {};
