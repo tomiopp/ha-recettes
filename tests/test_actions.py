@@ -244,7 +244,8 @@ def test_rechargement_sur_installation_neuve_garde_les_recettes(tmp_path, monkey
     from homeassistant.helpers.storage import get_internal_store_manager
 
     async def scenario(hass, appel):
-        # Comme au démarrage de HA : la liste des fichiers de .storage est prise une fois, avant tout ajout.
+        # Comme au démarrage de HA : .storage existe déjà, et la liste de ses fichiers est prise une fois, avant tout ajout.
+        (tmp_path / ".storage").mkdir(exist_ok=True)
         await get_internal_store_manager(hass).async_initialize()
         await appel("ajouter", BASE)
         await R.async_unload_entry(hass, None)
