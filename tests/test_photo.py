@@ -157,6 +157,13 @@ def test_verifier_video():
         photo.verifier_video(image(10, 10))
 
 
+def test_stockage_abime_suspend_le_menage(tmp_path):
+    chemin = str(tmp_path / "recettes")
+    assert not photo.stockage_abime(chemin)
+    (tmp_path / "recettes.corrupt.2026-12-22T10-00").write_text("{")
+    assert photo.stockage_abime(chemin)
+
+
 def test_fichiers_utilises_et_menage_video(tmp_path):
     dossier = str(tmp_path / "recettes")
     p = photo.ecrire(dossier, b"x", "webp")

@@ -1126,6 +1126,20 @@ test('fiche : bouton « Notes » à côté des tags, mémo enregistré dans `not
   assert.ok(!sh.querySelector('.notes-b .pt'));
 });
 
+test('fiche : note refusée, le texte reste à la réouverture et repart à la fermeture', async () => {
+  let panne = true; const appels = [];
+  const m = monter(async (d, s, data) => { if (s === 'modifier') { appels.push(data.notes); if (panne) throw new Error('refus'); } return { response: { recettes: [{ ...PLAT }] } }; });
+  await attendre(); await attendre();
+  const sh = m.carte.shadowRoot;
+  sh.querySelector('[data-act="fiche"]').click(); sh.querySelector('[data-act="notes"]').click();
+  sh.querySelector('.notes-champ').value = 'Moins de sel'; sh.querySelector('[data-act="fermer-modal"]').click(); await attendre();
+  sh.querySelector('[data-act="notes"]').click();
+  assert.strictEqual(sh.querySelector('.notes-champ').value, 'Moins de sel');
+  panne = false; sh.querySelector('[data-act="fermer-modal"]').click(); await attendre();
+  assert.strictEqual(appels.at(-1), 'Moins de sel');
+  assert.ok(sh.querySelector('.notes-b .pt'));
+});
+
 test('fiche : un enregistrement refusé n\'annule pas le choix fait juste après', async () => {
   const plat = { ...PLAT, tags: [], saisons: ['hiver'], cuisine: 'Italienne' };
   let refuser;

@@ -819,18 +819,21 @@ class RecettesCard extends HTMLElement {
   // Mémo libre de la recette, enregistré à la sortie du champ (et à la fermeture) dans `notes`.
   _notes() {
     const r = this._r;
-    this._modal(`Notes · ${r.nom}`, `<textarea class="m-champ notes-champ" rows="9" maxlength="2000" placeholder="Un mémo pour la prochaine fois : cuisson, astuce, ce qu'on change…" aria-label="Notes sur la recette">${esc(r.notes || '')}</textarea><p class="note nt-etat" role="status" style="margin:0">Enregistré automatiquement.</p>`);
+    this._modal(`Notes · ${r.nom}`, `<textarea class="m-champ notes-champ" rows="9" maxlength="2000" placeholder="Un mémo pour la prochaine fois : cuisson, astuce, ce qu'on change…" aria-label="Notes sur la recette">${esc(this._brouillons?.[r.id] ?? r.notes ?? '')}</textarea><p class="note nt-etat" role="status" style="margin:0">Enregistré automatiquement.</p>`);
   }
 
   async _notesEnregistrer(champ) {
     const r = this._r, v = champ.value.trim();
-    if (v === (r.notes || '')) return;
+    if (v === (r.notes || '')) { if (this._brouillons) delete this._brouillons[r.id]; return; }
+    // shortcut: brouillon gardé en mémoire seulement (perdu au rechargement de la page).
+    (this._brouillons = this._brouillons || {})[r.id] = champ.value;
     try {
       await this._hass.callService('recettes', 'modifier', { id: r.id, notes: v || null }, undefined, false, true); // null : plus de note
       if (v) r.notes = v; else delete r.notes;
+      delete this._brouillons[r.id];
       const z = this._root.querySelector('.sous-l'); if (z && this._vue === 'fiche' && this._r === r) z.outerHTML = this._sousTitre(r);
       const e = this._root.querySelector('.nt-etat'); if (e) e.textContent = 'Enregistré ✓';
-    } catch (err) { this._message((err && err.message) || 'Enregistrement impossible.'); }
+    } catch (err) { this._message(`Note non enregistrée, rouvre « Notes » pour réessayer. ${(err && err.message) || ''}`); }
   }
 
   // Redessine les étiquettes en laissant ouverte la liste où l'on coche.

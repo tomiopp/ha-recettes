@@ -417,7 +417,9 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     contenu = await store.async_load()
     donnees = Donnees(store, hass.config.path("www", "recettes"), (contenu or {"recettes": {}})["recettes"])
     # Stockage absent ou corrompu (HA le met de côté) : surtout ne pas effacer les photos.
-    if contenu is not None:
+    if await hass.async_add_executor_job(photo.stockage_abime, store.path):
+        _LOGGER.warning("Stockage abîmé mis de côté (%s.corrupt.*) : ménage des photos et vidéos suspendu tant qu'il est là", store.path)
+    elif contenu is not None:
         utilises = photo.fichiers_utilises(donnees.recettes.values())
         if retires := await hass.async_add_executor_job(photo.menage, donnees.dossier, utilises):
             _LOGGER.info("%s fichier(s) orphelin(s) supprimé(s)", retires)

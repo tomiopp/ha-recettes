@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import glob
 import io
 import ipaddress
 import json
@@ -158,6 +159,11 @@ def effacer(dossier: str, chemin: str | None) -> None:
             os.remove(os.path.join(dossier, nom))
         except FileNotFoundError:
             pass
+
+
+def stockage_abime(chemin: str) -> bool:
+    """HA renomme un stockage illisible en « .corrupt.<date> » : tant qu'il est là, ses médias sont à garder."""
+    return bool(glob.glob(glob.escape(chemin) + ".corrupt.*"))
 
 
 def menage(dossier: str, utilisees: set[str]) -> int:
