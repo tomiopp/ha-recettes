@@ -89,6 +89,9 @@ Règles de goût exprimées par l'utilisateur. Chaque commentaire garde la date 
 - **On décide de congeler après coup, jamais à la fin de la cuisson : la page Congélateur propose les plats du planning des 3 derniers jours, datés du jour du repas ; la fiche a aussi un bouton « Congeler ».**
   Pourquoi : en finissant de cuisiner, on ne sait pas encore s’il y aura des restes à congeler. <!-- 2026-12-22 : « on ne va pas savoir tout de suite apres avoir cuisiner si ce plat va aller au congélateur ou pas » -->
 
+- **La page Congélateur accepte aussi des produits bruts (saucisses, légumes surgelés), dans la même liste HA : sans « recette: » dans la description, c’est un produit. On tape le nom, des pastilles proposent ceux des recettes ; chaque produit indique les recettes qui l’emploient.**
+  Pourquoi : les utiliser dans de futures recettes. Les courses les décochent (« au congélateur », même règle du nom exact que « Chez moi ») et « Remplir la semaine » préfère les recettes qui les emploient. Pas de quantité : « Sorti » quand il n’y en a plus. <!-- 2026-12-23 : « pouvoir rajouter des produits bruts : viande saucisse, legumes congelées etc qui pourront servir dans mes futures recettes » -->
+
 ## Fiche recette
 
 - **Les étiquettes (saison, cuisine, type de plat, personnes) sont en haut de la fiche, de gauche à droite sur une seule ligne, en listes déroulantes du même format que la page Recettes, à cocher.**

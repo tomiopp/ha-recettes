@@ -190,3 +190,13 @@ def test_lecture_des_repas_comme_la_carte():
             continue
         genre = "restes" if x.get("restes") else "recette" if x.get("recette") else "libre"
         assert (lus[0]["type"], lus[0]["id"]) == (genre, x.get("recette")), x["description"]
+
+
+def test_congelateur_plats_cuisines_et_produits_bruts():
+    plats, bruts = P.trier_congelateur([{"uid": "u1", "summary": "Daube", "description": "recette:ab12 · congelé le 1/12"},
+                                        {"uid": "u2", "summary": "Saucisses", "description": "congelé le 2/12"},
+                                        {"uid": "u3", "summary": "Petits pois"}])
+    assert plats == {"ab12": "u1"} and bruts == ["Saucisses", "Petits pois"]
+    libres = P.creneaux_libres([], LUNDI, AVANT)
+    assert "Saucisses, Petits pois" in P.consigne(RECETTES, [], libres, LUNDI, AVANT.date(), 3, [], "", bruts=bruts)
+    assert "Produits bruts" not in P.consigne(RECETTES, [], libres, LUNDI, AVANT.date(), 3, [], "")

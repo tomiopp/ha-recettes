@@ -119,9 +119,20 @@ def sans_exclues(recettes: list[dict], memoire: list[str]) -> list[dict]:
     return [r for r in recettes if r["nom"].casefold() not in exclues]
 
 
+def trier_congelateur(articles: list[dict]) -> tuple[dict[str, str], list[str]]:
+    """Les repas cuisinés (identifiant de recette -> article) et les produits bruts ajoutés à la main."""
+    plats, bruts = {}, []
+    for a in articles:
+        if m := re.search(r"recette:([0-9a-f]+)", a.get("description") or ""):
+            plats[m[1]] = a["uid"]
+        else:
+            bruts.append(a["summary"])
+    return plats, bruts
+
+
 def consigne(recettes: list[dict], repas: list[dict], libres, lundi: date, aujourdhui: date,
              convives: int, envies: list[str], texte: str, contexte: str = "", saisons: str = "", congeles: dict | None = None,
-             memoire: list[str] | None = None) -> str:
+             memoire: list[str] | None = None, bruts: list[str] | None = None) -> str:
     derniere = {}
     for r in repas:
         if r["id"] and r["jour"] < aujourdhui:
@@ -167,6 +178,8 @@ def consigne(recettes: list[dict], repas: list[dict], libres, lundi: date, aujou
         f"pour une soupe, un parmi : {', '.join(ACC_SOUPE)}. Liste vide pour tout le reste. Cuisine 974 : Riz et Grains.",
         "Accompagnements : " + "; ".join([f"{r['id']} {r['nom']}" for r in recettes if type_de(r) == "accompagnement"] + list(ACC_SIMPLES)),
         *(["Au congélateur, à proposer pour un soir chargé (type « recette », avec l'identifiant) : " + ", ".join(congeles)] if congeles else []),
+        *(["Produits bruts au congélateur, déjà achetés : " + ", ".join(bruts)[:FICHIER_MAX]
+           + ". Préfère les recettes qui les emploient, et dis-le dans « raison »."] if bruts else []),
         f"Envies : {', '.join(envies) or 'aucune'}. Demande : {texte or 'aucune'}",
         "Créneaux libres : " + ", ".join(f"{j} {c} ({JOURS[j.weekday()]})" for j, c in libres),
         "Déjà prévu : " + ("; ".join(semaine) or "rien"),

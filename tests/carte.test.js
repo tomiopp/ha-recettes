@@ -1880,3 +1880,42 @@ test('dureeEtape : « 1 à 2 h » donne la borne haute, « à 19h » reste une h
   assert.strictEqual(d('Servir à 19h.'), null);
   assert.strictEqual(d('Servir vers 20 h 30.'), null);
 });
+
+test('congélateur : produits bruts ajoutés avec suggestions, comptés à part des repas, décochés dans les courses', async () => {
+  const liste = [{ uid: '1', summary: 'Osso buco', description: 'recette:ab · congelé le 1/12' }];
+  const R = { ...RECETTE, ingredients: [{ texte: '6 saucisses fumées', court: 'saucisses fumées', emoji: '🌭' }, { texte: '1 oignon', court: 'oignon' }] };
+  let n = 1;
+  const m = monter(async (d, s, data, cible) => {
+    if (d === 'recettes') return { response: { recettes: [R] } };
+    if (s === 'add_item' && cible.entity_id === 'todo.f') liste.push({ uid: String(++n), summary: data.item, description: data.description });
+    if (s === 'remove_item') liste.splice(liste.findIndex((i) => i.uid === data.item), 1);
+    return { response: { 'todo.f': { items: liste.slice() }, 'todo.c': { items: [] } } };
+  }, { congelateur: 'todo.f', liste_courses: 'todo.c' });
+  const pause = () => new Promise((r) => setTimeout(r, 20));
+  await pause();
+  const sh = m.carte.shadowRoot;
+  sh.querySelector('[data-act="p-congel"]').click(); await pause();
+  const champ = () => sh.querySelector('.gele-in'), texte = () => sh.querySelector('.conge-liste').textContent;
+  champ().value = 'saucisse'; champ().dispatchEvent(new m.w.Event('input', { bubbles: true }));
+  assert.match(sh.querySelector('.gele-sugg').textContent, /saucisses fumées/);
+  sh.querySelector('.gele-sugg [data-act="gele-saisie"]').click(); await pause();
+  assert.strictEqual(liste[1].summary, 'saucisses fumées');
+  assert.match(liste[1].description, /^congelé le \d+\/\d+$/);
+  assert.strictEqual(champ().value, '');
+  assert.strictEqual(sh.querySelector('.compte').textContent, '1 repas · 1 produit');
+  assert.match(texte(), /1 recette : Bœuf carottes/);
+  champ().value = 'Saucisses fumée'; sh.querySelector('.chez-ajout [data-act="gele-saisie"]').click(); await pause();
+  assert.strictEqual(liste.length, 2); // déjà au congélateur
+  champ().value = 'Petits pois'; const ajout = sh.querySelector('.chez-ajout [data-act="gele-saisie"]'); ajout.click(); ajout.click(); await pause();
+  assert.strictEqual(liste.length, 3); // double toucher : un seul
+  sh.querySelector('[data-act="congel-sorti"][data-uid="2"]').click(); await pause();
+  assert.ok(!/saucisses/.test(texte()));
+  sh.querySelector('[data-act="annuler-retrait"]').click(); await pause();
+  assert.match(texte(), /saucisses fumées/);
+  sh.querySelector('[data-act="p-recettes"]').click(); await pause();
+  sh.querySelector('[data-act="fiche"]').click(); sh.querySelector('[data-act="courses"]').click(); await pause();
+  const ligne = (v) => sh.querySelector(`.article input[value="${v}"]`);
+  assert.strictEqual(ligne('saucisses fumées').checked, false);
+  assert.match(ligne('saucisses fumées').closest('.article').textContent, /au congélateur/);
+  assert.strictEqual(ligne('oignon').checked, true);
+});

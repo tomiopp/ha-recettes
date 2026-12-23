@@ -114,16 +114,29 @@ const RAYONS = [
 ].map(([n, m]) => [n, new RegExp('\\b(?:' + m + ')[sx]?\\b')]);
 const titreRayon = (n) => `<h4 class="rayon" style="--rf:rgba(${RAYONS_COULEUR[n][0]},.16);--rt:${RAYONS_COULEUR[n][1]}">${n}</h4>`;
 const rayon = (nom) => { const s = sansAccent(nom).replace('demi-sel', 'demisel'); return (RAYONS.find(([, re]) => re.test(s)) || ['Autres'])[0]; }; // « beurre demi-sel » n'est pas du sel
+// « Sel, poivre » : une ligne sans quantité faite de petits morceaux séparés par des virgules = plusieurs produits (le nom court n'en garde qu'un)
+const produitsDe = (i) => { const p = String(i.texte).split(/\s*,\s*/); return !/\d/.test(i.texte) && p.length > 1 && p.every((x) => x && x.split(/\s+/).length <= 3) ? p : [String(i.court || i.texte).trim()]; };
+// Produits cités par les recettes : clé → nom le plus court, émoji, noms des recettes qui l'emploient (suggestions du congélateur).
+function indexProduits(recettes) {
+  const m = new Map();
+  for (const r of recettes) for (const i of r.ingredients) for (const nom of produitsDe(i)) {
+    const k = cle(nom); if (!k) continue;
+    if (!m.has(k)) m.set(k, { nom, emoji: '', recettes: new Set() });
+    const p = m.get(k); if (nom.length < p.nom.length) p.nom = nom; if (!p.emoji && i.emoji) p.emoji = i.emoji; p.recettes.add(r.nom);
+  }
+  return m;
+}
+const platGele = (i) => /^recette:/.test(i.description || ''); // sinon : un produit brut ajouté à la main
+
 // Liste de courses : des recettes et des listes vers les lignes de chaque section, sans rien afficher.
 // Nom exact seulement : « riz » ne cache pas « nouilles de riz », « sucre » ne cache pas « lait concentré non sucré » (une variante est à acheter, à ajouter à « Chez moi » si on l'a).
 // Exception : « sel » couvre toutes ses variantes (gros sel, fleur de sel, sel fin).
 // `choix` : les cases touchées, par nom affiché ; null hors courses de la semaine (les habituels sont alors ignorés).
-function calculCourses({ recettes, libres, habituels, maison, deja, choix }) {
-  const m = new Map(), chez = maison.map(cle);
+// `congel` : produits bruts du congélateur, décochés comme « chez moi » (même règle du nom exact).
+function calculCourses({ recettes, libres, habituels, maison, deja, choix, congel = [] }) {
+  const m = new Map(), chez = maison.map(cle), gele = new Set(congel.map(cle));
   const ligneDe = (k, nom) => { if (!m.has(k)) m.set(k, { nom, k, details: [], recettes: new Set(), emoji: '' }); return m.get(k); };
-  // « Sel, poivre » : une ligne sans quantité faite de petits morceaux séparés par des virgules = plusieurs produits (le nom court n'en garde qu'un)
-  const produits = (i) => { const p = String(i.texte).split(/\s*,\s*/); return !/\d/.test(i.texte) && p.length > 1 && p.every((x) => x && x.split(/\s+/).length <= 3) ? p : [String(i.court || i.texte).trim()]; };
-  for (const r of recettes) for (const i of r.ingredients) for (const nom of produits(i)) {
+  for (const r of recettes) for (const i of r.ingredients) for (const nom of produitsDe(i)) {
     const k = cle(nom); if (!k) continue;
     const a = ligneDe(k, nom);
     if (nom.length < a.nom.length) a.nom = nom; // « échalote » plutôt que « échalotes » ; « gingembre » plutôt que « gingembre frais »
@@ -138,7 +151,8 @@ function calculCourses({ recettes, libres, habituels, maison, deja, choix }) {
   for (const a of [...m.values()].sort((a, b) => a.nom.localeCompare(b.nom, 'fr'))) {
     a.deja = deja.has(a.k);
     a.maison = !a.libre && chez.some((x) => a.k === x || (x === 'sel' && /(^| )sel( |$)/.test(a.k)));
-    a.coche = !a.deja && (choix && a.nom in choix ? choix[a.nom] : a.libre ? true : a.hab ? a.recettes.size > 0 && !a.maison : !a.maison);
+    a.gele = !a.libre && gele.has(a.k);
+    a.coche = !a.deja && (choix && a.nom in choix ? choix[a.nom] : a.libre ? true : !a.gele && (a.hab ? a.recettes.size > 0 && !a.maison : !a.maison));
     sections[a.hab ? 0 : a.maison ? 2 : 1].push(a);
   }
   const rayons = {};
@@ -253,7 +267,7 @@ h1{margin:0;font-size:46px;line-height:1.05;font-weight:800;letter-spacing:-.02e
 .filtres button{height:44px;flex:none;padding:0 16px;border-radius:16px;display:flex;align-items:center;justify-content:space-between;gap:12px;white-space:nowrap;background:transparent;font-size:15px;font-weight:600;color:#4a5059}
 .filtres button[aria-pressed="true"]{background:rgba(0,0,0,.07);color:var(--t);font-weight:700}
 .filtres .ici{font-size:12px;font-weight:700;color:#8a4f00}
-.conge-liste{display:flex;flex-direction:column;gap:10px}.conge-ligne{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:14px 20px;border-radius:20px;background:rgba(255,255,255,.7)}.chez-ajout{margin:0 0 14px}.article .chez{flex:none;height:36px;padding:0 14px;font-size:14px}.tete-m .libre{flex:0 1 300px;margin-left:auto;gap:8px}.tete-m .libre input,.tete-m .libre .pastille{height:40px}.tete-m .libre input{font-size:15px;padding:0 14px;border-radius:14px}.article .voir{background:var(--acc);box-shadow:none;color:#231400;font-weight:700}.art-recettes{margin:-2px 0 4px 38px;padding:10px 16px;border-radius:14px;display:flex;flex-wrap:wrap;gap:4px 16px;font-size:15px}.art-recettes b{font-weight:700}.article .fleche{width:36px;padding:0;justify-content:center}.conge-ligne b{display:block;font-size:18px;color:var(--t)}.conge-ligne span{font-size:15px;color:var(--t2)}
+.conge-liste{display:flex;flex-direction:column;gap:10px}.conge-ligne{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:14px 20px;border-radius:20px;background:rgba(255,255,255,.7)}.chez-ajout{margin:0 0 14px}.gele-sugg{margin:-4px 0 14px}.gele-sugg:empty{display:none}.article .chez{flex:none;height:36px;padding:0 14px;font-size:14px}.tete-m .libre{flex:0 1 300px;margin-left:auto;gap:8px}.tete-m .libre input,.tete-m .libre .pastille{height:40px}.tete-m .libre input{font-size:15px;padding:0 14px;border-radius:14px}.article .voir{background:var(--acc);box-shadow:none;color:#231400;font-weight:700}.art-recettes{margin:-2px 0 4px 38px;padding:10px 16px;border-radius:14px;display:flex;flex-wrap:wrap;gap:4px 16px;font-size:15px}.art-recettes b{font-weight:700}.article .fleche{width:36px;padding:0;justify-content:center}.conge-ligne b{display:block;font-size:18px;color:var(--t)}.conge-ligne span{font-size:15px;color:var(--t2)}
 .vide{grid-column:1/-1;padding:64px 0;display:flex;flex-direction:column;align-items:center;gap:16px;font-size:18px;color:var(--t2)}
 .grille{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:16px}
 .tuile{display:flex;flex-direction:column;text-align:left;padding:0;overflow:hidden}
@@ -637,11 +651,12 @@ class RecettesCard extends HTMLElement {
       if (!e.target.matches) return;
       if (e.target.matches('.cherche input')) { this._recherche = e.target.value; this._majGrille(); }
       else if (e.target.matches('.cherche-m')) this._majMini(e.target.value);
+      else if (e.target.matches('.gele-in')) this._suggererGele(e.target.value);
     });
     this._page.addEventListener('change', (e) => { if (e.target.matches && e.target.matches('.article input')) { if (this._choixC) this._choixC[e.target.value] = e.target.checked; this._majPied(); } });
     this._page.addEventListener('change', (e) => { if (e.target.matches && e.target.matches('.notes-champ')) this._notesEnregistrer(e.target); });
     this._page.addEventListener('change', (e) => { if (e.target.type === 'file' && e.target.files[0]) { this._photographier(e.target.files[0]); e.target.value = ''; } });
-    this._page.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.matches && e.target.matches('.libre input:not(.cherche-m)')) { if (e.target.classList.contains('chez-in')) this._chezAjouter(); else if (e.target.classList.contains('libre-in')) this._libreAjouter(); else if (e.target.classList.contains('et-nv')) this._etCuisine(); else this._poserLibre(); } });
+    this._page.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.matches && e.target.matches('.libre input:not(.cherche-m)')) { if (e.target.classList.contains('chez-in')) this._chezAjouter(); else if (e.target.classList.contains('gele-in')) this._geler(); else if (e.target.classList.contains('libre-in')) this._libreAjouter(); else if (e.target.classList.contains('et-nv')) this._etCuisine(); else this._poserLibre(); } });
     this._page.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.matches && e.target.matches('.demande')) this._demander(); });
     this._page.addEventListener('keydown', (e) => { if (e.key === 'Escape') { this._derouler(null); this._ouvrirMinuteurs(false); } });
     this._page.addEventListener('pointerdown', (e) => {
@@ -1222,21 +1237,65 @@ class RecettesCard extends HTMLElement {
     b.closest('.article').querySelector('input').checked = false; b.outerHTML = '<em>chez moi</em>'; this._majPied();
   }
 
-  // Page Congélateur : la liste HA, un article = un repas pour la famille.
+  // Page Congélateur : la liste HA ; « recette:<id> » = un repas cuisiné pour la famille, sinon un produit brut.
   async _congelo() {
     this._vue = 'congel'; this._eveil(false);
-    this._afficher(`<div class="liste"><div class="tete" data-menu="p-congel"><div><h1>Congélateur</h1><p class="compte"></p></div></div><div class="conge-liste"></div></div>`);
-    let items;
+    this._afficher(`<div class="liste"><div class="tete" data-menu="p-congel"><div><h1>Congélateur</h1><p class="compte"></p></div></div>
+      <div class="libre chez-ajout"><input class="gele-in" type="text" maxlength="60" placeholder="Ajouter un produit (saucisses, petits pois…)" aria-label="Produit à mettre au congélateur" enterkeyhint="done" autocomplete="off"><button class="pastille" data-act="gele-saisie">Ajouter</button></div>
+      <div class="puces gele-sugg"></div><div class="conge-liste"></div></div>`);
+    await this._majCongelo();
+  }
+
+  async _majCongelo() {
     const semaine = this._c.calendrier ? this._chargerSemaine().then(() => true, () => false) : Promise.resolve(false); // planning illisible : la liste reste
-    try { items = (await this._hass.callService('todo', 'get_items', { status: ['needs_action'] }, { entity_id: this._c.congelateur }, false, true)).response[this._c.congelateur].items; } catch (err) { items = null; }
+    const items = await this._lireListe(this._c.congelateur);
     const recents = (await semaine) && items ? this._aCongeler(items) : [];
     const z = this._root.querySelector('.conge-liste'); if (!z || this._vue !== 'congel') return;
-    this._root.querySelector('.compte').textContent = !items ? '' : items.length ? `${items.length} repas` : 'Vide';
-    const bloc = recents.length ? `<h3>Cuisiné ces 3 derniers jours</h3>${recents.map(({ r, e }) => `<div class="conge-ligne"><div><b>${esc(r.nom)}</b><span>${i18nJour(jourDe(e.jour)).toLowerCase()} ${CRENEAUX[e.creneau][2].toLowerCase()}</span></div><button class="pastille" data-act="congel-recent" data-id="${esc(r.id)}" data-jour="${e.jour}">${svg(I.flocon, 18)}Congeler</button></div>`).join('')}<h3>Au congélateur</h3>` : '';
+    this._congelItems = items || [];
+    const plats = this._congelItems.filter(platGele), bruts = this._congelItems.filter((i) => !platGele(i));
+    this._geles = bruts.map((i) => i.summary);
+    this._root.querySelector('.compte').textContent = !items ? '' : !items.length ? 'Vide' : [plats.length && `${plats.length} repas`, bruts.length && pluriel(bruts.length, 'produit')].filter(Boolean).join(' · ');
+    const bloc = recents.length ? `<h3>Cuisiné ces 3 derniers jours</h3>${recents.map(({ r, e }) => `<div class="conge-ligne"><div><b>${esc(r.nom)}</b><span>${i18nJour(jourDe(e.jour)).toLowerCase()} ${CRENEAUX[e.creneau][2].toLowerCase()}</span></div><button class="pastille" data-act="congel-recent" data-id="${esc(r.id)}" data-jour="${e.jour}">${svg(I.flocon, 18)}Congeler</button></div>`).join('')}` : '';
+    const sorti = (i) => `<button class="pastille" data-act="congel-sorti" data-uid="${esc(i.uid)}">Sorti</button>`;
+    const date = (i) => (/congelé le \d+\/\d+/.exec(i.description || '') || [''])[0];
+    const index = indexProduits(this._recettes);
+    const produit = (i) => {
+      const p = index.get(cle(i.summary)), noms = p ? [...p.recettes] : [];
+      const usage = noms.length ? `${pluriel(noms.length, 'recette')} : ${noms.slice(0, 3).join(', ')}${noms.length > 3 ? '…' : ''}` : '';
+      return `<div class="conge-ligne"><div class="chez-nom">${p && p.emoji ? `<span class="emo">${esc(p.emoji)}</span>` : ''}<div><b>${esc(i.summary)}</b><span>${esc([date(i), usage].filter(Boolean).join(' · '))}</span></div></div>${sorti(i)}</div>`;
+    };
+    const rayons = {}; for (const i of bruts) (rayons[rayon(i.summary)] = rayons[rayon(i.summary)] || []).push(i);
+    const cuisines = plats.map((i) => `<div class="conge-ligne"><div><b>${esc(i.summary)}</b><span>${esc(date(i))}</span></div>${sorti(i)}</div>`).join('');
+    const produits = RAYONS_ORDRE.filter((n) => rayons[n]).map((n) => titreRayon(n) + rayons[n].map(produit).join('')).join('');
     z.innerHTML = bloc + (!items ? '<div class="vide">Liste du congélateur indisponible</div>'
       : !items.length ? '<div class="vide">Le congélateur est vide</div>'
-      : items.map((i) => `<div class="conge-ligne"><div><b>${esc(i.summary)}</b><span>${esc((i.description || '').split(' · ')[1] || '')}</span></div><button class="pastille" data-act="congel-sorti" data-uid="${esc(i.uid)}">Sorti</button></div>`).join(''));
+      : (cuisines ? `${recents.length || produits ? '<h3>Plats cuisinés</h3>' : ''}${cuisines}` : '') + (produits ? `<h3>Produits</h3>${produits}` : ''));
     this._apparaitre('.conge-ligne, .conge-liste .vide');
+  }
+
+  // Noms d'ingrédients des recettes qui contiennent le texte tapé : le même nom sert ensuite aux courses.
+  _suggererGele(q) {
+    const z = this._root.querySelector('.gele-sugg'); if (!z) return;
+    const s = sansAccent(q).trim(), deja = new Set((this._geles || []).map(cle));
+    const l = s.length < 2 ? [] : [...indexProduits(this._recettes)].filter(([k, p]) => !deja.has(k) && sansAccent(p.nom).includes(s)).sort((a, b) => b[1].recettes.size - a[1].recettes.size).slice(0, 6);
+    z.innerHTML = l.map(([, p]) => `<button class="pastille" data-act="gele-saisie" data-nom="${esc(p.nom)}">${p.emoji ? esc(p.emoji) + ' ' : ''}${esc(p.nom)}</button>`).join('');
+  }
+
+  async _geler(texte) {
+    const i = this._root.querySelector('.gele-in'), nom = String(texte || (i && i.value) || '').trim().replace(/\s+/g, ' '); if (!nom || !cle(nom)) return;
+    const geles = this._geles || (this._geles = []);
+    if (geles.some((x) => cle(x) === cle(nom))) return this._message('Déjà au congélateur');
+    geles.push(nom); // avant l'envoi : un second toucher ne le double pas
+    try { await this._hass.callService('todo', 'add_item', { item: nom, description: `congelé le ${jourMois(new Date())}` }, { entity_id: this._c.congelateur }); } catch (err) { geles.splice(geles.indexOf(nom), 1); return this._message('Impossible d\'ajouter : la liste du congélateur ne répond pas.'); }
+    if (i) i.value = ''; this._suggererGele('');
+    await this._majCongelo();
+  }
+
+  async _congelSortir(uid) {
+    const x = (this._congelItems || []).find((i) => i.uid === uid);
+    try { await this._hass.callService('todo', 'remove_item', { item: uid }, { entity_id: this._c.congelateur }); } catch (err) { return this._message('Impossible de retirer cet article de la liste.'); }
+    await this._majCongelo();
+    if (x) this._proposerAnnulation({ gele: { item: x.summary, ...(x.description ? { description: x.description } : {}) } }, Promise.resolve(true), 'Sorti du congélateur');
   }
 
   // Plats du planning des 3 derniers jours (dernier repas de chaque recette), pas encore mis au congélateur depuis.
@@ -1543,16 +1602,18 @@ class RecettesCard extends HTMLElement {
     if (!semaine) { this._choixC = null; this._libresC = []; }
     const vue = this._vue;
     // Les trois lectures partent ensemble : un seul aller-retour au lieu de trois à la suite (sensible par grisfamily.com).
-    const [rep, maison, hab] = await Promise.all([
+    const [rep, maison, hab, gele] = await Promise.all([
       this._hass.callService('todo', 'get_items', { status: ['needs_action'] }, { entity_id: this._c.liste_courses }, false, true).catch(() => null), // liste illisible : on enverra quand même, sans détection des doublons
       this._c.chez_moi ? this._lireChezMoi() : null,
       typeof this._c.habituels === 'string' ? this._lireListe(this._c.habituels) : null,
+      this._c.congelateur ? this._lireListe(this._c.congelateur) : null,
     ]);
     const l = rep && rep.response && rep.response[this._c.liste_courses], deja = new Set(((l && l.items) || []).map((x) => cle(x.summary)));
     if (this._c.chez_moi) this._maisonListe = maison && maison.map((i) => i.summary);
     if (typeof this._c.habituels === 'string') { if (hab) this._habCache = hab.map((i) => i.summary); else if (!this._habCache) this._message('Produits habituels illisibles : la liste ne répond pas.'); } // illisible : on garde la dernière lecture
     if (this._vue !== vue) return; // écran changé pendant la lecture de la liste
     this._deja = deja;
+    this._geles = (gele || []).filter((i) => !platGele(i)).map((i) => i.summary);
     this._modal(titre, '<div class="articles"></div>',
       `<div class="pied"><span class="info"></span><button class="go" data-act="envoyer">${svg(I.panier, 22)}<span>Ajouter</span></button></div>`);
     if (this._choixC) this._calque.querySelector('.tete-m').insertBefore(this._barreAjout(), this._calque.querySelector('.fermer-m'));
@@ -1581,7 +1642,7 @@ class RecettesCard extends HTMLElement {
     this._recettesC = recettes;
     if (!this._ouvertC) this._ouvertC = new Set();
     const z = this._calque.querySelector('.articles'); if (!z) return;
-    const c = calculCourses({ recettes, libres: this._libresC || [], habituels: this._habituels(), deja: this._deja, choix: this._choixC,
+    const c = calculCourses({ recettes, libres: this._libresC || [], habituels: this._habituels(), deja: this._deja, choix: this._choixC, congel: this._geles || [],
       maison: (this._c.chez_moi && this._maisonListe) || this._c.a_la_maison || MAISON });
     const liste = this._choixC && typeof this._c.habituels === 'string';
     const ligne = (a) => {
@@ -1592,7 +1653,7 @@ class RecettesCard extends HTMLElement {
       const bouton = fleche
         + (a.libre && !a.recettes.size && !a.hab ? `<button type="button" class="pastille chez fleche" data-act="libre-retire" data-nom="${nom}" aria-label="Retirer ${nom} de la liste">${svg(I.fermer, 18, 2.4)}</button>` : '')
         + (n ? `<button type="button" class="pastille chez voir" data-act="voir-recettes" data-k="${esc(a.k)}" aria-expanded="${!!ouvert}">${n} recette${n > 1 ? 's' : ''}</button>` : '');
-      return `<label class="article${d ? ' deja' : ''}"><input type="checkbox" value="${nom}" ${coche ? 'checked' : ''} ${d ? 'disabled' : ''}><span class="n">${a.emoji ? esc(a.emoji) + ' ' : ''}${nom}</span>${d ? '<em>déjà sur la liste</em>' : ''}<span class="d">${esc(n ? '' : a.recettes.size ? a.details.join(a.recettes.size > 1 ? ' + ' : ' · ') : a.libre ? 'ajouté à la main' : 'habituel')}</span>${this._c.chez_moi && !d && !maison && !a.hab ? `<button type="button" class="pastille chez" data-act="chez-add" data-nom="${nom}" aria-label="Toujours chez moi : ${nom}">Chez moi</button>` : ''}${bouton}</label>${ouvert ? `<div class="art-recettes">${[...a.recettes].map((r) => `<b>${esc(r)}</b>`).join('')}</div>` : ''}`;
+      return `<label class="article${d ? ' deja' : ''}"><input type="checkbox" value="${nom}" ${coche ? 'checked' : ''} ${d ? 'disabled' : ''}><span class="n">${a.emoji ? esc(a.emoji) + ' ' : ''}${nom}</span>${d ? '<em>déjà sur la liste</em>' : a.gele ? '<em>au congélateur</em>' : ''}<span class="d">${esc(n ? '' : a.recettes.size ? a.details.join(a.recettes.size > 1 ? ' + ' : ' · ') : a.libre ? 'ajouté à la main' : 'habituel')}</span>${this._c.chez_moi && !d && !maison && !a.hab ? `<button type="button" class="pastille chez" data-act="chez-add" data-nom="${nom}" aria-label="Toujours chez moi : ${nom}">Chez moi</button>` : ''}${bouton}</label>${ouvert ? `<div class="art-recettes">${[...a.recettes].map((r) => `<b>${esc(r)}</b>`).join('')}</div>` : ''}`;
     };
     const corps = [c.habituels.map(ligne).join(''), c.acheter.map(([n, l]) => titreRayon(n) + l.map(ligne).join('')).join(''), c.chezMoi.map(ligne).join('')];
     const nb = [c.habituels.length, c.acheter.reduce((t, [, l]) => t + l.length, 0), c.chezMoi.length];
@@ -1604,7 +1665,7 @@ class RecettesCard extends HTMLElement {
   _majPied() {
     const n = this._calque.querySelectorAll('.article input:checked').length, b = this._calque.querySelector('[data-act="envoyer"]'); if (!b) return;
     b.disabled = !n; b.querySelector('span').textContent = n ? `Ajouter ${n} article${n > 1 ? 's' : ''}` : 'Rien à ajouter';
-    this._calque.querySelector('.pied .info').textContent = 'Décochés au départ : déjà sur la liste ou toujours à la maison.';
+    this._calque.querySelector('.pied .info').textContent = 'Décochés au départ : déjà sur la liste, au congélateur ou toujours à la maison.';
   }
 
   async _envoyer() {
@@ -1925,6 +1986,11 @@ class RecettesCard extends HTMLElement {
     this._oublierRetrait();
     if (r.e.suppr) { this._recettes.splice(r.e.rang, 0, r.e.suppr); if (this._vue === 'liste') this._liste(); else if (this._vue === 'semaine') this._semaine(true); return; }
     if (!(await r.fini)) return; // le retrait a échoué : rien à remettre
+    if (r.e.gele) {
+      try { await this._hass.callService('todo', 'add_item', r.e.gele, { entity_id: this._c.congelateur }); } catch (err) { return this._message('Impossible de le remettre au congélateur.'); }
+      if (this._vue === 'congel') await this._majCongelo();
+      return;
+    }
     if (r.e.chez) {
       try { await this._hass.callService('todo', 'add_item', { item: r.e.chez }, { entity_id: this._c.chez_moi }); } catch (err) { return this._message('Impossible de remettre ce produit.'); }
       if (this._vue === 'chezmoi') this._majChez(await this._lireChezMoi());
@@ -2218,7 +2284,8 @@ class RecettesCard extends HTMLElement {
     else if (act === 'libre-retire') { e.preventDefault(); this._libresC = (this._libresC || []).filter((x) => cle(x) !== cle(b.dataset.nom)); this._majArticles(this._recettesC); }
     else if (act === 'chez-add') this._chezDepuisCourses(b);
     else if (act === 'hab-add' || act === 'hab-retire') this._habChanger(b, act === 'hab-add');
-    else if (act === 'congel-sorti') this._hass.callService('todo', 'remove_item', { item: b.dataset.uid }, { entity_id: this._c.congelateur }).then(() => this._congelo(), () => this._message('Impossible de retirer ce repas de la liste.'));
+    else if (act === 'congel-sorti') this._congelSortir(b.dataset.uid);
+    else if (act === 'gele-saisie') this._geler(b.dataset.nom);
     else if (act === 'choisir') this._choisir(b.dataset.jour, b.dataset.cr);
     else if (act === 'fermer-modal') this._fermerModal();
     else if (act === 'notes') this._notes();

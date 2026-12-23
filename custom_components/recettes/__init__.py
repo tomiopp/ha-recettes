@@ -7,7 +7,6 @@ import base64
 import binascii
 import logging
 import os
-import re
 import secrets
 import shutil
 from dataclasses import dataclass, field
@@ -200,12 +199,6 @@ async def _articles(hass: HomeAssistant, call: ServiceCall, champ: str) -> list[
         return []
 
 
-async def _congeles(hass: HomeAssistant, call: ServiceCall) -> dict[str, str]:
-    """Repas au congélateur : identifiant de recette -> article de la liste."""
-    articles = await _articles(hass, call, "congelateur")
-    return {m[1]: a["uid"] for a in articles if (m := re.search(r"recette:([0-9a-f]+)", a.get("description") or ""))}
-
-
 def _fichiers_ia(dossier: str) -> list[str]:
     """Contexte et saisons de la famille : copiés des modèles au premier usage, puis jamais réécrits."""
     lus = []
@@ -244,14 +237,14 @@ async def _proposer(hass: HomeAssistant, call: ServiceCall) -> ServiceResponse:
     libres = proposer.creneaux_libres(repas, lundi, maintenant)
     if not libres:
         return {"propositions": [], "libres": 0}
-    congeles = await _congeles(hass, call)
+    congeles, bruts = proposer.trier_congelateur(await _articles(hass, call, "congelateur"))
     memoire = [a["summary"] for a in await _articles(hass, call, "memoire")]
     recettes = proposer.sans_exclues(recettes, memoire)
     contexte, saisons = await hass.async_add_executor_job(_fichiers_ia, hass.config.path("recettes_ia"))
     tache = {
         "task_name": "Repas de la semaine",
         "instructions": proposer.consigne(recettes, repas, libres, lundi, maintenant.date(),
-                                          data["convives"], data["envies"], data["texte"], contexte, saisons, congeles, memoire),
+                                          data["convives"], data["envies"], data["texte"], contexte, saisons, congeles, memoire, bruts),
         "structure": proposer.STRUCTURE,
     }
     if ia := data.get("ia"):
