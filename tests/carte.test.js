@@ -1101,13 +1101,13 @@ test('fiche : étiquettes en listes déroulantes à cocher, enregistrées à cha
   assert.deepStrictEqual(dernier(), { id: 'abc', tags: ['mijoté', 'Dessert', 'Thomas', 'Elodie'] });
   liste('cuisine').firstElementChild.click(); sh.querySelector('.et-nv').value = 'Française'; sh.querySelector('[data-act="et-cuisine"]').click(); await attendre();
   assert.deepStrictEqual(dernier(), { id: 'abc', cuisine: ['Italienne', 'Française'] });
-  assert.deepStrictEqual(etiq(), ['Hiver, Printemps', 'Française, Italienne', 'Dessert', 'Thomas, Elodie']); // dans l'ordre des listes
+  assert.deepStrictEqual(etiq(), ['2 saisons', '2 cuisines', 'Dessert', '2 personnes']); // dans l'ordre des listes
   panne = true; await choisir('saisons', 'ete'); await attendre();
-  assert.strictEqual(etiq()[0], 'Hiver, Printemps'); // refusé par le module : la case revient
+  assert.strictEqual(etiq()[0], '2 saisons'); // refusé par le module : la case revient
   assert.ok(!sh.querySelector('[data-act="recette-suppr"]') && !sh.querySelector('[data-act="etiquettes"]')); // plus de corbeille sur la fiche
 });
 
-test('fiche : bouton « Notes » à côté des tags, mémo enregistré dans `memo` (vide = supprimé)', async () => {
+test('fiche : bouton « Notes » dans la rangée de boutons, mémo enregistré dans `memo` (vide = supprimé)', async () => {
   const appels = [], plat = { ...PLAT, tags: ['mijoté'] };
   const m = monter(async (d, s, data) => { appels.push([s, JSON.parse(JSON.stringify(data || {}))]); return { response: { recettes: [plat] } }; });
   await attendre(); await attendre();
@@ -1724,4 +1724,26 @@ test('type « Pizza & tarte » : au filtre et sur la fiche, servi avec un accomp
   const source = require('fs').readFileSync('custom_components/recettes/www/recettes-card.js', 'utf8');
   assert.match(source, /const AVEC_ACC = \[[^\]]*'pizza & tarte'/);
   assert.match(source, /const TYPES = \{[^}]*'pizza & tarte': 'Pizza & tarte'/);
+});
+
+test('vidéo : doigt maintenu à droite = ×1,5, à gauche = retour ; relâché, tout revient', async () => {
+  const m = monter(async () => ({ response: { recettes: [RECETTE] } }));
+  await attendre();
+  const sh = m.carte.shadowRoot;
+  sh.querySelector('[data-act="fiche"]').click();
+  const v = sh.querySelector('.media video'), w = m.w;
+  v.pause = () => {};
+  const doigt = (cible, type) => cible.dispatchEvent(new w.MouseEvent(type, { bubbles: true, composed: true }));
+  doigt(sh.querySelector('.bande.d'), 'pointerdown');
+  assert.strictEqual(v.playbackRate, 1.5);
+  doigt(w, 'pointerup');
+  assert.strictEqual(v.playbackRate, 1);
+  v.currentTime = 10;
+  doigt(sh.querySelector('.bande.g'), 'pointerdown');
+  await new Promise((ok) => setTimeout(ok, 200));
+  doigt(w, 'pointerup');
+  const t = v.currentTime;
+  assert.ok(t < 10 && t > 9, String(t));
+  await new Promise((ok) => setTimeout(ok, 100));
+  assert.strictEqual(v.currentTime, t); // relâché : ne recule plus
 });

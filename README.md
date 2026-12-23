@@ -89,13 +89,13 @@ chez_moi: todo.chez_moi            # facultatif : liste HA « un article = un pr
 
 **Congélateur** : si `congelateur` est donné, une page « Congélateur » à côté de Planning et Recettes liste les repas congelés (« Sorti » retire l'article).
 
-**Étiquettes et suppression** : en haut à droite de la fiche, quatre listes déroulantes à cocher (saison, cuisine, type de plat, personnes ; plusieurs cuisines possibles, `cuisine` est une liste, un texte seul reste lu), chaque choix enregistré aussitôt via `recettes.modifier`. Un appui long sur une recette de la liste propose « Supprimer la recette », qui la retire de l'écran ; le module ne l'efface (`recettes.supprimer`, photo et vidéo comprises) qu'après 5 s, et « Annuler » la rend intacte.
+**Étiquettes et suppression** : en haut de la fiche, quatre listes déroulantes à cocher (saison, cuisine, type de plat, personnes ; plusieurs cuisines possibles, `cuisine` est une liste, un texte seul reste lu), chaque choix enregistré aussitôt via `recettes.modifier`. Un appui long sur une recette de la liste propose « Supprimer la recette », qui la retire de l'écran ; le module ne l'efface (`recettes.supprimer`, photo et vidéo comprises) qu'après 5 s, et « Annuler » la rend intacte.
 
 **Restes** (`recettes.proposer`) : seulement pour les plats portant l'une des étiquettes `mijoté`, `gratin`, `curry`, `soupe`, `ragoût` ou `pâtes` (viande grillée ou poêlée : non). Une cuisson qui a ses restes est proposée pour 2 × `convives`.
 
 **Congélateur** : la page « Congélateur » propose les plats du planning des 3 derniers jours (« Congeler », daté du jour du repas) et la fiche a un bouton « Congeler » ; on choisit alors combien de repas. Un créneau vide propose « Du congélateur » (`recette:<id> congele` dans l'évènement ; retirer le repas du planning le remet dans la liste).
 
-Cette semaine (si `calendrier`) → liste des recettes → fiche (vidéo en boucle sans le son) → mode cuisine (étapes, ingrédients à cocher, minuteurs HA détectés dans le texte de l'étape). À la fin d'un minuteur, la carte affiche une alerte et sonne (tant qu'elle est à l'écran ; le navigateur exige un premier toucher pour le son). Sur Kiosk Satellite, l'écran reste allumé pendant le mode cuisine.
+Cette semaine (si `calendrier`) → liste des recettes → fiche (vidéo en boucle sans le son ; doigt maintenu sur un bord : ×1,5 en avant à droite, en arrière à gauche) → mode cuisine (étapes, ingrédients à cocher, minuteurs HA détectés dans le texte de l'étape). À la fin d'un minuteur, la carte affiche une alerte et sonne (tant qu'elle est à l'écran ; le navigateur exige un premier toucher pour le son). Sur Kiosk Satellite, l'écran reste allumé pendant le mode cuisine.
 
 ## Tests
 

@@ -91,17 +91,22 @@ Règles de goût exprimées par l'utilisateur. Chaque commentaire garde la date 
 
 ## Fiche recette
 
-- **Les étiquettes (saison, cuisine, type de plat, personnes) sont en haut à droite de la fiche, en listes déroulantes du même format que la page Recettes, à cocher.**
-  Pourquoi : même geste partout ; chaque choix est enregistré aussitôt, sans fenêtre ni bouton « Enregistrer ». Les tags libres et l'origine (« Reel Instagram ») restent sous le titre.
+- **Les étiquettes (saison, cuisine, type de plat, personnes) sont en haut de la fiche, de gauche à droite sur une seule ligne, en listes déroulantes du même format que la page Recettes, à cocher.**
+  Pourquoi : même geste partout ; chaque choix est enregistré aussitôt, sans fenêtre ni bouton « Enregistrer ». Plusieurs choix dans une liste s'écrivent en compte (« 2 saisons »). Le titre tient sur 2 lignes au plus ; les tags libres et l'origine (« Reel Instagram ») sont en gris juste en dessous.
 - **Sur la fiche, les listes d'étiquettes n'écrivent pas leur nom : l'émoji et la valeur suffisent** (le nom reste pour les lecteurs d'écran).
   Pourquoi : gagner de la place.
 - **La fiche s'ouvre sur les parts de la recette (« recette pour X »), pas sur le nombre de convives.**
   Pourquoi : les quantités affichées sont celles écrites par la recette ; − et + les adaptent.
   Le planning et les courses suivent aussi ces parts, même au-dessus des 3 convives : les restes servent aux autres jours.
-- **Un bouton « Notes » est à côté des tags gris, sous le titre ; il ouvre une fenêtre avec un champ libre, enregistré tout seul (en quittant le champ ou en fermant).**
+- **Sous le texte gris, une ligne de boutons « Notes, Courses, Planning, Congeler » (34 px de haut). « Notes » ouvre une fenêtre avec un champ libre, enregistré tout seul (en quittant le champ ou en fermant).**
   Pourquoi : garder un mémo par recette (« cuire 5 min de moins ») pour la prochaine fois, sans bouton « Enregistrer ». Sous le champ, le commentaire écrit à l'extraction (`notes`) est en gris, non modifiable ; la note perso est dans `memo`. Un point de couleur sur le bouton signale une note perso seulement. <!-- 2026-12-22 : « une partie grisé non modifiable en bas […] le commentaire a l'extraction ne compte pas » --> <!-- 2026-12-22 : « ajouter un bouton "notes" pour des memos et notes sur une recette qui s'enregistre » -->
 - **Pas de corbeille sur la fiche : un appui long sur une recette de la liste propose « Supprimer la recette », avec « Annuler » pendant 5 s.**
   Pourquoi : la recette n'est effacée du module (photo et vidéo comprises) qu'à la fin des 5 s ; avant, rien n'est perdu.
+
+- **Les ingrédients restent sur 2 colonnes et défilent au doigt ; « Commencer à cuisiner » est un grand bouton sur toute la largeur, tout en bas.**
+  <!-- 2026-12-23 : « les tags en haut […] tiennent sur 1 ligne […] le gros titre tient sur 2 lignes maximum […] créer une nouvelle ligne pour les boutons […] grand bouton large tout en bas » -->
+- **Vidéo : doigt maintenu sur une bande étroite au bord droit = avance ×1,5, au bord gauche = retour ×1,5 ; relâché, la lecture reprend comme avant.**
+  <!-- 2026-12-23 : « comme pour les réseaux sociaux » -->
 
 ## Libellés
 
