@@ -1747,3 +1747,44 @@ test('vidéo : doigt maintenu à droite = ×1,5, à gauche = retour ; relâché,
   await new Promise((ok) => setTimeout(ok, 100));
   assert.strictEqual(v.currentTime, t); // relâché : ne recule plus
 });
+
+test('fiche : remonter dans les ingrédients ou tenir un bord de la vidéo ne ferme pas la fiche', async () => {
+  const m = monter(async () => ({ response: { recettes: [RECETTE] } }));
+  await attendre();
+  const sh = m.carte.shadowRoot, W = m.w;
+  sh.querySelector('[data-act="fiche"]').click();
+  const tirer = (cible) => {
+    for (const [type, y, ms] of [['touchstart', 100, 0], ['touchmove', 400, 300]]) {
+      const e = new W.Event(type, { bubbles: true, composed: true, cancelable: true }), p = [{ clientX: 600, clientY: y }];
+      Object.defineProperties(e, { touches: { value: p }, changedTouches: { value: p }, timeStamp: { value: ms } }); cible.dispatchEvent(e);
+    }
+    return sh.querySelector('.ecran').style.transform;
+  };
+  sh.querySelector('.ing-defil').scrollTop = 40;
+  assert.strictEqual(tirer(sh.querySelector('.ingr li')), '');
+  assert.strictEqual(tirer(sh.querySelector('.bande.d')), '');
+});
+
+test('vidéo : toucher bref sur un bord = lecture/pause ; onglet changé doigt posé = la vidéo reste arrêtée', async () => {
+  const m = monter(async () => ({ response: { recettes: [RECETTE] } }));
+  await attendre();
+  const sh = m.carte.shadowRoot, w = m.w;
+  sh.querySelector('[data-act="fiche"]').click();
+  const v = sh.querySelector('.media video');
+  let enPause = false;
+  Object.defineProperty(v, 'paused', { get: () => enPause });
+  v.play = () => { enPause = false; return Promise.resolve(); };
+  v.pause = () => { enPause = true; };
+  const doigt = (cible, type) => cible.dispatchEvent(new w.MouseEvent(type, { bubbles: true, composed: true }));
+  const bref = () => { doigt(sh.querySelector('.bande.d'), 'pointerdown'); doigt(w, 'pointerup'); };
+  bref(); assert.strictEqual(enPause, true);
+  bref(); assert.strictEqual(enPause, false);
+  sh.querySelector('[data-act="cuisiner"]').click();
+  sh.querySelector('[data-o="video"]').click();
+  doigt(sh.querySelector('.vid .bande.d'), 'pointerdown');
+  await new Promise((ok) => setTimeout(ok, 300));
+  sh.querySelector('[data-o="ingredients"]').click();
+  doigt(w, 'pointerup');
+  assert.strictEqual(enPause, true);
+  assert.strictEqual(v.playbackRate, 1);
+});

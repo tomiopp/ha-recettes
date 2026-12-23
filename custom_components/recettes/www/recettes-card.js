@@ -222,7 +222,7 @@ button{transition:transform 160ms cubic-bezier(.23,1,.32,1)}button:active{transf
 button:focus-visible{outline:3px solid #0A84FF;outline-offset:2px}
 .pastille{height:44px;padding:0 16px;border-radius:22px;display:inline-flex;align-items:center;gap:8px;background:rgba(255,255,255,.72);-webkit-backdrop-filter:blur(20px);backdrop-filter:blur(20px);font-weight:600;font-size:15px}
 .rond{width:44px;height:44px;padding:0;justify-content:center}
-.etiq{position:relative;z-index:3;align-items:center;display:flex;gap:8px;min-width:0}.etiq .deroule{min-width:0}.etiq .deroule>button{max-width:100%}.etiq .deroule>button b{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.etiq .pastille{padding:0 12px;gap:6px}.etiq .deroule>button .ic{width:24px;font-size:19px}.etiq .deroule>button .ic img{width:26px;height:26px}.etiq .filtres{left:0;right:auto;transform-origin:top left;max-height:480px;overflow-y:auto}.etiq .libre{padding:4px;gap:6px}.etiq .libre input{width:140px;height:44px}.etiq .deroule:last-child .filtres{left:auto;right:0;transform-origin:top right}.coche{width:22px;height:22px;flex:none;border-radius:7px;box-shadow:inset 0 0 0 2px rgba(29,33,39,.35);display:inline-flex;align-items:center;justify-content:center;font-size:15px}[aria-pressed="true"]>.coche{background:var(--t);box-shadow:none;color:#fff}
+.etiq{position:relative;z-index:3;align-items:center;display:flex;gap:8px;min-width:0}.etiq .deroule{min-width:0}.etiq .deroule[data-g=saisons],.etiq .deroule[data-g=pers]{flex:none}.etiq .deroule>button{max-width:100%}.etiq .deroule>button b{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.etiq .pastille{padding:0 12px;gap:6px}.etiq .deroule>button .ic{width:24px;font-size:19px}.etiq .deroule>button .ic img{width:26px;height:26px}.etiq .filtres{left:0;right:auto;transform-origin:top left;max-height:480px;overflow-y:auto}.etiq .libre{padding:4px;gap:6px}.etiq .libre input{width:140px;height:44px}.etiq .deroule:nth-child(n+3) .filtres{left:auto;right:0;transform-origin:top right}.coche{width:22px;height:22px;flex:none;border-radius:7px;box-shadow:inset 0 0 0 2px rgba(29,33,39,.35);display:inline-flex;align-items:center;justify-content:center;font-size:15px}[aria-pressed="true"]>.coche{background:var(--t);box-shadow:none;color:#fff}
 h1{margin:0;font-size:46px;line-height:1.05;font-weight:800;letter-spacing:-.02em}
 .centre{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;font-size:18px;color:var(--t2);text-align:center;padding:40px}
 /* liste */
@@ -391,7 +391,7 @@ h1{margin:0;font-size:46px;line-height:1.05;font-weight:800;letter-spacing:-.02e
 .saisie{display:flex;gap:8px}.saisie input{flex:1;min-width:0;height:48px;border-radius:24px;border:1px solid rgba(0,0,0,.14);padding:0 18px;font:inherit;font-size:16px;color:var(--t);background:#fff;outline:none}.saisie input:focus{box-shadow:inset 0 0 0 2px var(--acc)}.envoi{width:48px;height:48px;flex:none;border:0;border-radius:50%;display:flex;align-items:center;justify-content:center;background:var(--t);color:#fff}
 @media (prefers-reduced-motion:reduce){.attend i{animation:none;opacity:.7}}
 .pied{display:flex;align-items:center;gap:12px}.pied .go{flex:none;padding:0 28px}.pied .info{flex:1;font-size:15px;color:var(--t2)}
-.cases,.ingr ul,.liste,.texte,.jours{scrollbar-width:none}.cases::-webkit-scrollbar,.ingr ul::-webkit-scrollbar,.liste::-webkit-scrollbar,.texte::-webkit-scrollbar{display:none}
+.cases,.ing-defil,.liste,.texte,.jours{scrollbar-width:none}.cases::-webkit-scrollbar,.ing-defil::-webkit-scrollbar,.liste::-webkit-scrollbar,.texte::-webkit-scrollbar{display:none}
 /* Verre façon Apple. Le flou est réservé à ce qui flotte (boutons, menus, fenêtres, panneaux) : les tuiles et les cases,
    nombreuses, ne sont que translucides, et rien de flou n'est posé sur du flou (tablette). */
 .page{--verre:rgba(255,255,255,.48);--verre-fort:rgba(255,255,255,.68);--flou:blur(24px) saturate(1.8);--bord:inset 0 1px 0 rgba(255,255,255,.95),inset 0 0 0 1px rgba(255,255,255,.55);--ombre:0 8px 24px rgba(31,38,68,.12)}
@@ -672,10 +672,10 @@ class RecettesCard extends HTMLElement {
     for (const t of ['touchmove', 'touchend']) this._page.addEventListener(t, (e) => { if ((this._port && this._port.actif) || (this._tab && this._tab.actif)) { if (e.cancelable) e.preventDefault(); e.stopPropagation(); } }, { passive: false });
     // Fiche recette : la page suit le doigt vers le bas ; assez loin ou d'un coup sec elle se ferme, sinon elle revient.
     this._page.addEventListener('touchstart', (e) => {
-      const t = e.touches[0], liste = e.target.closest && e.target.closest('.ingr ul');
+      const t = e.touches[0], liste = e.target.closest && e.target.closest('.ing-defil');
       if (this._bas && this._bas.el && e.touches.length > 1) return; // geste commencé : les autres doigts sont ignorés
       this._revenir(); // un second doigt avant le geste l'annule
-      this._bas = this._vue === 'fiche' && e.touches.length === 1 && !this._tiroir && !this._calque.firstChild && !(liste && liste.scrollTop > 0) && !e.target.closest('.deroule, .dock, .barre') ? { id: t.identifier, x: t.clientX, y: t.clientY, dy: 0, v: 0, t: e.timeStamp, el: null } : null;
+      this._bas = this._vue === 'fiche' && e.touches.length === 1 && !this._tiroir && !this._calque.firstChild && !(liste && liste.scrollTop > 0) && !e.target.closest('.deroule, .dock, .barre, .bande') ? { id: t.identifier, x: t.clientX, y: t.clientY, dy: 0, v: 0, t: e.timeStamp, el: null } : null;
     }, { passive: true });
     this._page.addEventListener('touchmove', (e) => {
       const g = this._bas, t = g && [...e.touches].find((x) => x.identifier === g.id); if (!t) return;
@@ -1749,11 +1749,17 @@ class RecettesCard extends HTMLElement {
     const avance = b.dataset.sens === '1', enPause = v.paused, vitesse = v.playbackRate;
     const jouer = () => { const p = v.play(); if (p && p.catch) p.catch(() => {}); };
     let image, avant = performance.now();
+    const debut = avant;
     const lacher = (ev) => {
       if (ev && ev.pointerId !== e.pointerId) return;
       cancelAnimationFrame(image); this._maintien = false; b.classList.remove('on');
       window.removeEventListener('pointerup', lacher); window.removeEventListener('pointercancel', lacher);
-      v.playbackRate = vitesse; if (enPause || !b.isConnected) v.pause(); else jouer();
+      v.playbackRate = vitesse;
+      // Page ou onglet changé doigt posé : le nouvel écran a déjà réglé la lecture.
+      if (!b.isConnected || (this._vue === 'cuisine' && this._s.onglet !== 'video')) return;
+      const bref = ev && ev.type === 'pointerup' && performance.now() - debut < 250; // toucher bref : lecture/pause, comme ailleurs sur la vidéo
+      if (bref ? !enPause : enPause) v.pause(); else jouer();
+      this._majCommandes();
     };
     // Les navigateurs ne lisent pas à l'envers : le retour se fait par petits sauts, un à la fois.
     const suivre = () => {
