@@ -109,7 +109,8 @@ test('mode cuisine : étapes, bouton minuteur, état gardé', async () => {
   sh.querySelector('[data-act="suiv"]').click();
   const bouton = sh.querySelector('[data-act="minuteur"]');
   assert.match(bouton.textContent, /4 h/);
-  bouton.click(); bouton.click(); // deux touchers rapides
+  bouton.click(); bouton.click(); // double toucher : un seul minuteur
+  m.carte._lancerMinuteur(60, 'Minuteur'); // un autre lancement aussitôt ne reprend pas le même
   await attendre();
   const lances = appels.filter((a) => a[0] === 'timer').map((a) => a[2].entity_id);
   assert.deepStrictEqual(lances, ['timer.minuteur_recette_1', 'timer.minuteur_recette_2']);
@@ -1833,4 +1834,49 @@ test('repas du planning : remise au congélateur refusée puis « Annuler » : l
 // Un fondu qui reste accroché à l'écran enferme le flou des listes (étiquettes presque transparentes au retour de cuisine).
 test('fiche : le fondu d\'entrée d\'un écran ne reste pas accroché une fois fini', () => {
   assert.match(CODE, /\.ecran\{[^}]*animation:entree [^;}]* backwards\}/);
+});
+
+test('minuteur : toucher « Lancer » deux fois n\'en démarre qu\'un ; après un échec on peut réessayer', async () => {
+  const lances = []; let refuse = false;
+  const states = { 'timer.minuteur_recette_1': { state: 'idle', attributes: {} }, 'timer.minuteur_recette_2': { state: 'idle', attributes: {} } };
+  const m = monter(async (d, s, data) => { if (s === 'start') { if (refuse) throw new Error('refus'); lances.push(data.entity_id); } return { response: { recettes: [RECETTE] } }; }, {}, { states });
+  await attendre();
+  const sh = m.carte.shadowRoot;
+  sh.querySelector('[data-act="fiche"]').click(); sh.querySelector('[data-act="cuisiner"]').click(); sh.querySelector('[data-act="suiv"]').click();
+  const bouton = () => sh.querySelector('[data-act="minuteur"]');
+  refuse = true; bouton().click(); await attendre(); await attendre();
+  refuse = false; bouton().click(); bouton().click(); await attendre(); await attendre();
+  assert.strictEqual(lances.length, 1);
+});
+
+test('minuteur : relancé depuis un autre appareil, le nom écrit dans HA l\'emporte sur l\'ancien', async () => {
+  const champ = 'input_text.nom_minuteur_recette_1', id = 'timer.minuteur_recette_1';
+  const states = { [id]: { state: 'idle', attributes: {} }, [champ]: { state: '', attributes: {} } };
+  const m = monter(async (d, s, data) => { if (s === 'set_value') states[champ] = { state: data.value, attributes: {} }; return { response: { recettes: [] } }; }, {}, { states });
+  await attendre();
+  m.carte._r = PLAT; m.carte._s = { etape: 0 };
+  await m.carte._lancerMinuteur(60);
+  assert.strictEqual(m.carte._nomMinuteur(id), 'Bœuf carottes étape 1');
+  states[champ] = { state: 'Riz', attributes: {} };
+  assert.strictEqual(m.carte._nomMinuteur(id), 'Riz');
+});
+
+test('vidéo remplacée : la fiche lit la nouvelle sans recharger la page', async () => {
+  let video = '/local/recettes/aaaaaaaaaaaaaaaa.mp4';
+  const m = monter(async () => ({ response: { recettes: [{ ...RECETTE, video }] } }));
+  await attendre();
+  const sh = m.carte.shadowRoot, lue = () => sh.querySelector('.media video').getAttribute('src');
+  sh.querySelector('[data-act="fiche"]').click(); assert.strictEqual(lue(), video);
+  video = '/local/recettes/bbbbbbbbbbbbbbbb.mp4';
+  await m.carte._lire(); m.carte._fiche(m.carte._recettes[0]);
+  assert.strictEqual(lue(), video);
+});
+
+test('dureeEtape : « 1 à 2 h » donne la borne haute, « à 19h » reste une heure de la journée', () => {
+  const { w } = monter(async () => ({ response: { recettes: [] } }));
+  const d = w.__recettes.dureeEtape;
+  assert.strictEqual(d('Mariner pendant 1 à 2 h.'), 7200);
+  assert.strictEqual(d('Laisser mijoter 2 à 3 heures.'), 10800);
+  assert.strictEqual(d('Servir à 19h.'), null);
+  assert.strictEqual(d('Servir vers 20 h 30.'), null);
 });

@@ -158,8 +158,8 @@ const CLE_SESSION = 'recettes-cuisine';
 
 // Durée la plus longue citée dans une étape (« 4 heures », « 4 h 30 », « 20 min », « 30 secondes ») -> secondes, ou null.
 function dureeEtape(texte) {
-  // « à 20h » / « vers 19 h » = une heure de la journée, pas une durée ; « 1 h 2 carottes » : le 2 n'est pas des minutes.
-  const re = /(?<!(?:^|\s)(?:à|vers)\s+)(\d+(?:[.,]\d+)?)\s*(?:heures?|h)(?![a-zà-ÿ])(?:\s*(\d{1,2})(?=\s*(?:minutes?|min|mn)(?![a-zà-ÿ])|\s*[.,;:!)]|\s*$|\s+(?:et|puis|au|à|en|de|sans)(?![a-zà-ÿ]))(?:\s*(?:minutes?|min|mn)(?![a-zà-ÿ]))?)?|(\d+)\s*(?:minutes?|min|mn)(?![a-zà-ÿ])|(\d+)\s*(?:secondes?|sec)(?![a-zà-ÿ])/gi;
+  // « à 20h » / « vers 19 h » = une heure de la journée, pas une durée (« 1 à 2 h » en est une) ; « 1 h 2 carottes » : le 2 n'est pas des minutes.
+  const re = /(?<!(?<!\d)(?:^|\s)(?:à|vers)\s+)(?<!\d)(?<!\d[.,])(\d+(?:[.,]\d+)?)\s*(?:heures?|h)(?![a-zà-ÿ])(?:\s*(\d{1,2})(?=\s*(?:minutes?|min|mn)(?![a-zà-ÿ])|\s*[.,;:!)]|\s*$|\s+(?:et|puis|au|à|en|de|sans)(?![a-zà-ÿ]))(?:\s*(?:minutes?|min|mn)(?![a-zà-ÿ]))?)?|(\d+)\s*(?:minutes?|min|mn)(?![a-zà-ÿ])|(\d+)\s*(?:secondes?|sec)(?![a-zà-ÿ])/gi;
   let max = null, m;
   while ((m = re.exec(String(texte || '')))) {
     const s = m[1] !== undefined ? parseFloat(m[1].replace(',', '.')) * 3600 + (m[2] ? +m[2] * 60 : 0)
@@ -1710,7 +1710,7 @@ class RecettesCard extends HTMLElement {
   // Un seul lecteur par recette, déplacé entre fiche et mode cuisine : son et position conservés.
   _monterVideo(r) {
     const place = this._root.querySelector('.emplacement-video'); if (!place) return null;
-    if (!this._lecteur || this._lecteur.dataset.id !== r.id) {
+    if (!this._lecteur || this._lecteur.dataset.id !== r.id || this._lecteur.getAttribute('src') !== r.video) { // vidéo remplacée : nouveau lecteur
       if (this._lecteur) { this._lecteur.pause(); this._lecteur.removeAttribute('src'); this._lecteur.load(); } // libère le décodeur
       const v = document.createElement('video');
       Object.assign(v, { muted: true, loop: true, playsInline: true, autoplay: true, preload: 'auto', src: r.video }); // muted en propriété : l'attribut seul ne suffit pas partout
@@ -2107,17 +2107,21 @@ class RecettesCard extends HTMLElement {
   }
 
   async _lancerMinuteur(sec, nom) {
+    const titre = nom || `${this._r.nom} étape ${this._s.etape + 1}`, meme = `${sec}|${titre}`;
+    if (this._dernier && this._dernier.meme === meme && Date.now() - this._dernier.a < 1000) return; // double toucher : un seul minuteur
     const libre = this._libre();
     if (!libre) return this._message('Les 3 minuteurs sont déjà utilisés.');
     this._reserves.add(libre); // deux touchers rapides ne doivent pas prendre le même minuteur
-    const titre = nom || `${this._r.nom} étape ${this._s.etape + 1}`, champ = this._champNom(libre);
-    this._libelles[libre] = titre;
+    this._dernier = { meme, a: Date.now() };
+    const champ = this._champNom(libre);
+    delete this._libelles[libre];
     // avant le départ, pour que l'automatisation de fin le trouve ; vide sans recette
-    if (champ && this._hass.states[champ]) await this._hass.callService('input_text', 'set_value', { entity_id: champ, value: nom ? '' : titre.slice(0, 100) }).catch(() => {});
+    const ecrit = !!champ && !!this._hass.states[champ] && await this._hass.callService('input_text', 'set_value', { entity_id: champ, value: nom ? '' : titre.slice(0, 100) }).then(() => true, () => false);
+    if (!ecrit) this._libelles[libre] = titre;
     const alexa = this._choixAlexa(libre); // nouveau minuteur : le choix précédent ne compte plus
     if (alexa) await this._hass.callService('input_boolean', 'turn_off', { entity_id: alexa }).catch(() => {});
     try { await this._hass.callService('timer', 'start', { entity_id: libre, duration: dureeHA(sec) }); }
-    catch (e) { this._reserves.delete(libre); this._message('Minuteur non lancé.'); }
+    catch (e) { this._reserves.delete(libre); this._dernier = null; this._message('Minuteur non lancé.'); }
   }
 
   _message(txt) {
