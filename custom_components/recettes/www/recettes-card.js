@@ -213,7 +213,7 @@ const CSS = `
 .voile{position:absolute;inset:0;background:rgba(246,247,249,.62)}
 .page.soir .voile{background:rgba(232,234,238,.74)}
 .ecran.part{z-index:3;pointer-events:none;overflow:hidden;background:#eef0f2;border-radius:28px;box-shadow:0 20px 60px rgba(31,38,68,.22)}
-.ecran{position:absolute;inset:0;animation:entree .2s cubic-bezier(.23,1,.32,1) both}
+.ecran{position:absolute;inset:0;animation:entree .2s cubic-bezier(.23,1,.32,1) backwards}
 @keyframes entree{from{opacity:0}to{opacity:1}}
 .verre{position:relative;background:rgba(255,255,255,.55);-webkit-backdrop-filter:blur(24px) saturate(1.4);backdrop-filter:blur(24px) saturate(1.4);border-radius:20px}
 .verre::before{content:'';position:absolute;inset:0;border-radius:inherit;pointer-events:none;padding:1px;background:linear-gradient(135deg,rgba(255,255,255,.95),rgba(255,255,255,0) 38%);-webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask-composite:exclude}

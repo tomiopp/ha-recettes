@@ -1829,3 +1829,8 @@ test('repas du planning : remise au congélateur refusée puis « Annuler » : l
   await a.remettre(tous);
   assert.deepStrictEqual(retires, []);
 });
+
+// Un fondu qui reste accroché à l'écran enferme le flou des listes (étiquettes presque transparentes au retour de cuisine).
+test('fiche : le fondu d\'entrée d\'un écran ne reste pas accroché une fois fini', () => {
+  assert.match(CODE, /\.ecran\{[^}]*animation:entree [^;}]* backwards\}/);
+});
