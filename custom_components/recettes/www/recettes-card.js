@@ -350,7 +350,7 @@ h1{margin:0;font-size:46px;line-height:1.05;font-weight:800;letter-spacing:-.02e
 .jours{flex:1;min-height:0;display:flex;flex-direction:column;overflow-y:auto;margin:-12px -24px -32px;padding:12px 24px 32px}
 .autres{flex:1 0 auto;display:grid;grid-template-columns:repeat(7,minmax(0,1fr));grid-template-rows:auto minmax(180px,1fr) minmax(180px,1fr);column-gap:10px}
 .jour{display:grid;grid-row:span 3;grid-template-rows:subgrid;row-gap:8px;padding:10px}
-.fleches{display:flex;align-items:center;gap:8px;margin-top:8px}.fleches .compte{margin:0;min-width:0;flex:0 1 220px;text-align:center;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.tete>div:first-child{flex:1 1 0;min-width:190px}.tete>:last-child{flex:0 1 auto;min-width:0}.outils>*{flex:none}.outils>.cherche{flex:0 1 300px;min-width:90px}.fleches .pastille{width:44px;padding:0;justify-content:center}.fleches .vider{width:auto;padding:0 14px;margin-left:4px}.annulation .reste{display:inline-block;min-width:1ch;margin-left:6px;opacity:.55;font-variant-numeric:tabular-nums}.pastille:disabled{opacity:.35}
+.fleches{display:flex;align-items:center;gap:8px;margin-top:8px}.fleches .compte{margin:0;min-width:0;flex:0 1 220px;text-align:center;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.tete>div:first-child{flex:1 1 0;min-width:190px}.tete>:last-child{flex:0 1 auto;min-width:0}.outils>*{flex:none}.outils>.cherche{flex:0 1 300px;min-width:90px}.fleches .pastille{width:44px;padding:0;justify-content:center}.fleches .vider{width:auto;padding:0 14px;margin-left:4px}.pastille[hidden]{display:none}.annulation .reste{display:inline-block;min-width:1ch;margin-left:6px;opacity:.55;font-variant-numeric:tabular-nums}.pastille:disabled{opacity:.35}
 .jour.passe{opacity:.55}.jour.auj{outline:2px solid rgba(214,120,0,.55);outline-offset:-2px}.auj .nomjour b{color:#8a4f00}.auj .nomjour span::before{content:"Aujourd'hui";display:block;font-weight:700;color:#8a4f00}
 .nomjour{display:flex;flex-direction:column;align-items:center;text-align:center;padding:6px 0 2px}.nomjour b{font-size:19px}.nomjour span{font-size:16px;color:var(--t3)}
 .creneau{position:relative;min-height:0;border-radius:16px;display:flex;flex-direction:column;align-items:stretch;background:rgba(255,255,255,.7);overflow:hidden}
@@ -474,15 +474,17 @@ const decrire = ({ recette, restes, acc, parts, congele, gele }) => {
 // Lit et écrit les repas ; ne dessine rien. `liste` est la copie affichée, modifiée avant l'écriture quand l'écran ne doit pas attendre ; `occupe` bloque le double toucher.
 class PlanningRepas {
   constructor({ hass, config, lundi, avertir }) {
-    Object.assign(this, { _ha: hass, _cfg: config, _lundi: lundi, _avertir: avertir, liste: [], occupe: false });
+    Object.assign(this, { _ha: hass, _cfg: config, _lundi: lundi, _avertir: avertir, liste: [], occupe: false, _tour: 0 });
   }
 
   async charger(lundi) {
     const auj = new Date(); auj.setHours(0, 0, 0, 0); const l = lundi || this._lundi() || auj; // la semaine affichée et aujourd'hui
     const d = new Date(Math.min(auj, l)); d.setDate(d.getDate() - 3); // 3 jours avant : pour proposer les restes
     const f = new Date(Math.max(auj, l)); f.setDate(f.getDate() + 7 + 28); // 4 semaines de plus : les flèches s'affichent sans attendre le réseau
-    this.fin = f;
+    this.debut = d; this.fin = f;
+    const tour = ++this._tour;
     const evs = await this._ha().callApi('GET', `calendars/${this._cfg().calendrier}?start=${encodeURIComponent(d.toISOString())}&end=${encodeURIComponent(f.toISOString())}`);
+    if (tour !== this._tour) return; // une lecture plus récente est partie (flèches touchées vite) : elle seule compte
     this.liste = (evs || []).filter((e) => e.start && e.start.dateTime).map((e) => { // une journée entière n'est pas un repas
       const debut = new Date(e.start.dateTime);
       return { uid: e.uid, rid: e.recurrence_id || null, cle: `${e.uid}|${e.recurrence_id || ''}`, jour: cleJour(debut), creneau: debut.getHours() < 16 ? 'midi' : 'soir', titre: e.summary || '', ...lireDescription(e.description), desc: e.description || '' };
@@ -1340,17 +1342,16 @@ class RecettesCard extends HTMLElement {
   _majEntete() {
     const r = this._root, ecart = Math.round((this._lundi - lundiDe(new Date())) / 604800000);
     const t = r.querySelector('.t-sem'), p = r.querySelector('.p-sem'), pr = r.querySelector('[data-act="sem-prec"]');
-    if (t) t.textContent = ecart === 0 ? 'Cette semaine' : ecart === 1 ? 'Semaine prochaine' : `Semaine du ${this._lundi.getDate()}`;
+    if (t) t.textContent = ecart === 0 ? 'Cette semaine' : ecart === 1 ? 'Semaine prochaine' : ecart === -1 ? 'Semaine dernière' : `Semaine du ${this._lundi.getDate()}`;
     if (p) p.textContent = plage(this._lundi);
-    if (pr) pr.disabled = ecart <= 0; // pas de retour avant la semaine en cours
+    r.querySelectorAll('[data-act="vider-semaine"],[data-act="courses-semaine"]').forEach((b) => { b.hidden = ecart < 0; }); // semaine passée : rien à vider ni à acheter
   }
 
   _changerSemaine(delta) {
     const l = new Date(this._lundi); l.setDate(l.getDate() + 7 * delta);
-    if (l < lundiDe(new Date())) return;
     this._lundi = l; this._majEntete();
     const fin = new Date(l); fin.setDate(fin.getDate() + 7);
-    const chargee = this._agenda.fin && fin <= this._agenda.fin; // déjà en mémoire : affichée tout de suite, relue ensuite
+    const chargee = this._agenda.fin && fin <= this._agenda.fin && (l >= lundiDe(new Date()) || l >= this._agenda.debut); // déjà en mémoire : affichée tout de suite, relue ensuite
     const arrivee = () => this._apparaitre('.jour', `translateX(${delta > 0 ? 40 : -40}px)`);
     if (chargee) { this._majSemaine(); arrivee(); }
     this._chargerSemaine().then(() => { this._majSemaine(); if (!chargee) arrivee(); }, () => { if (!chargee) this._message('Planning indisponible.'); });
@@ -1360,20 +1361,22 @@ class RecettesCard extends HTMLElement {
     const z = this._root.querySelector('.jours'); if (!z || this._vue !== 'semaine') return;
     if (this._port && this._port.actif) { this._port.maj = true; return; } // pas de reconstruction sous le doigt
     this._majEntete();
-    const auj = cleJour(new Date());
-    const html = `<div class="autres">${joursDe(this._lundi).map((d) => { const k = cleJour(d); return `<div class="jour verre${k === auj ? ' auj' : ''}${k < auj ? ' passe' : ''}" data-jour="${k}"${k === auj ? ' aria-current="date"' : ''}><div class="nomjour"><b>${majuscule(i18nJour(d))}</b><span>${d.getDate()} ${MOIS[d.getMonth()]}</span></div>${this._creneau(k, 'midi')}${this._creneau(k, 'soir')}</div>`; }).join('')}</div>`;
+    const auj = cleJour(new Date()), semaine = cleJour(lundiDe(new Date())); // une semaine passée entière reste lisible : seuls les jours passés de celle-ci sont estompés
+    const html = `<div class="autres">${joursDe(this._lundi).map((d) => { const k = cleJour(d); return `<div class="jour verre${k === auj ? ' auj' : ''}${k < auj && k >= semaine ? ' passe' : ''}" data-jour="${k}"${k === auj ? ' aria-current="date"' : ''}><div class="nomjour"><b>${majuscule(i18nJour(d))}</b><span>${d.getDate()} ${MOIS[d.getMonth()]}</span></div>${this._creneau(k, 'midi')}${this._creneau(k, 'soir')}</div>`; }).join('')}</div>`;
     if (z._html !== html) { z._html = html; z.innerHTML = html; }
   }
 
   _creneau(jour, cr) {
     const e = this._agenda.plat(jour, cr), lib = CRENEAUX[cr][2];
+    const lecture = jour < cleJour(lundiDe(new Date())); // semaine passée : on consulte, on ne modifie pas
+    if (!e && lecture) return `<div class="creneau ajout"><span class="lib">${lib}</span><span class="plus">—</span></div>`;
     if (!e) return `<button class="creneau ajout" data-act="choisir" data-jour="${jour}" data-cr="${cr}" aria-label="Ajouter un repas : ${lib}"><span class="lib">${lib}</span><span class="plus">+ Ajouter</span></button>`;
     const r = e.recette && this._recettes.find((x) => x.id === e.recette);
-    const accs = this._agenda.accs(jour, cr), plus = AVEC_ACC.includes(typeDe(r)) && accs.length < ACC_MAX;
-    const cotes = accs.map((a) => `<div class="acc"><span>+ ${esc(a.titre)}</span><button data-act="retirer" data-cle="${esc(a.cle)}" aria-label="Retirer l'accompagnement ${esc(a.titre)}">${svg(I.fermer, 14, 2.6)}</button></div>`).join('')
+    const accs = this._agenda.accs(jour, cr), plus = !lecture && AVEC_ACC.includes(typeDe(r)) && accs.length < ACC_MAX;
+    const cotes = accs.map((a) => `<div class="acc"><span>+ ${esc(a.titre)}</span>${lecture ? '' : `<button data-act="retirer" data-cle="${esc(a.cle)}" aria-label="Retirer l'accompagnement ${esc(a.titre)}">${svg(I.fermer, 14, 2.6)}</button>`}</div>`).join('')
       + (plus ? `<button class="acc-plus" data-act="acc" data-jour="${jour}" data-cr="${cr}">+ Accompagnement</button>` : '');
     return `<div class="creneau" data-jour="${jour}" data-cr="${cr}" data-cle="${esc(e.cle)}"><button class="plat${r && r.photo ? '' : ' sans'}" ${r ? `data-act="fiche" data-id="${esc(r.id)}"${e.parts ? ` data-parts="${e.parts}"` : ''}` : 'disabled'}>${r && r.photo ? `<span class="vign" style="background-image:url('${r.photo}')"></span>` : ''}<span class="txt"><span class="lib">${lib}</span><span class="nom">${esc(e.titre)}</span></span></button>`
-      + `<button class="retirer" data-act="retirer" data-cle="${esc(e.cle)}" aria-label="Retirer ${lib} : ${esc(e.titre)}">${svg(I.fermer, 18, 2.4)}</button>${cotes}</div>`;
+      + `${lecture ? '' : `<button class="retirer" data-act="retirer" data-cle="${esc(e.cle)}" aria-label="Retirer ${lib} : ${esc(e.titre)}">${svg(I.fermer, 18, 2.4)}</button>`}${cotes}</div>`;
   }
 
   _choisirAcc(jour, cr) {
@@ -1402,7 +1405,7 @@ class RecettesCard extends HTMLElement {
   // ---- Déplacer un repas : appui long, glisser, lâcher sur une autre case (occupée : les deux s'échangent) ----
   _appui(e) {
     if (this._tiroir || this._vue !== 'semaine' || this._port || this._agenda.occupe || e.button) return;
-    const c = e.target.closest('.creneau'); if (!c || !c.dataset.cle || e.target.closest('.retirer, .acc, .acc-plus')) return;
+    const c = e.target.closest('.creneau'); if (!c || !c.dataset.cle || !c.querySelector('.retirer') || e.target.closest('.retirer, .acc, .acc-plus')) return; // sans croix (semaine passée) : pas de déplacement
     const p = this._port = { c, id: e.pointerId, x: e.clientX, y: e.clientY, actif: false, cible: null };
     p.t = setTimeout(() => {
       p.actif = true; c.classList.add('porte'); c.closest('.jour').style.zIndex = 5;

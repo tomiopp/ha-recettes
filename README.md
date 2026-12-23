@@ -95,6 +95,8 @@ chez_moi: todo.chez_moi            # facultatif : liste HA « un article = un pr
 
 **Congélateur** : la page « Congélateur » propose les plats du planning des 3 derniers jours (« Congeler », daté du jour du repas) et la fiche a un bouton « Congeler » ; on choisit alors combien de repas. Un créneau vide propose « Du congélateur » (`recette:<id> congele` dans l'évènement ; retirer le repas du planning le remet dans la liste). La même page accepte des **produits bruts** (saucisses, légumes surgelés) : on tape le nom, les noms d’ingrédients des recettes sont proposés, et chaque produit indique les recettes qui l’emploient. Ils sont décochés dans les courses (nom exact, « au congélateur ») et « Remplir la semaine » préfère les recettes qui les emploient. Sans quantité : « Sorti » quand il n’y en a plus.
 
+Les flèches du planning remontent aux semaines passées, en consultation seulement.
+
 Cette semaine (si `calendrier`) → liste des recettes → fiche (vidéo en boucle sans le son ; doigt maintenu sur un bord : ×1,5 en avant à droite, en arrière à gauche) → mode cuisine (étapes, ingrédients à cocher, minuteurs HA détectés dans le texte de l'étape). À la fin d'un minuteur, la carte affiche une alerte et sonne (tant qu'elle est à l'écran ; le navigateur exige un premier toucher pour le son). Sur Kiosk Satellite, l'écran reste allumé pendant le mode cuisine.
 
 ## Tests

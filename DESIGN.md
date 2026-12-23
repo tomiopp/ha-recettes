@@ -73,6 +73,9 @@ Règles de goût exprimées par l'utilisateur. Chaque commentaire garde la date 
   Pourquoi (supposé) : on voit ce qu'elles commandent.
   <!-- 2026-12-17 : « les afficher plutot a gauche et droite des dates de la semaines » -->
 
+- **Les semaines passées se consultent sans rien modifier : ni ajout, ni retrait, ni déplacement, ni « Vider » ou « Courses » ; les recettes s’ouvrent.**
+  Pourquoi : c’est l’historique de ce qui a été mangé. <!-- 2026-12-23 : « possible de revenir en arriere pour voir les semaine précédente ? » -->
+
 ## Courses de la semaine
 
 - **La barre « Ajouter un produit » est dans l'en-tête de la fenêtre, à droite du titre, avant la croix.**
