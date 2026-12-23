@@ -542,7 +542,7 @@ class PlanningRepas {
   async _reprendre(e, id) {
     const rep = await this._ha().callService('todo', 'get_items', { status: ['needs_action'] }, { entity_id: id }, false, true);
     const l = rep && rep.response && rep.response[id], x = ((l && l.items) || []).find((i) => i.summary === e.titre && i.description === auCongelateur(e));
-    await this._ha().callService('todo', 'remove_item', { item: x ? x.uid : e.titre }, { entity_id: id });
+    if (x) await this._ha().callService('todo', 'remove_item', { item: x.uid }, { entity_id: id }); // absente : elle n'y est pas retournée, ne pas en prendre une autre
   }
 
   _evenement(jour, cr, titre, description) {
@@ -1427,6 +1427,8 @@ class RecettesCard extends HTMLElement {
   }
 
   async _congelOk() {
+    const b = this._calque.querySelector('[data-act="congel-ok"]'); if (!b || b.disabled) return;
+    b.disabled = true; // un second toucher ne double pas les repas
     const r = this._congelR, k = this._k, gele = jourMois(this._congelJour ? jourDe(this._congelJour) : new Date()); let ok = 0;
     for (let i = 0; i < k; i++) {
       try { await this._hass.callService('todo', 'add_item', { item: r.nom, description: auCongelateur({ recette: r.id, gele }) }, { entity_id: this._c.congelateur }); ok++; } catch (err) { break; }
@@ -1538,7 +1540,7 @@ class RecettesCard extends HTMLElement {
   // ---- Courses : liste HA (Alexa), noms courts, sans doublon ----
   // Avec `chez_moi`, la liste de tâches HA fait foi (sauf si elle est illisible : on retombe sur `a_la_maison` ou les 7 produits par défaut).
   async _courses(recettes, titre, semaine) {
-    if (!semaine) this._choixC = null;
+    if (!semaine) { this._choixC = null; this._libresC = []; }
     const vue = this._vue;
     // Les trois lectures partent ensemble : un seul aller-retour au lieu de trois à la suite (sensible par grisfamily.com).
     const [rep, maison, hab] = await Promise.all([

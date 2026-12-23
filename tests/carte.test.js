@@ -1622,11 +1622,15 @@ test('repas du planning : lecture et écriture de la description', () => {
 
 const agenda = (evs, rate = () => false) => {
   const { w } = monter(async () => ({ response: { recettes: [] } }));
-  const ecrits = [], avis = [];
+  const ecrits = [], avis = [], congel = [];
   const hass = {
     callApi: async () => evs,
     callWS: async (m) => { if (rate(m, ecrits)) throw new Error('refus'); ecrits.push(`${m.type.split('/')[2]} ${m.event ? m.event.summary + ' | ' + m.event.description : m.uid}`); },
-    callService: async (d, s, data) => { if (s !== 'get_items') ecrits.push(`${s} ${data.item}`); },
+    callService: async (d, s, data) => {
+      if (s === 'get_items') return { response: { 'todo.congel': { items: [...congel] } } };
+      if (s === 'add_item') congel.push({ uid: data.item, summary: data.item, description: data.description });
+      ecrits.push(`${s} ${data.item}`);
+    },
   };
   const a = new w.__recettes.PlanningRepas({ hass: () => hass, config: () => ({ calendrier: 'calendar.repas', congelateur: 'todo.congel' }), lundi: () => new Date(2026, 11, 21), avertir: (t) => avis.push(t) });
   return { a, ecrits, avis };
@@ -1787,4 +1791,41 @@ test('vidéo : toucher bref sur un bord = lecture/pause ; onglet changé doigt p
   doigt(w, 'pointerup');
   assert.strictEqual(enPause, true);
   assert.strictEqual(v.playbackRate, 1);
+});
+
+test('courses : un produit tapé pour la semaine ne suit pas dans les courses d\'une recette', async () => {
+  const m = monter(async (d, s) => (s === 'get_items' ? { response: { 'todo.courses': { items: [] } } } : { response: { recettes: [PLAT] } }), { liste_courses: 'todo.courses' });
+  await attendre();
+  m.carte._libresC = ['Sopalin']; // resté des courses de la semaine
+  await m.carte._courses([PLAT], 'Courses · Bœuf carottes'); await attendre();
+  assert.doesNotMatch(m.carte.shadowRoot.querySelector('.articles').textContent, /Sopalin/);
+});
+
+test('congélateur : toucher « Ajouter » deux fois ne double pas les repas', async () => {
+  const appels = [];
+  const m = monter(async (d, s) => { appels.push(s); return { response: { recettes: [PLAT] } }; }, { congelateur: 'todo.congel' });
+  await attendre();
+  m.carte._congeler(PLAT);
+  const b = m.carte.shadowRoot.querySelector('[data-act="congel-ok"]');
+  b.click(); b.click(); await attendre(); await attendre();
+  assert.strictEqual(appels.filter((s) => s === 'add_item').length, 1);
+});
+
+test('repas du planning : remise au congélateur refusée puis « Annuler » : les autres portions restent', async () => {
+  const { w } = monter(async () => ({ response: { recettes: [] } }));
+  const evs = [evt('1', '2026-12-23', 'recette:aa congele 3/12', 'Daube')], retires = [];
+  const hass = {
+    callApi: async () => evs, callWS: async () => {},
+    callService: async (d, s, data) => {
+      if (s === 'get_items') return { response: { 'todo.congel': { items: [{ uid: 'autre', summary: 'Daube', description: 'recette:aa · congelé le 20/12' }] } } };
+      if (s === 'add_item') throw new Error('liste muette');
+      retires.push(data.item);
+    },
+  };
+  const a = new w.__recettes.PlanningRepas({ hass: () => hass, config: () => ({ calendrier: 'calendar.repas', congelateur: 'todo.congel' }), lundi: () => new Date(2026, 11, 21), avertir: () => {} });
+  await a.charger();
+  const tous = [...a.liste];
+  await a.retirer(tous); evs.length = 0;
+  await a.remettre(tous);
+  assert.deepStrictEqual(retires, []);
 });
