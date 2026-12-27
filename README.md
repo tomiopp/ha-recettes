@@ -70,6 +70,7 @@ type: custom:recettes-card
 minuteurs: [timer.minuteur_recette_1, timer.minuteur_recette_2, timer.minuteur_recette_3]  # facultatif
 noms_minuteurs: [input_text.nom_minuteur_recette_1, input_text.nom_minuteur_recette_2, input_text.nom_minuteur_recette_3]  # facultatif : nom de chaque minuteur, pour les automatisations
 arret_sonnerie: script.recettes_arreter_sonnerie  # facultatif : lancé par « Arrêter » et « + 1 min » (faire taire une enceinte)
+arret_alerte: input_button.recettes_arret_alerte  # facultatif : « Arrêter » l'actionne, et tout écran ferme l'alerte quand il est actionné (à relier à une phrase « stop » pour la voix)
 alexa_minuteurs: [input_boolean.alexa_minuteur_recette_1, input_boolean.alexa_minuteur_recette_2, input_boolean.alexa_minuteur_recette_3]  # facultatif : bouton « Alexa » par minuteur
 calendrier: calendar.repas          # facultatif : écran « Cette semaine » (midi / soir, 7 jours), calendrier local HA
 liste_courses: todo.liste_courses  # facultatif : bouton Courses (fiche et semaine), liste de tâches HA

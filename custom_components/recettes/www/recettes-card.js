@@ -582,7 +582,7 @@ class PlanningRepas {
 
 class RecettesCard extends HTMLElement {
   setConfig(config) {
-    this._c = Object.assign({ minuteurs: ['timer.minuteur_recette_1', 'timer.minuteur_recette_2', 'timer.minuteur_recette_3'], noms_minuteurs: ['input_text.nom_minuteur_recette_1', 'input_text.nom_minuteur_recette_2', 'input_text.nom_minuteur_recette_3'], satellite: null, arret_sonnerie: 'script.recettes_arreter_sonnerie', alexa_minuteurs: ['input_boolean.alexa_minuteur_recette_1', 'input_boolean.alexa_minuteur_recette_2', 'input_boolean.alexa_minuteur_recette_3'], calendrier: null, liste_courses: null, convives: null, ia: null, boite: null, congelateur: null, chez_moi: null }, config);
+    this._c = Object.assign({ minuteurs: ['timer.minuteur_recette_1', 'timer.minuteur_recette_2', 'timer.minuteur_recette_3'], noms_minuteurs: ['input_text.nom_minuteur_recette_1', 'input_text.nom_minuteur_recette_2', 'input_text.nom_minuteur_recette_3'], satellite: null, arret_sonnerie: 'script.recettes_arreter_sonnerie', arret_alerte: 'input_button.recettes_arret_alerte', alexa_minuteurs: ['input_boolean.alexa_minuteur_recette_1', 'input_boolean.alexa_minuteur_recette_2', 'input_boolean.alexa_minuteur_recette_3'], calendrier: null, liste_courses: null, convives: null, ia: null, boite: null, congelateur: null, chez_moi: null }, config);
   }
   getCardSize() { return 12; }
 
@@ -2026,7 +2026,10 @@ class RecettesCard extends HTMLElement {
   _choixAlexa(id) { const e = this._c.alexa_minuteurs[this._c.minuteurs.indexOf(id)]; return this._hass.states[e] ? e : null; }
   _versAlexa(id) { const e = this._choixAlexa(id); return !!e && this._hass.states[e].state === 'on'; }
 
-  _libre() { return this._c.minuteurs.find((id) => { const st = this._hass.states[id]; return st && st.state !== 'active' && st.state !== 'paused' && !this._reserves.has(id); }); }
+  _libre() {
+    const libres = this._c.minuteurs.filter((id) => { const st = this._hass.states[id]; return st && st.state !== 'active' && st.state !== 'paused' && !this._reserves.has(id); });
+    return libres.find((id) => !this._finis.has(id)) || libres[0]; // un minuteur qui sonne encore n'est repris qu'en dernier
+  }
 
   _majChips() {
     if (!this._root || !this._hass) { this._arreterTic(); return; }
@@ -2043,11 +2046,13 @@ class RecettesCard extends HTMLElement {
 
   // Fin d'un minuteur : « en cours » puis « inactif » à l'heure prévue ou après. Une annulation arrive avant cette heure (les deux heures viennent de HA).
   _suivreFins() {
+    const arret = Date.parse(this._hass.states[this._c.arret_alerte]?.state); // « Arrêter » sur un autre écran, ou « stop » à la voix
     this._c.minuteurs.forEach((id) => {
-      const st = this._hass.states[id]; if (!st) return;
+      const st = this._hass.states[id]; if (!st || st.state === 'unavailable' || st.state === 'unknown') return; // coupure passagère : on garde l'heure de fin
       if (st.state === 'active') { this._actifs.set(id, Date.parse(st.attributes.finishes_at)); this._finis.delete(id); return; }
       const fin = this._actifs.get(id); this._actifs.delete(id);
       if (st.state === 'idle' && Date.parse(st.last_changed) >= fin - 1000) this._finis.set(id, this._nomMinuteur(id));
+      if (Date.parse(st.last_changed) <= arret) this._finis.delete(id);
     });
     this._majAlarme();
   }
@@ -2055,9 +2060,9 @@ class RecettesCard extends HTMLElement {
   _majAlarme() {
     const z = this._page.querySelector('.alarme'), cle = [...this._finis].join('|');
     if (z.dataset.cle !== cle) {
+      if (cle || z.dataset.cle) this._eveil(!!cle || this._vue === 'cuisine'); // alerte fermée, même à distance : la veille reprend
       z.dataset.cle = cle; z.hidden = !cle; this._taire(); // un minuteur de plus qui finit : la sonnerie repart
       z.innerHTML = cle ? `<div class="al-carte"><span class="al-ic" aria-hidden="true">⏰</span><h2>C'est prêt !</h2><p>${[...this._finis.values()].map(esc).join(' · ')}</p><div><button class="pastille" data-act="al-plus">+ 1 min</button><button class="go" data-act="al-stop">Arrêter</button></div></div>` : '';
-      if (cle) this._eveil(true);
     }
     if (cle && !this._sonnerie) { this._finSon = Date.now() + 120000; this._biper(); this._sonnerie = setInterval(() => this._biper(), 1500); } else if (!cle) this._taire();
   }
@@ -2082,9 +2087,12 @@ class RecettesCard extends HTMLElement {
   _taire(garder) { clearInterval(this._sonnerie); this._sonnerie = garder ? -1 : null; }
 
   _finAlarme(encore) {
-    const ids = [...this._finis.keys()]; this._finis.clear(); this._majAlarme(); this._eveil(this._vue === 'cuisine');
+    const ids = [...this._finis.keys()]; this._finis.clear(); this._majAlarme();
+    const bouton = this._c.arret_alerte; // ferme l'alerte sur les autres écrans
+    if (!encore && this._hass.states[bouton]) this._hass.callService('input_button', 'press', { entity_id: bouton }).catch(() => this._message('Autres écrans non prévenus.'));
     const script = this._c.arret_sonnerie; // fait taire aussi l'enceinte (Echo Dot), s'il y en a une
-    if (ids.some((id) => this._versAlexa(id)) && this._hass.states[script]) this._hass.callService('script', 'turn_on', { entity_id: script }).catch(() => this._message('Enceinte non arrêtée.'));
+    // passé une heure, un « stop » ne ferait que couper ce que l'enceinte joue
+    if (ids.some((id) => this._versAlexa(id) && !(Date.now() - Date.parse(this._hass.states[id]?.last_changed) > 3600000)) && this._hass.states[script]) this._hass.callService('script', 'turn_on', { entity_id: script }).catch(() => this._message('Enceinte non arrêtée.'));
     if (encore) ids.forEach((id) => this._hass.callService('timer', 'start', { entity_id: id, duration: dureeHA(60) }).catch(() => this._message('Minuteur non lancé.')));
   }
 
@@ -2180,6 +2188,7 @@ class RecettesCard extends HTMLElement {
     if (this._dernier && this._dernier.meme === meme && Date.now() - this._dernier.a < 1000) return; // double toucher : un seul minuteur
     const libre = this._libre();
     if (!libre) return this._message('Les 3 minuteurs sont déjà utilisés.');
+    if (this._finis.has(libre)) this._finAlarme(); // plus que des minuteurs qui sonnent : on arrête l'alerte et l'enceinte avant
     this._reserves.add(libre); // deux touchers rapides ne doivent pas prendre le même minuteur
     this._dernier = { meme, a: Date.now() };
     const champ = this._champNom(libre);

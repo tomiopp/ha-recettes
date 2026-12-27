@@ -1191,6 +1191,35 @@ test('minuteur terminé : alerte affichée jusqu\'à « Arrêter » ; une annula
   assert.strictEqual(zone().hidden, true);
 });
 
+test('alerte de fin : arrêtée ailleurs (voix, autre écran), elle se ferme ; « Arrêter » le signale', async () => {
+  const appels = [], id = 'timer.minuteur_recette_1', bouton = 'input_button.recettes_arret_alerte';
+  const m = monter(async (d, s, data) => { appels.push([d, s, data && data.entity_id]); return { response: { recettes: [] } }; });
+  await attendre();
+  const zone = () => m.carte.shadowRoot.querySelector('.alarme'), h = (s) => new Date(Date.now() + s * 1000).toISOString();
+  const etats = (t, appui) => { m.carte.hass = { ...m.hass, states: { [id]: t, [bouton]: { state: appui, attributes: {} } } }; };
+  const finir = (appui) => { const fin = h(0); etats({ state: 'active', attributes: { finishes_at: fin } }, appui); etats({ state: 'idle', last_changed: fin, attributes: {} }, appui); return { state: 'idle', last_changed: fin, attributes: {} }; };
+  const fini = finir(h(-60)); // un appui d'avant la fin ne compte pas
+  assert.strictEqual(zone().hidden, false);
+  etats(fini, h(1));
+  assert.strictEqual(zone().hidden, true);
+  assert.strictEqual(m.carte._eveille, false); // la veille reprend
+  finir('unknown'); zone().querySelector('[data-act="al-stop"]').click();
+  assert.deepStrictEqual(appels.pop(), ['input_button', 'press', bouton]);
+});
+
+test('minuteur : une coupure ne perd pas l’alerte, un nouveau minuteur ne prend pas celui qui sonne', async () => {
+  const appels = [], un = 'timer.minuteur_recette_1', deux = 'timer.minuteur_recette_2';
+  const m = monter(async (d, s, data) => { appels.push([d, s, data && data.entity_id]); return { response: { recettes: [] } }; });
+  await attendre();
+  const fin = new Date().toISOString(), libre = { state: 'idle', last_changed: fin, attributes: {} };
+  const etats = (t) => { m.carte.hass = { ...m.hass, states: { [un]: t, [deux]: libre } }; };
+  etats({ state: 'active', attributes: { finishes_at: fin } }); etats({ state: 'unavailable', attributes: {} }); etats(libre);
+  assert.strictEqual(m.carte.shadowRoot.querySelector('.alarme').hidden, false);
+  m.carte.shadowRoot.querySelector('.dock-plus').click(); m.carte.shadowRoot.querySelector('[data-act="min-lancer"]').click(); await attendre(); await attendre();
+  assert.deepStrictEqual(appels.at(-1), ['timer', 'start', deux]);
+  assert.strictEqual(m.carte.shadowRoot.querySelector('.alarme').hidden, false);
+});
+
 test('languette ouverte : le premier toucher ailleurs ne fait que la refermer', async () => {
   const m = monter(async () => ({ response: { recettes: [PLAT] } }));
   await attendre(); await attendre();
