@@ -471,6 +471,17 @@ const decrire = ({ recette, restes, acc, parts, congele, gele }) => {
   return acc ? (lien ? `acc ${lien}` : 'acc') : lien;
 };
 
+// Repas entre deux dates (`start` devient une Date ; une journée entière n'est pas un repas). Par la connexion permanente et non `callApi` : une lecture HTTP refusée compte pour le bannissement de la tablette.
+// Abonnement fermé dès la première réponse ; le service calendar.get_events ne rend pas l'uid, nécessaire pour modifier ou supprimer.
+const lireRepas = (hass, calendrier, debut, fin) => new Promise((ok, ko) => {
+  const finir = (suite, valeur) => { clearTimeout(delai); suite(valeur); abo.then((fermer) => fermer()).catch(() => {}); };
+  const abo = hass.connection.subscribeMessage(
+    ({ events }) => (events ? finir(ok, events.filter((e) => e.start.length > 10).map((e) => ({ ...e, start: new Date(e.start) }))) : finir(ko, new Error('Calendrier illisible'))),
+    { type: 'calendar/event/subscribe', entity_id: calendrier, start: debut.toISOString(), end: fin.toISOString() }, { resubscribe: false });
+  const delai = setTimeout(() => finir(ko, new Error('Calendrier sans réponse')), 10000);
+  abo.catch((err) => finir(ko, err));
+});
+
 // Lit et écrit les repas ; ne dessine rien. `liste` est la copie affichée, modifiée avant l'écriture quand l'écran ne doit pas attendre ; `occupe` bloque le double toucher.
 class PlanningRepas {
   constructor({ hass, config, lundi, avertir }) {
@@ -483,12 +494,9 @@ class PlanningRepas {
     const f = new Date(Math.max(auj, l)); f.setDate(f.getDate() + 7 + 28); // 4 semaines de plus : les flèches s'affichent sans attendre le réseau
     this.debut = d; this.fin = f;
     const tour = ++this._tour;
-    const evs = await this._ha().callApi('GET', `calendars/${this._cfg().calendrier}?start=${encodeURIComponent(d.toISOString())}&end=${encodeURIComponent(f.toISOString())}`);
+    const evs = await lireRepas(this._ha(), this._cfg().calendrier, d, f);
     if (tour !== this._tour) return; // une lecture plus récente est partie (flèches touchées vite) : elle seule compte
-    this.liste = (evs || []).filter((e) => e.start && e.start.dateTime).map((e) => { // une journée entière n'est pas un repas
-      const debut = new Date(e.start.dateTime);
-      return { uid: e.uid, rid: e.recurrence_id || null, cle: `${e.uid}|${e.recurrence_id || ''}`, jour: cleJour(debut), creneau: debut.getHours() < 16 ? 'midi' : 'soir', titre: e.summary || '', ...lireDescription(e.description), desc: e.description || '' };
-    });
+    this.liste = evs.map((e) => ({ uid: e.uid, rid: e.recurrence_id || null, cle: `${e.uid}|${e.recurrence_id || ''}`, jour: cleJour(e.start), creneau: e.start.getHours() < 16 ? 'midi' : 'soir', titre: e.summary || '', ...lireDescription(e.description), desc: e.description || '' }));
     this.jourCharge = cleJour(new Date());
   }
 
@@ -1070,11 +1078,11 @@ class RecettesCard extends HTMLElement {
   async _chargerHistorique() {
     const d = new Date(), f = new Date(); d.setDate(d.getDate() - 365); f.setDate(f.getDate() + 14);
     let evs;
-    try { evs = await this._hass.callApi('GET', `calendars/${this._c.calendrier}?start=${encodeURIComponent(d.toISOString())}&end=${encodeURIComponent(f.toISOString())}`); } catch (err) { this._message('Historique du planning indisponible.'); return; }
+    try { evs = await lireRepas(this._hass, this._c.calendrier, d, f); } catch (err) { this._message('Historique du planning indisponible.'); return; }
     const h = new Map();
-    for (const e of evs || []) {
-      const lien = /recette:([0-9a-f]+)/.exec(e.description || ''), quand = e.start && e.start.dateTime;
-      if (lien && quand && quand > (h.get(lien[1]) || '')) h.set(lien[1], quand);
+    for (const e of evs) {
+      const lien = /recette:([0-9a-f]+)/.exec(e.description || ''), quand = e.start.toISOString();
+      if (lien && quand > (h.get(lien[1]) || '')) h.set(lien[1], quand);
     }
     this._historique = h; this._majGrille();
   }

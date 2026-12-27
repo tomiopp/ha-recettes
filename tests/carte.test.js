@@ -7,6 +7,14 @@ const { JSDOM } = require('jsdom');
 
 const CODE = fs.readFileSync(path.join(__dirname, '..', 'custom_components', 'recettes', 'www', 'recettes-card.js'), 'utf8');
 
+// `callApi` (lecture du calendrier, format HTTP) est servi par l'abonnement et jamais mis dans hass : la carte ne doit plus lire en HTTP.
+const connexion = (callApi, abos = { ouverts: [], fermes: 0 }) => ({ subscribeMessage: async (cb, msg) => {
+  abos.ouverts.push(msg);
+  Promise.resolve(callApi('GET', `calendars/${msg.entity_id}?start=${encodeURIComponent(msg.start)}&end=${encodeURIComponent(msg.end)}`))
+    .then((evs) => cb({ events: evs && evs.map((e) => ({ ...e, start: e.start.dateTime || e.start.date })) }));
+  return async () => { abos.fermes++; };
+} });
+
 function monter(callService, config = {}, extra = {}) {
   const dom = new JSDOM('<!doctype html><body></body>', { url: 'https://exemple.test/', runScripts: 'outside-only', pretendToBeVisual: true });
   const w = dom.window;
@@ -17,9 +25,10 @@ function monter(callService, config = {}, extra = {}) {
   const carte = w.document.createElement('recettes-card');
   carte.setConfig(config);
   w.document.body.appendChild(carte);
-  const hass = { states: {}, callService, ...extra };
+  const { callApi, ...reste } = extra, abos = { ouverts: [], fermes: 0 };
+  const hass = { states: {}, callService, connection: connexion(callApi, abos), ...reste };
   carte.hass = hass;
-  return { w, carte, hass };
+  return { w, carte, hass, abos };
 }
 const FENETRES = [];
 after(() => FENETRES.forEach((w) => w.close()));
@@ -1353,6 +1362,34 @@ test('listes déroulantes : ouverture, fermeture, filtre par type', async () => 
   assert.strictEqual(sh.querySelectorAll('.grille .tuile').length, rs.length);
 });
 
+test('planning : lu par la connexion permanente ; abonnement refermé, identifiants gardés, journée entière ignorée', async () => {
+  const midi = new Date(); midi.setHours(12, 0, 0, 0); const ws = [];
+  const m = monter(async () => ({ response: { recettes: [RECETTE] } }), { calendrier: 'calendar.repas' }, {
+    callApi: async () => [{ uid: 'u1', recurrence_id: 'r1', summary: 'Pizza', start: { dateTime: midi.toISOString() } }, { uid: 'u2', summary: 'Férié', start: { date: '2026-12-25' } }],
+    callWS: async (x) => { ws.push(x); return {}; } });
+  await attendre(); await attendre();
+  const { type, entity_id: id } = m.abos.ouverts[0];
+  assert.deepStrictEqual([type, id], ['calendar/event/subscribe', 'calendar.repas']);
+  assert.strictEqual(m.abos.fermes, m.abos.ouverts.length);
+  assert.deepStrictEqual([...m.carte._agenda.liste].map((e) => [e.uid, e.titre, e.creneau]), [['u1', 'Pizza', 'midi']]);
+  await m.carte._agenda.retirer([...m.carte._agenda.liste]);
+  assert.deepStrictEqual({ ...ws[0] }, { type: 'calendar/event/delete', entity_id: 'calendar.repas', uid: 'u1', recurrence_id: 'r1' });
+});
+
+test('planning : lecture en échec, refusée ou sans réponse : une erreur, jamais un planning vide', async () => {
+  const m = monter(async () => ({ response: { recettes: [RECETTE] } }), { calendrier: 'calendar.repas' }, { callApi: async () => [] });
+  await attendre(); await attendre();
+  const agenda = m.carte._agenda, liste = agenda.liste = [{ uid: 'u1' }], reel = m.w.setTimeout;
+  const lire = (subscribeMessage) => { m.hass.connection.subscribeMessage = subscribeMessage; return agenda.charger(); };
+  await assert.rejects(() => lire(async (cb) => { setTimeout(() => cb({ events: null })); return async () => {}; }), /illisible/);
+  await assert.rejects(() => lire(async () => { throw new Error('refusée'); }), /refusée/);
+  m.w.setTimeout = (f, ms) => reel(f, ms === 10000 ? 0 : ms);
+  let ferme = 0;
+  await assert.rejects(() => lire(async () => async () => { ferme++; }), /sans réponse/);
+  await attendre(); assert.strictEqual(ferme, 1);
+  assert.strictEqual(agenda.liste, liste); // les repas déjà affichés restent
+});
+
 test('tri : récentes, plus rapides, pas faites depuis longtemps ; gardé après réinitialisation', async () => {
   const rs = Array.from({ length: 12 }, (_, i) => ({ ...RECETTE, id: 'a' + i.toString(16), nom: 'R' + String(i).padStart(2, '0'), saisons: [], preparation_min: 0, cuisson_min: i === 5 ? 5 : 30, cree_le: i === 7 ? '2026-12-01' : '2026-01-01' }));
   const il_y_a = (j) => ({ start: { dateTime: new Date(Date.now() - j * 86400000).toISOString() } });
@@ -1669,7 +1706,7 @@ const agenda = (evs, rate = () => false) => {
   const { w } = monter(async () => ({ response: { recettes: [] } }));
   const ecrits = [], avis = [], congel = [];
   const hass = {
-    callApi: async () => evs,
+    connection: connexion(async () => evs),
     callWS: async (m) => { if (rate(m, ecrits)) throw new Error('refus'); ecrits.push(`${m.type.split('/')[2]} ${m.event ? m.event.summary + ' | ' + m.event.description : m.uid}`); },
     callService: async (d, s, data) => {
       if (s === 'get_items') return { response: { 'todo.congel': { items: [...congel] } } };
@@ -1718,7 +1755,7 @@ test('repas du planning : retirer puis annuler garde la date de congélation, m�
   const evs = [evt('1', '2026-12-23', 'recette:aa congele 3/12', 'Daube')];
   let n = 0, items = [{ uid: 'autre', summary: 'Daube', description: 'recette:aa · congelé le 20/12' }];
   const hass = {
-    callApi: async () => evs, callWS: async () => {},
+    connection: connexion(async () => evs), callWS: async () => {},
     callService: async (d, s, data) => {
       if (s === 'get_items') return { response: { 'todo.congel': { items: [...items] } } };
       if (s === 'add_item') items.push({ uid: 'n' + ++n, summary: data.item, description: data.description });
@@ -1860,7 +1897,7 @@ test('repas du planning : remise au congélateur refusée puis « Annuler » : l
   const { w } = monter(async () => ({ response: { recettes: [] } }));
   const evs = [evt('1', '2026-12-23', 'recette:aa congele 3/12', 'Daube')], retires = [];
   const hass = {
-    callApi: async () => evs, callWS: async () => {},
+    connection: connexion(async () => evs), callWS: async () => {},
     callService: async (d, s, data) => {
       if (s === 'get_items') return { response: { 'todo.congel': { items: [{ uid: 'autre', summary: 'Daube', description: 'recette:aa · congelé le 20/12' }] } } };
       if (s === 'add_item') throw new Error('liste muette');

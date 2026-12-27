@@ -8,7 +8,7 @@ document.body.appendChild(carte);
 const fin = new Date(Date.now() + 754000).toISOString();
 carte.hass = {
   states: { 'timer.minuteur_recette_1': { state: 'active', attributes: { finishes_at: fin, duration: '0:20:00' } }, 'timer.minuteur_recette_2': { state: 'paused', attributes: { remaining: '0:04:30', duration: '0:10:00' } }, 'timer.minuteur_recette_3': { state: 'idle', attributes: {} } },
-  callApi: async () => [], callWS: async () => ({}),
+  connection: { subscribeMessage: async (cb) => { setTimeout(() => cb({ events: [] })); return async () => {}; } }, callWS: async () => ({}),
   callService: async (d, s, data, cible) => (s === 'get_items' ? { response: { [cible.entity_id]: { items: [] } } } : { response: { recettes: [RECETTE] } }),
 };
 window.carte = carte; carte._libelles = { 'timer.minuteur_recette_1': 'Étape 3', 'timer.minuteur_recette_2': 'Pâtes' };
