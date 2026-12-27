@@ -1334,6 +1334,7 @@ test('tri : récentes, plus rapides, pas faites depuis longtemps ; gardé après
   s.querySelector('[data-act="p-recettes"]').click(); await attendre(); await attendre();
   const noms = () => [...s.querySelectorAll('.grille .nom')].map((x) => x.textContent);
   const trier = async (o) => { s.querySelector(`[data-o="${o}"]`).click(); await attendre(); };
+  assert.strictEqual(noms()[0], 'R07'); // « Récentes » par défaut
   await trier('recent'); assert.strictEqual(noms()[0], 'R07');
   await trier('rapide'); assert.strictEqual(noms()[0], 'R05');
   await trier('oublie'); assert.deepStrictEqual(noms().slice(0, 3), ['R00', 'R01', 'R03']);

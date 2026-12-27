@@ -640,7 +640,7 @@ class RecettesCard extends HTMLElement {
     this._typeF = f && Object.hasOwn(TYPES, f.t) ? f.t : 'tout';
     this._persF = f && typeof f.p === 'string' ? f.p : 'tout'; // vérifié à l'usage : la config peut avoir changé
     this._cuisineF = f && typeof f.c === 'string' ? f.c : 'tout'; // vérifié à l'usage : la cuisine peut ne plus exister
-    this._tri = f && Object.hasOwn(TRIS, f.o) ? f.o : 'az';
+    this._tri = f && Object.hasOwn(TRIS, f.o) ? f.o : 'recent';
     this._page.addEventListener('pointerdown', (e) => { this._basSur = e.target; });
     this._page.addEventListener('click', (e) => this._clic(e));
     this._page.addEventListener('scroll', (e) => { this._roueTournee(e.target); if (e.target.classList && e.target.classList.contains('liste')) this._montrer(true); }, true); // « scroll » ne remonte pas : écoute en capture
