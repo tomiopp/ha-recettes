@@ -4,7 +4,7 @@ PROMPT = (Path(__file__).parent.parent / "ia" / "prompt_agent.md").read_text(enc
 
 # Phrases dont l'agent dépend : si l'une disparaît du prompt, un réglage a été écrasé.
 INDISPENSABLES = ("ON MANGE QUOI CETTE SEMAINE", "« Liste des recettes »", "« Remplir le planning »", "UNE SEULE FOIS",
-                  "Restes :", "Historique :", "Listes de la maison", "sans demander de confirmation")
+                  "Restes :", "« Chercher par ingrédients »", "Historique :", "Listes de la maison", "sans demander de confirmation")
 
 
 def test_le_prompt_de_l_agent_garde_ses_consignes():

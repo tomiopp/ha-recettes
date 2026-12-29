@@ -615,6 +615,8 @@ test('agent IA : bulles, attente, conversation gardée, erreur lisible et messag
   repondre('action_done', 'Fait.'); await attendre(); await attendre();
   assert.strictEqual(champ.value, 'brouillon');
   assert.deepStrictEqual(appels.map((a) => [a.agent_id, a.text, a.conversation_id]), [['conversation.repas', 'du poisson', undefined], ['conversation.repas', 'oui', 'c1'], ['conversation.repas', 'On mange quoi cette semaine ?', 'c1']]);
+  sh.querySelectorAll('[data-act="question"]')[1].click(); await attendre();
+  assert.strictEqual(appels.at(-1).text, "Cuisiner avec ce que j'ai");
 });
 
 test('échelle : fourchettes, fractions, lignes sans quantité, retour aux parts d\'origine', () => {

@@ -401,7 +401,7 @@ h1{margin:0;font-size:46px;line-height:1.05;font-weight:800;letter-spacing:-.02e
 .msg{margin:0;max-width:86%;align-self:flex-start;padding:10px 14px;border-radius:20px 20px 20px 6px;background:#fff;font-size:16px;line-height:1.45;white-space:pre-wrap;overflow-wrap:anywhere}.msg b{display:block;margin-bottom:8px;font-size:13px;color:var(--t2)}.msg.moi{align-self:flex-end;border-radius:20px 20px 6px 20px;background:var(--t);color:#fff}
 .attend{display:flex;gap:5px;padding:16px}.attend i{width:8px;height:8px;border-radius:50%;background:var(--t3);animation:points 1s ease-in-out infinite}.attend i:nth-child(2){animation-delay:.15s}.attend i:nth-child(3){animation-delay:.3s}
 @keyframes points{0%,60%,100%{opacity:.35;transform:none}30%{opacity:1;transform:translateY(-5px)}}
-.question{align-self:flex-start;flex:none;min-height:44px;padding:0 16px;border-radius:22px;border:1px solid rgba(0,0,0,.14);background:#fff;font:inherit;font-size:15px;font-weight:600;color:var(--t)}
+.questions{display:flex;flex-wrap:wrap;gap:8px;flex:none}.question{align-self:flex-start;flex:none;min-height:44px;padding:0 16px;border-radius:22px;border:1px solid rgba(0,0,0,.14);background:#fff;font:inherit;font-size:15px;font-weight:600;color:var(--t)}
 .saisie{display:flex;gap:8px}.saisie input{flex:1;min-width:0;height:48px;border-radius:24px;border:1px solid rgba(0,0,0,.14);padding:0 18px;font:inherit;font-size:16px;color:var(--t);background:#fff;outline:none}.saisie input:focus{box-shadow:inset 0 0 0 2px var(--acc)}.envoi{width:48px;height:48px;flex:none;border:0;border-radius:50%;display:flex;align-items:center;justify-content:center;background:var(--t);color:#fff}
 @media (prefers-reduced-motion:reduce){.attend i{animation:none;opacity:.7}}
 .pied{display:flex;align-items:center;gap:12px}.pied .go{flex:none;padding:0 28px}.pied .info{flex:1;font-size:15px;color:var(--t2)}
@@ -1545,7 +1545,7 @@ class RecettesCard extends HTMLElement {
 
   // ---- Agent IA : conversation avec l'agent de l'option `agent`, gardée tant que la carte reste ouverte ----
   _agent() {
-    return `<div class="deroule agent cache"><button class="pastille" data-act="menu" aria-expanded="false" aria-label="Agent IA"><span class="raton">${RATON}</span></button><div class="chat" role="group" aria-label="Conversation avec Herbert" hidden><div class="fil" role="log">${this._fil()}</div><button class="question" data-act="question">On mange quoi cette semaine ?</button><div class="saisie"><input class="demande" type="text" maxlength="300" placeholder="Écris à Herbert…" aria-label="Message à Herbert" enterkeyhint="send"><button class="envoi" data-act="demander" aria-label="Envoyer">${svg(I.envoi, 22, 2.4)}</button></div></div></div>`;
+    return `<div class="deroule agent cache"><button class="pastille" data-act="menu" aria-expanded="false" aria-label="Agent IA"><span class="raton">${RATON}</span></button><div class="chat" role="group" aria-label="Conversation avec Herbert" hidden><div class="fil" role="log">${this._fil()}</div><div class="questions"><button class="question" data-act="question">On mange quoi cette semaine ?</button><button class="question" data-act="question">Cuisiner avec ce que j'ai</button></div><div class="saisie"><input class="demande" type="text" maxlength="800" placeholder="Écris à Herbert…" aria-label="Message à Herbert" enterkeyhint="send"><button class="envoi" data-act="demander" aria-label="Envoyer">${svg(I.envoi, 22, 2.4)}</button></div></div></div>`;
   }
 
   _fil() {
