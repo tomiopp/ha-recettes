@@ -449,6 +449,22 @@ input.presse,textarea.presse{background-image:radial-gradient(circle 220px at va
 @media (prefers-reduced-motion:reduce){.presse,.presse:active{transform:none!important}}
 @media (prefers-reduced-motion:reduce){.ecran{animation:none}button:active,.tuile:active{transform:none}.creneau{transition:none}.annulation{transform:none!important}}
 @media (prefers-reduced-transparency:reduce){.verre,.pastille,.filtres,.modal,.pages,.nav button,.fermer-m,.retirer,.src{background:rgba(255,255,255,.94);-webkit-backdrop-filter:none;backdrop-filter:none}}
+/* portrait (tablette tenue debout) */
+@media (min-width:600px) and (max-width:1000px){
+.tete[data-menu]{padding:64px 0 0}
+.autres{grid-template-columns:auto minmax(0,1fr) minmax(0,1fr);grid-template-rows:none;gap:10px}
+.jour{grid-column:1/-1;grid-row:auto;grid-template-rows:none;grid-template-columns:subgrid;column-gap:8px}
+.nomjour{justify-content:center;min-width:112px;padding:0 6px}
+.creneau .plat{flex-direction:row;align-items:center;gap:12px;padding-right:56px}.creneau .plat.sans{padding-right:8px}
+.creneau{min-height:112px}
+.creneau .vign{flex:0 0 104px;align-self:stretch}.creneau .plat:not(.sans) .txt{flex:1}
+.media{right:24px;bottom:auto;width:auto;height:36%}
+.media video,.media .img{-webkit-mask-image:linear-gradient(#000 82%,transparent);mask-image:linear-gradient(#000 82%,transparent)}
+.droite{left:40px;top:calc(36% + 40px)}
+.gauche{right:24px;bottom:auto;width:auto;height:40%}
+.etape{left:40px;top:calc(40% + 48px)}
+.dock{width:50%}
+}
 `;
 
 // État du mode cuisine, gardé si la page est quittée par un glissement (même WebView).
@@ -614,6 +630,9 @@ class RecettesCard extends HTMLElement {
     }
     this._surPagehide = () => this._eveil(false);
     window.addEventListener('pagehide', this._surPagehide);
+    // Rotation de la tablette : le tracé de la languette dépend de la hauteur de l'écran.
+    this._surResize = () => { if (this._hass && this._page && this._page.querySelector('.forme')) this._majForme(this._minuteurs().length); };
+    window.addEventListener('resize', this._surResize);
   }
   disconnectedCallback() {
     this._taire(); // le son reprend au prochain affichage si l'alerte n'a pas été arrêtée
@@ -622,6 +641,7 @@ class RecettesCard extends HTMLElement {
     if (this._recherche) { this._recherche = ''; const c = this._root && this._root.querySelector('.cherche input'); if (c) { c.value = ''; this._majGrille(); } }
     clearInterval(this._tic); this._tic = null;
     window.removeEventListener('pagehide', this._surPagehide);
+    window.removeEventListener('resize', this._surResize);
     this.shadowRoot && this.shadowRoot.querySelectorAll('video').forEach((v) => v.pause());
   }
 
